@@ -186,8 +186,9 @@ const PIECE_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 // ======================================================
 const CACHE_DB_NAME = 'lichess_me_analysis_cache';
 const CACHE_STORE = 'analyses';
-const CACHE_SCHEMA_VERSION = 2;
-const CACHE_MAX_GAMES = 200;
+const CACHE_SCHEMA_VERSION = 3;
+const CACHE_MAX_GAMES = 250;
+const ACC_INDEX_MAX = 2000;
 const ACC_INDEX_KEY = 'lichess_me_acc_index_v2';
 
 function fnv1aHash(str) {
@@ -213,9 +214,9 @@ function readAccIndex() {
 function writeAccIndex(idx) {
   try {
     const entries = Object.entries(idx);
-    if (entries.length > CACHE_MAX_GAMES) {
+    if (entries.length > ACC_INDEX_MAX) {
       entries.sort((a, b) => (b[1].ts || 0) - (a[1].ts || 0));
-      idx = Object.fromEntries(entries.slice(0, CACHE_MAX_GAMES));
+      idx = Object.fromEntries(entries.slice(0, ACC_INDEX_MAX));
     }
     localStorage.setItem(ACC_INDEX_KEY, JSON.stringify(idx));
   } catch (_) {}
@@ -225,6 +226,14 @@ export function getCachedAccuracy(cacheKey) {
   if (!cacheKey) return null;
   const idx = readAccIndex();
   return idx[cacheKey] || null;
+}
+
+export function getRecentCachedIndex(limit = 30) {
+  const idx = readAccIndex();
+  return Object.entries(idx)
+    .map(([key, v]) => ({ key, ...v }))
+    .sort((a, b) => (b.ts || 0) - (a.ts || 0))
+    .slice(0, limit);
 }
 
 function openCacheDb() {
@@ -253,6 +262,11 @@ function dehydrateAnalysis(analysis) {
       isCheckmate: p.isCheckmate,
       isDraw: p.isDraw,
       material: p.material,
+      topMoves: (p.topMoves || []).map((t) => ({
+        san: t.san,
+        uci: t.uci,
+        prob: Math.round((t.prob || 0) * 1000) / 1000,
+      })),
     })),
     whiteWinPct: Array.from(analysis.whiteWinPct, (v) => Math.round(v * 100) / 100),
     moves: analysis.moves.map((m) => ({
@@ -330,8 +344,12 @@ export async function saveCachedAnalysis(cacheKey, analysis) {
   idx[cacheKey] = {
     wAcc: Math.round(analysis.summary.whiteAccuracy * 10) / 10,
     bAcc: Math.round(analysis.summary.blackAccuracy * 10) / 10,
-    white: analysis.meta.white || '',
-    black: analysis.meta.black || '',
+    white: analysis.meta.white || 'White',
+    black: analysis.meta.black || 'Black',
+    whiteElo: analysis.meta.whiteElo || 0,
+    blackElo: analysis.meta.blackElo || 0,
+    result: analysis.meta.result || '*',
+    moves: Math.ceil((analysis.moves?.length || 0) / 2),
     ts: now,
   };
   writeAccIndex(idx);
@@ -813,13 +831,11 @@ export async function analyzeGame(session, pgnText, targetElo = 1200) {
   const positions = [];
   for (let i = 0; i <= verboseMoves.length; i++) {
     const turn = replay.turn();
-    const legalMoves = i < verboseMoves.length
-      ? replay.moves({ verbose: true }).map((m) => {
-          const uci = m.from + m.to + (m.promotion || '');
-          const canonical = turn === 'w' ? uci : mirrorMoveUci(uci);
-          return { uci, san: m.san, idx: MOVE_TO_IDX.get(canonical) ?? 0 };
-        })
-      : [];
+    const legalMoves = replay.moves({ verbose: true }).map((m) => {
+      const uci = m.from + m.to + (m.promotion || '');
+      const canonical = turn === 'w' ? uci : mirrorMoveUci(uci);
+      return { uci, san: m.san, idx: MOVE_TO_IDX.get(canonical) ?? 0 };
+    });
 
     positions.push({
       ply: i,
@@ -829,6 +845,7 @@ export async function analyzeGame(session, pgnText, targetElo = 1200) {
       isDraw: replay.isDraw(),
       material: computeMaterial(replay),
       legalMoves,
+      topMoves: [],
     });
 
     if (i < verboseMoves.length) replay.move(verboseMoves[i]);
@@ -849,7 +866,7 @@ export async function analyzeGame(session, pgnText, targetElo = 1200) {
   }
 
   const whiteWinPct = new Float32Array(P);
-  const strongPolicies = new Array(N);
+  const strongPolicies = new Array(P);
   const humanPolicies = new Array(N);
 
   // Pass A: Strong evaluation (2600 Elo) in memory-safe chunks
@@ -877,8 +894,12 @@ export async function analyzeGame(session, pgnText, targetElo = 1200) {
         const stm = win + 0.5 * draw;
         whiteWinPct[i] = (pos.turn === 'w' ? stm : 1 - stm) * 100;
       }
-      if (i < N) {
+      if (pos.legalMoves.length) {
         strongPolicies[i] = maskedTopMoves(lm, j * 4352, pos.legalMoves, 3);
+        pos.topMoves = strongPolicies[i].topMoves.map((t) => ({ san: t.san, uci: t.uci, prob: t.prob }));
+      } else {
+        strongPolicies[i] = { bestMove: null, bestProb: 0, secondProb: 0, topMoves: [], moveProbMap: new Map() };
+        pos.topMoves = [];
       }
     }
 

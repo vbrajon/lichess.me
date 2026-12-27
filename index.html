@@ -329,13 +329,14 @@
       gap: 11px;
     }
 
-    /* Charts */
+    /* Charts (Touch & Drag Scrubbable) */
     .chart-wrap {
       background: #3b3834; border-radius: 8px; overflow: hidden; height: 70px;
-      cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.06); flex-shrink: 0;
+      cursor: ew-resize; border: 1px solid rgba(255, 255, 255, 0.06); flex-shrink: 0;
+      touch-action: none;
     }
-    .chart-wrap.mini { height: 52px; }
-    .chart-wrap svg { width: 100%; height: 100%; display: block; }
+    .chart-wrap.mini { height: 50px; }
+    .chart-wrap svg { width: 100%; height: 100%; display: block; pointer-events: none; }
 
     /* Accuracy */
     .acc-grid {
@@ -381,30 +382,29 @@
     .turning-btn:hover { background: rgba(250, 65, 45, 0.18); }
     .turning-btn b { color: #ff8e80; }
 
-    /* Clean Play Lobby (2 Groups + Big Green Play + Secondary) */
+    /* Clean Play Lobby (3 Groups: Bot, Friends, Rapid — each with '+' more button + Big Green Play) */
     .play-lobby-wrap {
       display: flex;
       flex-direction: column;
-      gap: 18px;
-      padding: 8px 2px 4px;
+      gap: 15px;
+      padding: 6px 2px 4px;
     }
     .play-group {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
     }
     .play-sep {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       font-size: 0.75rem;
       font-weight: 800;
       letter-spacing: 0.06em;
       text-transform: uppercase;
       color: var(--text-muted);
     }
-    .play-sep::after {
-      content: '';
+    .play-sep-line {
       flex: 1;
       height: 1px;
       background: var(--border);
@@ -416,6 +416,20 @@
       letter-spacing: 0;
       color: rgba(154, 150, 143, 0.72);
     }
+    .play-sep-more {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+    }
+    .play-sep-more:hover { background: var(--bg-hover); color: #fff; border-color: var(--border-strong); }
     .preset-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -426,14 +440,16 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 3px;
-      height: 68px;
+      gap: 2px;
+      height: 64px;
+      padding: 0 6px;
       border-radius: 11px;
       border: 1.5px solid var(--border);
       background: var(--bg-card);
       color: var(--text);
       font: inherit;
       cursor: pointer;
+      min-width: 0;
       transition: background 0.12s, border-color 0.12s, transform 0.06s;
     }
     .preset-tile:hover { background: var(--bg-hover); border-color: var(--border-strong); }
@@ -443,59 +459,255 @@
       border-color: var(--green);
       box-shadow: inset 0 0 0 1px rgba(129, 182, 76, 0.25);
     }
+    .preset-tile.dashed {
+      background: transparent;
+      border-style: dashed;
+      border-color: rgba(255, 255, 255, 0.13);
+      color: var(--text-muted);
+    }
+    .preset-tile.dashed:hover { background: rgba(255, 255, 255, 0.04); color: #e4e2de; }
     .preset-main {
-      font-size: 1.12rem;
+      font-size: 1.04rem;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
       letter-spacing: -0.01em;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
+    .preset-tile.friend-tile .preset-main { font-size: 0.88rem; }
     .preset-tile.selected .preset-main { color: #c5ee88; }
     .preset-sub {
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 600;
       color: var(--text-muted);
     }
     .play-cta-block {
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      padding-top: 4px;
+      gap: 8px;
+      padding-top: 6px;
     }
     .play-big-btn {
       width: 100%;
       height: 54px;
-      font-size: 1.08rem;
+      font-size: 1.06rem;
       font-weight: 800;
       letter-spacing: 0.01em;
       border-radius: 12px;
     }
-    .play-secondary-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-    .play-sec-btn {
-      height: 40px;
-      border-radius: 9px;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      color: #d6d3ce;
-      font: inherit;
-      font-size: 0.82rem;
-      font-weight: 700;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      cursor: pointer;
-    }
-    .play-sec-btn:hover { background: var(--bg-hover); color: #fff; }
     .seek-status-line {
       min-height: 18px;
       font-size: 0.78rem;
       text-align: center;
       color: #7dd3fc;
       font-weight: 600;
+    }
+
+    /* Username Input + Friends Combobox Dropdown */
+    .combo-wrap {
+      position: relative;
+      flex: 1;
+      display: flex;
+      min-width: 0;
+    }
+    .combo-wrap input[type="text"] {
+      width: 100%;
+      padding-right: 34px;
+    }
+    .combo-toggle {
+      position: absolute;
+      right: 3px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+    .combo-toggle:hover { color: #fff; background: rgba(255, 255, 255, 0.07); }
+    .combo-menu {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 4px);
+      background: #24221e;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.58);
+      z-index: 60;
+      max-height: 220px;
+      overflow-y: auto;
+      padding: 4px;
+    }
+    .combo-menu.hidden { display: none !important; }
+    .combo-sec {
+      padding: 5px 8px 3px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+    .combo-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 9px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+    }
+    .combo-item:hover { background: var(--bg-hover); }
+    .combo-item-sub {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .online-pip { width: 7px; height: 7px; border-radius: 50%; background: var(--green); display: inline-block; }
+
+    /* Inline Explore / Top Moves Strip inside Review */
+    .inline-explore {
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .inline-explore-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .inline-branch-line {
+      color: #c5ee88;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+    }
+    .inline-branch-actions {
+      display: flex;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .mini-pill-btn {
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: #e4e2de;
+      font: inherit;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .mini-pill-btn:hover { background: var(--bg-hover); }
+    .mini-pill-btn.green { border-color: rgba(129, 182, 76, 0.45); color: #c5ee88; }
+    .top3-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .top3-chip {
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 7px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .top3-chip:hover { border-color: rgba(129, 182, 76, 0.5); background: var(--bg-hover); }
+    .top3-chip-pct { font-size: 0.7rem; font-weight: 700; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    .top3-chip-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 2.5px;
+      background: var(--green);
+      opacity: 0.85;
+    }
+    .top3-empty {
+      grid-column: 1 / -1;
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      padding: 5px 0;
+    }
+
+    /* Background Accuracy Spinner & Infinite Scroll Footer */
+    .acc-spin {
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      border-top-color: var(--green);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      margin-right: 6px;
+    }
+    .list-load-more {
+      padding: 12px 6px;
+      text-align: center;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .m-tk-res {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      margin-left: 6px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #e4e2de;
+      font-size: 0.76rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .mv-result-row {
+      text-align: center;
+      padding: 7px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border);
     }
 
     /* Bottom Sheet / Modal */
@@ -544,17 +756,43 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 8px 2px;
+      padding: 7px 2px;
       font-size: 0.86rem;
       font-weight: 600;
       color: #e4e2de;
       cursor: pointer;
     }
-    .toggle-row input[type="checkbox"] {
+    .ios-switch {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 42px;
+      height: 24px;
+      border-radius: 999px;
+      background: #3d3a36;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      position: relative;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.16s, border-color 0.16s;
+    }
+    .ios-switch::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
       width: 18px;
       height: 18px;
-      accent-color: var(--green);
-      cursor: pointer;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .ios-switch:checked {
+      background: var(--green);
+      border-color: var(--green);
+    }
+    .ios-switch:checked::after {
+      transform: translateX(18px);
     }
 
     /* Breakdown */
@@ -1050,7 +1288,7 @@
       }
       .m-tk-mv.active { background: #3b3834; color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); }
 
-      /* On Mobile Live Play: compact bottom player bar + clean non-clipped end game */
+      /* On Mobile Live Play: unified horizontal move ticker matching Move Review! */
       .m-bottom-player {
         display: flex;
         align-items: center;
@@ -1059,16 +1297,9 @@
         border-bottom: 1px solid var(--border);
         flex-shrink: 0;
       }
-      #liveMoveList {
-        min-height: 44px;
-      }
-      #mStripEval { display: none; }
+      #liveMoveList { display: none; }
+      #mLiveTickerWrap { display: flex; }
       #playActiveGame.game-finished #liveTurnBanner { display: none; }
-      #playActiveGame.game-finished #liveMoveList {
-        max-height: 76px;
-        min-height: 36px;
-        flex: 0 1 auto;
-      }
       #liveFinishedBox {
         margin-top: auto;
         padding-bottom: var(--safe-bottom);
@@ -1135,7 +1366,7 @@
                 <span class="move-strip-san" id="mStripSan" style="font-size:0.88rem;">Start</span>
                 <span class="move-strip-best" id="mStripBest" style="font-size:0.78rem;"></span>
               </div>
-              <span class="eval-pill" id="mStripEval">0.00</span>
+              <span id="mStripCounter" style="font-size:0.72rem;font-weight:700;color:var(--text-muted);font-variant-numeric:tabular-nums;flex-shrink:0;"></span>
             </div>
           </div>
         </div>
@@ -1222,12 +1453,18 @@
         <div class="source-tabs">
           <button class="source-tab active" data-src="lichess">Lichess</button>
           <button class="source-tab" data-src="chesscom">Chess.com</button>
-          <button class="source-tab" data-src="pgn">URL / PGN / FEN</button>
+          <button class="source-tab" data-src="pgn">Local</button>
         </div>
 
         <div id="srcLichess" style="display:flex;flex-direction:column;gap:8px;">
           <div class="input-row">
-            <input type="text" id="lichessUserInput" placeholder="Lichess username" />
+            <div class="combo-wrap">
+              <input type="text" id="lichessUserInput" placeholder="Lichess username or friend" autocomplete="off" />
+              <button type="button" class="combo-toggle" id="lichessComboToggle" title="Friends & recent">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              </button>
+              <div class="combo-menu hidden" id="lichessComboMenu"></div>
+            </div>
             <button class="btn green" id="fetchLichessUserBtn">Load</button>
           </div>
           <div class="games-list-head hidden" id="lichessListHead">
@@ -1236,11 +1473,18 @@
           </div>
           <div id="lichessUserStatus" style="font-size:0.78rem;color:var(--text-muted);"></div>
           <div class="game-list" id="lichessGamesList"></div>
+          <div class="list-load-more hidden" id="lichessLoadMore"></div>
         </div>
 
         <div id="srcChesscom" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
           <div class="input-row">
-            <input type="text" id="chesscomUserInput" placeholder="Chess.com username" />
+            <div class="combo-wrap">
+              <input type="text" id="chesscomUserInput" placeholder="Chess.com username" autocomplete="off" />
+              <button type="button" class="combo-toggle" id="chesscomComboToggle" title="Recent players">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              </button>
+              <div class="combo-menu hidden" id="chesscomComboMenu"></div>
+            </div>
             <button class="btn green" id="fetchChesscomBtn">Load</button>
           </div>
           <div class="games-list-head hidden" id="chesscomListHead">
@@ -1249,11 +1493,18 @@
           </div>
           <div id="chesscomStatus" style="font-size:0.78rem;color:var(--text-muted);"></div>
           <div class="game-list" id="chesscomGamesList"></div>
+          <div class="list-load-more hidden" id="chesscomLoadMore"></div>
         </div>
 
-        <div id="srcPgn" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
-          <textarea id="importAnyInput" placeholder="Paste a Lichess URL, Chess.com game URL, PGN, or FEN..."></textarea>
+        <div id="srcPgn" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+          <textarea id="importAnyInput" style="min-height:72px;" placeholder="Paste Lichess URL, Chess.com URL, PGN, or FEN..."></textarea>
           <button class="btn green" id="importAnyBtn">Analyze</button>
+          <div class="games-list-head hidden" id="localHistoryHead">
+            <div class="games-list-title">Recent & Bot Games <span class="games-count-pill" id="localHistoryCount">0</span></div>
+            <span class="games-acc-head">Accuracy</span>
+          </div>
+          <div id="localHistoryEmpty" style="font-size:0.78rem;color:var(--text-muted);text-align:center;padding:8px 0;">Analyzed games and offline Bot games will appear here.</div>
+          <div class="game-list" id="localHistoryList"></div>
         </div>
       </div>
 
@@ -1309,13 +1560,13 @@
         <div class="breakdown" id="breakdownList"></div>
       </div>
 
-      <!-- ANALYZE: Step-by-Step View -->
+      <!-- ANALYZE: Step-by-Step View (with Inline Explore & Scrubbable Graph) -->
       <div class="panel-body hidden" id="stepView">
         <!-- Desktop controls -->
         <div class="desktop-only-step" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
           <button class="btn subtle" id="backToSummaryBtn" style="padding:5px 10px;">← Summary</button>
           <div style="display:flex;gap:6px;">
-            <button class="btn subtle" id="exploreFromStepBtn" style="padding:5px 10px;color:#a8da67;border-color:rgba(129,182,76,0.38);">Explore</button>
+            <button class="btn green" id="desktopNextKeyBtn" style="padding:5px 11px;font-size:0.78rem;">Next key →</button>
             <button class="btn subtle" id="stepBackToListBtn" style="padding:5px 10px;">Games</button>
           </div>
         </div>
@@ -1329,15 +1580,10 @@
           <span class="eval-pill" id="moveStripEval">0.00</span>
         </div>
 
-        <div class="action-row desktop-only-step">
-          <button class="btn" id="showBestBtn">★ Best</button>
-          <button class="btn" id="retryBtn">↺ Retry</button>
-          <button class="btn green" id="nextMoveBtn">Next →</button>
-        </div>
-
         <div class="move-list desktop-only-step" id="moveList"></div>
 
-        <div class="chart-wrap mini" id="miniChartWrap" title="Tap to jump to move">
+        <!-- Scrubbable Eval Graph (Touch & Drag!) -->
+        <div class="chart-wrap mini" id="miniChartWrap" title="Drag or tap to scrub game">
           <svg id="miniChart" viewBox="0 0 360 52" preserveAspectRatio="none"></svg>
         </div>
 
@@ -1352,12 +1598,23 @@
           </button>
         </div>
 
-        <!-- Mobile Action Row -->
-        <div class="mobile-ticker-bar" style="gap:7px;">
-          <button class="btn" id="mBestBtn" style="flex:1;padding:10px 6px;font-size:0.8rem;">★ Best</button>
-          <button class="btn" id="mRetryBtn" style="flex:1;padding:10px 6px;font-size:0.8rem;">↺ Retry</button>
-          <button class="btn" id="mExploreBtn" style="flex:1;padding:10px 6px;font-size:0.8rem;">Explore</button>
-          <button class="btn green" id="mNextBtn" style="flex:1.4;padding:10px 8px;font-size:0.88rem;">Next</button>
+        <!-- Inline Explore: Live Top 3 Moves + Variation Controls (Mobile & Desktop!) -->
+        <div class="inline-explore" id="inlineExploreBox">
+          <div class="inline-explore-head">
+            <span id="inlineExploreTitle">Explore · Top moves</span>
+            <span class="inline-branch-line hidden" id="inlineBranchLine"></span>
+            <div class="inline-branch-actions hidden" id="inlineBranchActions">
+              <button class="mini-pill-btn" id="branchUndoBtn">← Undo</button>
+              <button class="mini-pill-btn green" id="branchResetBtn">↺ Game</button>
+            </div>
+          </div>
+          <div class="top3-grid" id="inlineTopMoves"></div>
+        </div>
+
+        <!-- Mobile Key-Move Navigation Row (< > on ticker step 1 move; buttons jump to key moments!) -->
+        <div class="mobile-ticker-bar" style="gap:8px;">
+          <button class="btn" id="mPrevBtn" style="flex:1;padding:11px 8px;font-size:0.84rem;">← Prev key</button>
+          <button class="btn green" id="mNextBtn" style="flex:1.5;padding:11px 8px;font-size:0.88rem;">Next key →</button>
         </div>
       </div>
 
@@ -1400,6 +1657,10 @@
             <div class="play-sep">
               <span>Bot</span>
               <span class="play-sep-sub">Offline · Maia-3</span>
+              <span class="play-sep-line"></span>
+              <button class="play-sep-more" id="moreBotBtn" title="Custom Bot & Stockfish AI">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
             </div>
             <div class="preset-grid">
               <button class="preset-tile" data-play-kind="bot" data-elo="1000">
@@ -1417,11 +1678,28 @@
             </div>
           </div>
 
-          <!-- Group 2: Rapid (Lichess Online) -->
+          <!-- Group 2: Friends (3 last challenged / recently added) -->
+          <div class="play-group">
+            <div class="play-sep">
+              <span>Friends</span>
+              <span class="play-sep-sub" id="friendsSepSub">Blitz & Rapid</span>
+              <span class="play-sep-line"></span>
+              <button class="play-sep-more" id="moreFriendsBtn" title="Challenge or add friend">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+            </div>
+            <div class="preset-grid" id="friendsPresetGrid"></div>
+          </div>
+
+          <!-- Group 3: Rapid (Lichess Online) -->
           <div class="play-group">
             <div class="play-sep">
               <span>Rapid</span>
               <span class="play-sep-sub" id="rapidSepSub">Online · Lichess</span>
+              <span class="play-sep-line"></span>
+              <button class="play-sep-more" id="moreRapidBtn" title="More time controls">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
             </div>
             <div class="preset-grid">
               <button class="preset-tile" data-play-kind="rapid" data-time="10" data-inc="0">
@@ -1439,19 +1717,9 @@
             </div>
           </div>
 
-          <!-- Primary Green CTA + Compact Secondary Row -->
+          <!-- Primary Green CTA -->
           <div class="play-cta-block">
-            <button class="btn green play-big-btn" id="mainPlayBtn">Play</button>
-            <div class="play-secondary-row">
-              <button class="play-sec-btn" id="openFriendsBtn">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                <span>Friends</span>
-              </button>
-              <button class="play-sec-btn" id="openMorePlayBtn">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-                <span>More options</span>
-              </button>
-            </div>
+            <button class="btn green play-big-btn" id="mainPlayBtn">Play Bot · 1400</button>
             <div class="seek-status-line" id="seekStatus"></div>
           </div>
         </div>
@@ -1474,6 +1742,10 @@
           <div class="live-turn-banner" id="liveTurnBanner">
             <span id="liveTurnText">Connecting...</span>
             <a id="liveLichessLink" href="#" target="_blank" style="font-size:0.75rem;color:var(--text-muted);text-decoration:none;">Lichess ↗</a>
+          </div>
+          <!-- Unified Mobile Horizontal Ticker for Live Play (twins Move Review!) -->
+          <div class="mobile-ticker-bar" id="mLiveTickerWrap" style="background:var(--bg-inset);border:1px solid var(--border);border-radius:8px;padding:4px 8px;min-height:38px;">
+            <div class="m-ticker-scroll" id="mLiveTickerScroll"></div>
           </div>
           <div class="move-list" id="liveMoveList"></div>
           <div id="liveFinishedBox" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
@@ -1548,16 +1820,20 @@
             <button class="btn subtle" id="sheetFlipBtn" style="padding:4px 9px;font-size:0.76rem;">Flip board</button>
           </div>
           <label class="toggle-row">
+            <span>Sound effects</span>
+            <input type="checkbox" class="ios-switch" id="optSound" checked />
+          </label>
+          <label class="toggle-row">
             <span>Show board coordinates</span>
-            <input type="checkbox" id="optShowCoords" checked />
+            <input type="checkbox" class="ios-switch" id="optShowCoords" checked />
           </label>
           <label class="toggle-row">
             <span>Auto-flip to your color</span>
-            <input type="checkbox" id="optAutoFlip" checked />
+            <input type="checkbox" class="ios-switch" id="optAutoFlip" checked />
           </label>
           <label class="toggle-row">
             <span>Best-move arrow on mistakes</span>
-            <input type="checkbox" id="optAutoArrow" checked />
+            <input type="checkbox" class="ios-switch" id="optAutoArrow" checked />
           </label>
         </div>
 
@@ -1575,27 +1851,23 @@
     </div>
   </div>
 
-  <!-- Sheet: Challenge a Friend -->
+  <!-- Sheet: Challenge & Manage Friends -->
   <div class="sheet-backdrop hidden" id="friendSheet">
-    <div class="sheet" role="dialog" aria-label="Challenge a friend">
+    <div class="sheet" role="dialog" aria-label="Friends">
       <div class="sheet-head">
-        <span>Challenge a Friend</span>
+        <span>Friends</span>
         <button class="icon-btn" data-close-sheet="friendSheet" title="Close">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
         </button>
       </div>
       <div class="sheet-body">
-        <div id="friendNeedLogin" class="card">
-          <div style="font-size:0.84rem;color:var(--text-muted);">Sign in with Lichess to send or receive Blitz & Rapid friend challenges.</div>
-          <button class="btn green" id="friendLoginBtn" style="width:100%;">Sign in with Lichess</button>
-        </div>
-        <div id="friendFormBox" class="card hidden">
+        <div class="card">
           <div class="card-head">
-            <span>Direct Lichess Challenge</span>
+            <span>Challenge or Pin Friend</span>
             <small>Blitz & Rapid</small>
           </div>
           <div class="input-row">
-            <input type="text" id="challengeUserInput" placeholder="Lichess username" />
+            <input type="text" id="challengeUserInput" placeholder="Lichess username" autocomplete="off" />
             <select id="challengeTcSelect" style="width:124px;">
               <option value="180,2">3+2 Blitz</option>
               <option value="300,0">5+0 Blitz</option>
@@ -1604,22 +1876,40 @@
             </select>
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <label style="font-size:0.82rem;color:var(--text-muted);display:flex;align-items:center;gap:6px;cursor:pointer;">
-              <input type="checkbox" id="challengeRatedCheck" /> Rated
+            <label style="font-size:0.82rem;color:var(--text-muted);display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" class="ios-switch" id="challengeRatedCheck" /> Rated
             </label>
-            <button class="btn green" id="sendChallengeBtn">Send challenge</button>
+            <div style="display:flex;gap:6px;">
+              <button class="btn subtle" id="pinFriendBtn">Pin</button>
+              <button class="btn green" id="sendChallengeBtn">Challenge</button>
+            </div>
           </div>
+        </div>
+        <div id="friendNeedLogin" class="card">
+          <div style="font-size:0.82rem;color:var(--text-muted);">Sign in with Lichess to auto-sync your friends list and send live challenges.</div>
+          <button class="btn green" id="friendLoginBtn" style="width:100%;">Sign in with Lichess</button>
+        </div>
+        <div id="friendSyncHint" class="card hidden">
+          <div style="font-size:0.8rem;color:var(--text-muted);">Reconnect Lichess once to grant <code>follow:read</code> and sync your Lichess friends list.</div>
+          <button class="btn subtle" id="friendResyncBtn" style="width:100%;">Reconnect Lichess</button>
+        </div>
+        <div id="friendListCard" class="card hidden">
+          <div class="card-head">
+            <span>Your Friends</span>
+            <small id="friendListCount">0</small>
+          </div>
+          <div id="friendSheetList" style="display:flex;flex-direction:column;gap:4px;"></div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Sheet: More Play Options -->
-  <div class="sheet-backdrop hidden" id="morePlaySheet">
-    <div class="sheet" role="dialog" aria-label="More play options">
+  <!-- Sheet: More Bot Options (Custom Maia + Stockfish AI) -->
+  <div class="sheet-backdrop hidden" id="moreBotSheet">
+    <div class="sheet" role="dialog" aria-label="More bot options">
       <div class="sheet-head">
-        <span>More Play Options</span>
-        <button class="icon-btn" data-close-sheet="morePlaySheet" title="Close">
+        <span>Bot Options</span>
+        <button class="icon-btn" data-close-sheet="moreBotSheet" title="Close">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
         </button>
       </div>
@@ -1653,27 +1943,6 @@
 
         <div class="card">
           <div class="card-head">
-            <span>Rapid & Classical</span>
-            <small>Lichess Matchmaking</small>
-          </div>
-          <div class="tc-grid" id="seekTcGrid">
-            <button class="tc-btn" data-time="8" data-inc="0">8+0</button>
-            <button class="tc-btn selected" data-time="15" data-inc="0">15+0</button>
-            <button class="tc-btn" data-time="20" data-inc="0">20+0</button>
-            <button class="tc-btn" data-time="30" data-inc="0">30+0</button>
-            <button class="tc-btn" data-time="30" data-inc="20">30+20</button>
-            <button class="tc-btn" data-time="45" data-inc="45">45+45</button>
-          </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <label style="font-size:0.82rem;color:var(--text-muted);display:flex;align-items:center;gap:6px;cursor:pointer;">
-              <input type="checkbox" id="seekRatedCheck" checked /> Rated
-            </label>
-            <button class="btn" id="seekStartBtn">Find opponent</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
             <span>Stockfish AI</span>
             <small>Lichess Online</small>
           </div>
@@ -1700,6 +1969,40 @@
     </div>
   </div>
 
+  <!-- Sheet: More Rapid & Classical Options -->
+  <div class="sheet-backdrop hidden" id="moreRapidSheet">
+    <div class="sheet" role="dialog" aria-label="More time controls">
+      <div class="sheet-head">
+        <span>Rapid & Classical</span>
+        <button class="icon-btn" data-close-sheet="moreRapidSheet" title="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="sheet-body">
+        <div class="card">
+          <div class="card-head">
+            <span>Lichess Matchmaking</span>
+            <small>Board API</small>
+          </div>
+          <div class="tc-grid" id="seekTcGrid">
+            <button class="tc-btn" data-time="8" data-inc="0">8+0</button>
+            <button class="tc-btn selected" data-time="15" data-inc="0">15+0</button>
+            <button class="tc-btn" data-time="20" data-inc="0">20+0</button>
+            <button class="tc-btn" data-time="30" data-inc="0">30+0</button>
+            <button class="tc-btn" data-time="30" data-inc="20">30+20</button>
+            <button class="tc-btn" data-time="45" data-inc="45">45+45</button>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <label style="font-size:0.82rem;color:var(--text-muted);display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" class="ios-switch" id="seekRatedCheck" checked /> Rated
+            </label>
+            <button class="btn green" id="seekStartBtn">Find opponent</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script type="module">
@@ -1720,6 +2023,7 @@
       getCachedAnalysis,
       saveCachedAnalysis,
       getCachedAccuracy,
+      getRecentCachedIndex,
       getAnalysisCacheStats,
       clearAnalysisCache,
     } from './analyzer.js';
@@ -1729,6 +2033,7 @@
       handleLichessOAuthCallback,
       fetchLichessAccount,
       logoutLichess,
+      fetchLichessFollowing,
       fetchLichessGamePgn,
       fetchLichessUserGames,
       startLichessEventStream,
@@ -1793,19 +2098,24 @@
       fenReturnTo: 'picker',
       fenSelectedSq: null,
       stepSelectedSq: null,
+      branchFens: [],
+      branchMoves: [],
+      branchEval: null,
       mode: 'play',
       analyseSub: 'picker',
       sourceTab: prefs.sourceTab || 'lichess',
       ply: 0,
       flipped: false,
-      showBest: false,
-      retryMode: false,
-      retrySelectedSq: null,
       autoPlayTimer: null,
       focusUsername: '',
       playerAvatar: null,
       cachedGames: [],
       cachedLichessGames: [],
+      lichessPager: { user: '', loading: false, exhausted: false },
+      chesscomPager: { user: '', archives: [], archiveIdx: -1, buffer: [], loading: false, exhausted: false },
+      bgQueueToken: 0,
+      lichessFriends: [],
+      needFollowReauth: false,
       lichessAuth: null,
       stopLichessStream: null,
       cancelSeek: null,
@@ -1814,8 +2124,78 @@
       showCoords: prefs.showCoords !== undefined ? Boolean(prefs.showCoords) : true,
       autoFlip: prefs.autoFlip !== undefined ? Boolean(prefs.autoFlip) : true,
       autoArrow: prefs.autoArrow !== undefined ? Boolean(prefs.autoArrow) : true,
+      soundEnabled: prefs.soundEnabled !== undefined ? Boolean(prefs.soundEnabled) : true,
       playSelection: prefs.playSelection || { kind: 'bot', elo: 1400 },
     };
+
+    // --- Synthesized Web Audio Chess Sounds (0 KB, zero external assets) ---
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function playChessSound(type = 'move') {
+      if (!state.soundEnabled) return;
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const tap = (freqStart, freqEnd, dur, vol, delay = 0, wave = 'triangle') => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = wave;
+          osc.frequency.setValueAtTime(freqStart, now + delay);
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + delay + dur);
+          gain.gain.setValueAtTime(0.0001, now + delay);
+          gain.gain.linearRampToValueAtTime(vol, now + delay + 0.006);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + delay);
+          osc.stop(now + delay + dur + 0.01);
+        };
+        if (type === 'capture') {
+          tap(320, 110, 0.055, 0.16, 0, 'triangle');
+          tap(680, 240, 0.035, 0.09, 0.012, 'sine');
+        } else if (type === 'check') {
+          tap(540, 420, 0.06, 0.12, 0, 'sine');
+          tap(820, 620, 0.08, 0.11, 0.045, 'sine');
+        } else if (type === 'castle') {
+          tap(230, 120, 0.045, 0.13, 0, 'triangle');
+          tap(270, 130, 0.045, 0.13, 0.065, 'triangle');
+        } else if (type === 'end') {
+          tap(440, 440, 0.12, 0.10, 0, 'sine');
+          tap(554, 554, 0.16, 0.10, 0.09, 'sine');
+        } else {
+          tap(240, 115, 0.048, 0.14, 0, 'triangle');
+        }
+      } catch (_) {}
+    }
+
+    function soundForSan(san = '') {
+      if (!san) return 'move';
+      if (san.includes('#')) return 'end';
+      if (san.includes('+')) return 'check';
+      if (san.startsWith('O-O')) return 'castle';
+      if (san.includes('x')) return 'capture';
+      return 'move';
+    }
+
+    // --- Local Bot Games History (persisted in localStorage, max 50 games) ---
+    const BOT_GAMES_KEY = 'lichess_me_bot_games_v1';
+    function loadBotGamesHistory() {
+      try { return JSON.parse(localStorage.getItem(BOT_GAMES_KEY) || '[]'); } catch { return []; }
+    }
+    function saveBotGameToHistory(entry) {
+      const list = loadBotGamesHistory().filter((g) => g.id !== entry.id);
+      list.unshift(entry);
+      try { localStorage.setItem(BOT_GAMES_KEY, JSON.stringify(list.slice(0, 50))); } catch (_) {}
+    }
 
     $('lichessUserInput').value = prefs.lichessUser || '';
     $('chesscomUserInput').value = prefs.chesscomUser || '';
@@ -1827,6 +2207,7 @@
     $('botEloSelect').value = String(prefs.botElo || 1400);
     $('botColorSelect').value = prefs.botColor || 'w';
     $('seekRatedCheck').checked = prefs.seekRated !== undefined ? Boolean(prefs.seekRated) : true;
+    $('optSound').checked = state.soundEnabled;
     $('optShowCoords').checked = state.showCoords;
     $('optAutoFlip').checked = state.autoFlip;
     $('optAutoArrow').checked = state.autoArrow;
@@ -1838,39 +2219,135 @@
       btn.classList.toggle('selected', match);
     });
 
+    function getChallengeTcLabel() {
+      const [sec, inc] = ($('challengeTcSelect').value || '180,2').split(',').map(Number);
+      return `${Math.round(sec / 60)}+${inc}`;
+    }
+
+    function recordRecentList(key, username, max = 12) {
+      const clean = (username || '').trim();
+      if (!clean) return;
+      const cur = Array.isArray(loadPrefs()[key]) ? loadPrefs()[key] : [];
+      const filtered = cur.filter((u) => u.toLowerCase() !== clean.toLowerCase());
+      filtered.unshift(clean);
+      savePrefs({ [key]: filtered.slice(0, max) });
+    }
+
+    function getTopFriendsList() {
+      const p = loadPrefs();
+      const seen = new Set();
+      const out = [];
+      const push = (name, meta = {}) => {
+        const clean = (name || '').trim();
+        if (!clean) return;
+        const low = clean.toLowerCase();
+        if (seen.has(low)) return;
+        seen.add(low);
+        out.push({ username: clean, ...meta });
+      };
+      // Priority 1: Last challenged friends (MRU)
+      for (const u of (p.recentChallenged || [])) push(u, { tag: 'Recent' });
+      // Priority 2: Manually pinned friends
+      for (const u of (p.pinnedFriends || [])) push(u, { tag: 'Friend' });
+      // Priority 3: Lichess followed friends (from /api/rel/following)
+      for (const f of state.lichessFriends) {
+        push(f.username, { tag: f.online ? 'Online' : (f.rating ? `${f.rating}` : 'Following'), online: f.online, rating: f.rating });
+      }
+      return out;
+    }
+
+    function renderFriendsLobbyTiles() {
+      const grid = $('friendsPresetGrid');
+      const tcLabel = getChallengeTcLabel();
+      $('friendsSepSub').textContent = `Lichess · ${tcLabel}`;
+      const friends = getTopFriendsList();
+      const top3 = friends.slice(0, 3);
+      let html = '';
+      for (const f of top3) {
+        html += `
+          <button class="preset-tile friend-tile" data-play-kind="friend" data-friend="${escapeHtml(f.username)}">
+            <span class="preset-main">${escapeHtml(f.username)}</span>
+            <span class="preset-sub">${f.online ? '● Online' : escapeHtml(f.tag || tcLabel)}</span>
+          </button>
+        `;
+      }
+      for (let k = top3.length; k < 3; k++) {
+        html += `
+          <button class="preset-tile dashed" data-add-friend="1">
+            <span class="preset-main" style="font-size:1rem;">+</span>
+            <span class="preset-sub">Add friend</span>
+          </button>
+        `;
+      }
+      grid.innerHTML = html;
+      grid.querySelectorAll('.preset-tile[data-play-kind="friend"]').forEach((tile) => {
+        tile.addEventListener('click', () => {
+          state.playSelection = { kind: 'friend', friend: tile.dataset.friend };
+          savePrefs({ playSelection: state.playSelection });
+          syncPlayPresetUI();
+        });
+      });
+      grid.querySelectorAll('[data-add-friend]').forEach((tile) => {
+        tile.addEventListener('click', () => openSheet('friendSheet'));
+      });
+      syncPlayPresetUI();
+
+      // Also update Friends sheet list
+      const sheetList = $('friendSheetList');
+      if (friends.length) {
+        $('friendListCard').classList.remove('hidden');
+        $('friendListCount').textContent = String(friends.length);
+        sheetList.innerHTML = friends.slice(0, 12).map((f) => `
+          <button class="combo-item" data-pick-friend="${escapeHtml(f.username)}">
+            <span>${escapeHtml(f.username)}</span>
+            <span class="combo-item-sub">${f.online ? '<span class="online-pip"></span>Online' : escapeHtml(f.tag || '')}</span>
+          </button>
+        `).join('');
+        sheetList.querySelectorAll('[data-pick-friend]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            $('challengeUserInput').value = btn.dataset.pickFriend;
+          });
+        });
+      } else {
+        $('friendListCard').classList.add('hidden');
+      }
+    }
+
     function syncPlayPresetUI() {
       const sel = state.playSelection || { kind: 'bot', elo: 1400 };
       document.querySelectorAll('.preset-tile').forEach((tile) => {
-        const isMatch = sel.kind === tile.dataset.playKind && (
-          sel.kind === 'bot'
-            ? Number(tile.dataset.elo) === Number(sel.elo)
-            : Number(tile.dataset.time) === Number(sel.time) && Number(tile.dataset.inc) === Number(sel.inc)
+        const kind = tile.dataset.playKind;
+        const isMatch = kind && sel.kind === kind && (
+          kind === 'bot' ? Number(tile.dataset.elo) === Number(sel.elo)
+          : kind === 'friend' ? (tile.dataset.friend || '').toLowerCase() === (sel.friend || '').toLowerCase()
+          : Number(tile.dataset.time) === Number(sel.time) && Number(tile.dataset.inc) === Number(sel.inc)
         );
-        tile.classList.toggle('selected', isMatch);
+        tile.classList.toggle('selected', Boolean(isMatch));
       });
       if (!state.cancelSeek) {
-        $('mainPlayBtn').textContent = sel.kind === 'bot'
-          ? `Play Bot · ${sel.elo}`
-          : `Play Rapid · ${sel.time}+${sel.inc}`;
+        if (sel.kind === 'bot') $('mainPlayBtn').textContent = `Play Bot · ${sel.elo}`;
+        else if (sel.kind === 'friend' && sel.friend) $('mainPlayBtn').textContent = `Challenge ${sel.friend} · ${getChallengeTcLabel()}`;
+        else $('mainPlayBtn').textContent = `Play Rapid · ${sel.time || 10}+${sel.inc || 0}`;
       }
     }
-    syncPlayPresetUI();
 
     // --- Sheets / Modals ---
+    const ALL_SHEETS = ['userSheet', 'friendSheet', 'moreBotSheet', 'moreRapidSheet'];
     function openSheet(id) {
       $(id).classList.remove('hidden');
       if (id === 'userSheet') refreshUserSheetInfo();
+      if (id === 'friendSheet') renderFriendsLobbyTiles();
     }
     function closeSheet(id) {
       $(id).classList.add('hidden');
     }
     function closeAllSheets() {
-      ['userSheet', 'friendSheet', 'morePlaySheet'].forEach((id) => $(id).classList.add('hidden'));
+      ALL_SHEETS.forEach((id) => $(id).classList.add('hidden'));
     }
     document.querySelectorAll('[data-close-sheet]').forEach((btn) => {
       btn.addEventListener('click', () => closeSheet(btn.dataset.closeSheet));
     });
-    ['userSheet', 'friendSheet', 'morePlaySheet'].forEach((id) => {
+    ALL_SHEETS.forEach((id) => {
       $(id).addEventListener('click', (e) => { if (e.target === $(id)) closeSheet(id); });
     });
 
@@ -1890,10 +2367,16 @@
 
     $('mobileUserBtn').addEventListener('click', () => openSheet('userSheet'));
     $('desktopUserBtn').addEventListener('click', () => openSheet('userSheet'));
-    $('openFriendsBtn').addEventListener('click', () => openSheet('friendSheet'));
-    $('openMorePlayBtn').addEventListener('click', () => openSheet('morePlaySheet'));
+    $('moreBotBtn').addEventListener('click', () => openSheet('moreBotSheet'));
+    $('moreFriendsBtn').addEventListener('click', () => openSheet('friendSheet'));
+    $('moreRapidBtn').addEventListener('click', () => openSheet('moreRapidSheet'));
 
     $('sheetFlipBtn').addEventListener('click', () => { toggleFlip(); closeSheet('userSheet'); });
+    $('optSound').addEventListener('change', () => {
+      state.soundEnabled = $('optSound').checked;
+      savePrefs({ soundEnabled: state.soundEnabled });
+      if (state.soundEnabled) playChessSound('move');
+    });
     $('optShowCoords').addEventListener('change', () => {
       state.showCoords = $('optShowCoords').checked;
       savePrefs({ showCoords: state.showCoords });
@@ -1914,6 +2397,7 @@
       await clearAnalysisCache();
       await refreshUserSheetInfo();
       rerenderVisibleGamesList();
+      renderLocalHistoryList();
       showToast('Analysis cache cleared');
     });
 
@@ -1976,17 +2460,20 @@
       $('srcChesscom').classList.toggle('hidden', src !== 'chesscom');
       $('srcPgn').classList.toggle('hidden', src !== 'pgn');
 
-      if (src === 'lichess' && $('lichessUserInput').value.trim() && !state.cachedLichessGames.length) {
-        loadLichessUser($('lichessUserInput').value, false);
-      } else if (src === 'chesscom' && $('chesscomUserInput').value.trim() && !state.cachedGames.length) {
-        loadChessComPlayer($('chesscomUserInput').value, false);
+      if (src === 'lichess' && $('lichessUserInput').value.trim()) {
+        if (!state.cachedLichessGames.length) loadLichessUser($('lichessUserInput').value, false);
+        else queueBackgroundAccuracies(state.cachedLichessGames, $('lichessUserInput').value.trim(), 'lichess', 0);
+      } else if (src === 'chesscom' && $('chesscomUserInput').value.trim()) {
+        if (!state.cachedGames.length) loadChessComPlayer($('chesscomUserInput').value, false);
+        else queueBackgroundAccuracies(state.cachedGames, $('chesscomUserInput').value.trim(), 'chesscom', 0);
+      } else if (src === 'pgn') {
+        renderLocalHistoryList();
       }
       if (state.mode === 'analyse' && state.analyseSub === 'picker') syncUrl();
     }
 
     function syncViews() {
       stopAutoPlay();
-      exitRetryMode();
 
       document.querySelectorAll('.mode-btn').forEach((b) =>
         b.classList.toggle('active', b.dataset.mode === state.mode)
@@ -2105,14 +2592,6 @@
       }
     });
 
-    function triggerExploreFromStep() {
-      if (!state.analysis) return;
-      const curFen = state.analysis.positions[state.ply]?.fen;
-      if (curFen) openFenAnalysis(curFen, { returnTo: 'step' });
-    }
-    $('exploreFromStepBtn').addEventListener('click', triggerExploreFromStep);
-    $('mExploreBtn').addEventListener('click', triggerExploreFromStep);
-
     // --- Board Helpers ---
     function parseFen(fen) {
       return fen.split(' ')[0].split('/').map((row) => {
@@ -2213,11 +2692,13 @@
 
       const ply = state.ply;
       const move = ply > 0 ? state.analysis.moves[ply - 1] : null;
-      const fen = state.retryMode && move ? move.fenBefore : state.analysis.positions[ply].fen;
-      const winPct = state.analysis.whiteWinPct[ply];
-      updateEvalBar(winPct, move ? move.evalText : '0.00');
+      const inBranch = state.analyseSub === 'step' && state.branchMoves.length > 0 && state.branchEval;
+      const fen = inBranch ? state.branchEval.fen : state.analysis.positions[ply].fen;
+      const winPct = inBranch ? state.branchEval.whiteWinPct : state.analysis.whiteWinPct[ply];
+      const evalStr = inBranch ? state.branchEval.evalText : (move ? move.evalText : '0.00');
+      updateEvalBar(winPct, evalStr);
 
-      const activeSelectedSq = state.retryMode ? state.retrySelectedSq : (state.analyseSub === 'step' ? state.stepSelectedSq : null);
+      const activeSelectedSq = state.analyseSub === 'step' ? state.stepSelectedSq : null;
       let legalTargets = new Set(), captureTargets = new Set();
       if (activeSelectedSq) {
         const tmp = new Chess(fen);
@@ -2230,7 +2711,7 @@
       const grid = parseFen(fen);
       const files = 'abcdefgh';
       let html = '';
-      const isBoardClickable = state.retryMode || state.analyseSub === 'step';
+      const isBoardClickable = state.analyseSub === 'step';
 
       for (let vr = 0; vr < 8; vr++) {
         for (let vc = 0; vc < 8; vc++) {
@@ -2240,9 +2721,9 @@
           const isLight = (r + f) % 2 === 0;
           const p = grid[r][f];
 
-          const tintHtml = (!state.retryMode && move && (move.from === sqName || move.to === sqName))
+          const tintHtml = (!inBranch && move && (move.from === sqName || move.to === sqName))
             ? `<div class="tint" style="background:${move.classification.squareTint}"></div>` : '';
-          const badgeHtml = (!state.retryMode && move && move.to === sqName && state.analyseSub === 'step')
+          const badgeHtml = (!inBranch && move && move.to === sqName && state.analyseSub === 'step')
             ? `<div class="sq-badge" style="background:${move.classification.bg}">${move.classification.iconSvg}</div>` : '';
           const legalHtml = legalTargets.has(sqName)
             ? (captureTargets.has(sqName) ? `<div class="legal-ring"></div>` : `<div class="legal-dot"></div>`) : '';
@@ -2254,19 +2735,21 @@
       $('boardGrid').innerHTML = html;
 
       let arrows = '';
-      if (!state.retryMode && move && state.analyseSub === 'step') {
-        const isBad = ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(move.classification.key);
-        if ((state.showBest || (state.autoArrow && isBad)) && move.bestMoveUci && move.bestMoveUci !== move.uci) {
-          arrows += arrowSvg(move.bestMoveUci.slice(0, 2), move.bestMoveUci.slice(2, 4), '#81b64c');
+      if (state.analyseSub === 'step') {
+        if (inBranch) {
+          if (state.branchEval?.bestMove) {
+            arrows += arrowSvg(state.branchEval.bestMove.from, state.branchEval.bestMove.to, '#81b64c');
+          }
+        } else if (move) {
+          const isBad = ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(move.classification.key);
+          if (state.autoArrow && isBad && move.bestMoveUci && move.bestMoveUci !== move.uci) {
+            arrows += arrowSvg(move.bestMoveUci.slice(0, 2), move.bestMoveUci.slice(2, 4), '#81b64c');
+          }
         }
       }
       $('boardOverlay').innerHTML = arrows;
 
-      if (state.retryMode) {
-        $('boardGrid').querySelectorAll('.sq').forEach((el) =>
-          el.addEventListener('click', () => handleRetrySquareClick(el.dataset.sq))
-        );
-      } else if (state.analyseSub === 'step') {
+      if (state.analyseSub === 'step') {
         $('boardGrid').querySelectorAll('.sq').forEach((el) =>
           el.addEventListener('click', () => handleStepExploreSquareClick(el.dataset.sq))
         );
@@ -2275,7 +2758,8 @@
 
     function handleStepExploreSquareClick(sq) {
       if (!state.analysis) return;
-      const baseFen = state.analysis.positions[state.ply].fen;
+      const inBranch = state.branchMoves.length > 0 && state.branchEval;
+      const baseFen = inBranch ? state.branchEval.fen : state.analysis.positions[state.ply].fen;
       const chess = new Chess(baseFen);
       if (!state.stepSelectedSq) {
         const p = chess.get(sq);
@@ -2286,7 +2770,7 @@
       try {
         const mv = chess.move({ from: state.stepSelectedSq, to: sq, promotion: 'q' });
         state.stepSelectedSq = null;
-        openFenAnalysis(chess.fen(), { returnTo: 'step', initialHistory: [baseFen, chess.fen()], initialMoves: [mv.san] });
+        stepInlineBranch(baseFen, chess.fen(), mv.san);
       } catch {
         const p = chess.get(sq);
         state.stepSelectedSq = p && p.color === chess.turn() ? sq : null;
@@ -2333,13 +2817,12 @@
       $('fenTurnLabel').textContent = turnText;
       $('fenUndoBtn').disabled = state.fenHistory.length <= 1;
 
-      // Sync mobile top review strip in Explore mode
+      // Sync mobile top review strip in standalone FEN mode
       $('mStripBadge').style.background = CLASSIFICATIONS.best.bg;
       $('mStripBadge').innerHTML = CLASSIFICATIONS.best.iconSvg;
       $('mStripSan').textContent = turnText;
       $('mStripBest').innerHTML = fe.bestMove ? `· Best: <b>${fe.bestMove.san}</b>` : '';
-      $('mStripEval').textContent = fe.evalText;
-      $('mStripEval').className = `eval-pill ${fe.whiteWinPct < 45 ? 'dark' : ''}`;
+      $('mStripCounter').textContent = 'FEN';
 
       const chess = new Chess(fe.fen);
       const inCheck = chess.inCheck();
@@ -2457,65 +2940,99 @@
       catch { showToast(state.fenEval.fen); }
     });
 
-    // --- Retry Mode ---
-    function exitRetryMode() {
-      state.retryMode = false;
-      state.retrySelectedSq = null;
-      $('retryBtn').classList.remove('active-toggle');
-      $('mRetryBtn').classList.remove('active-toggle');
+    // --- Inline Explore / Variation inside Step Review ---
+    function resetInlineBranch(rerender = false) {
+      state.branchFens = [];
+      state.branchMoves = [];
+      state.branchEval = null;
+      state.stepSelectedSq = null;
+      if (rerender && state.analysis) {
+        renderInlineExplore();
+        renderBoardAndBars();
+      }
     }
 
-    function handleRetrySquareClick(sq) {
-      const move = state.analysis?.moves[state.ply - 1];
-      if (!move) return;
-      const tmp = new Chess(move.fenBefore);
-      if (!state.retrySelectedSq) {
-        const p = tmp.get(sq);
-        if (p && p.color === tmp.turn()) { state.retrySelectedSq = sq; renderBoardAndBars(); }
+    async function stepInlineBranch(baseFen, nextFen, san) {
+      if (state.branchFens.length === 0) state.branchFens = [baseFen];
+      state.branchFens.push(nextFen);
+      state.branchMoves.push(san);
+      state.stepSelectedSq = null;
+      playChessSound(soundForSan(san));
+      const session = await ensureSession();
+      state.branchEval = await analyzeFen(session, nextFen);
+      renderInlineExplore();
+      renderBoardAndBars();
+    }
+
+    async function undoInlineBranch() {
+      if (state.branchMoves.length <= 1) {
+        resetInlineBranch(true);
         return;
       }
-      if (state.retrySelectedSq === sq) { state.retrySelectedSq = null; renderBoardAndBars(); return; }
-      try {
-        const attempt = tmp.move({ from: state.retrySelectedSq, to: sq, promotion: 'q' });
-        const attemptUci = attempt.from + attempt.to + (attempt.promotion || '');
-        if (attemptUci === move.bestMoveUci) {
-          showToast(`Best move: ${move.bestMoveSan}`, '#a8da67');
-          exitRetryMode();
-          state.showBest = true;
-          $('showBestBtn').classList.add('active-toggle');
-          $('mBestBtn').classList.add('active-toggle');
-        } else {
-          showToast(`${attempt.san} — Try again (hint: ${move.bestMoveUci.slice(0, 2)})`, '#f7c631');
-          state.retrySelectedSq = null;
-        }
-      } catch {
-        const p = tmp.get(sq);
-        state.retrySelectedSq = p && p.color === tmp.turn() ? sq : null;
+      state.branchFens.pop();
+      state.branchMoves.pop();
+      state.stepSelectedSq = null;
+      const prevFen = state.branchFens[state.branchFens.length - 1];
+      const session = await ensureSession();
+      state.branchEval = await analyzeFen(session, prevFen);
+      renderInlineExplore();
+      renderBoardAndBars();
+    }
+
+    function renderInlineExplore() {
+      if (!state.analysis) return;
+      const inBranch = state.branchMoves.length > 0 && state.branchEval;
+      const curPos = state.analysis.positions[state.ply];
+      const baseFen = inBranch ? state.branchEval.fen : curPos?.fen;
+      const topMoves = inBranch ? (state.branchEval.topMoves || []).slice(0, 3) : (curPos?.topMoves || []).slice(0, 3);
+      const isMate = inBranch ? state.branchEval.isCheckmate : curPos?.isCheckmate;
+      const isDraw = inBranch ? state.branchEval.isDraw : curPos?.isDraw;
+      const turn = inBranch ? state.branchEval.turn : curPos?.turn;
+
+      $('inlineExploreTitle').classList.toggle('hidden', inBranch);
+      $('inlineBranchLine').classList.toggle('hidden', !inBranch);
+      $('inlineBranchActions').classList.toggle('hidden', !inBranch);
+
+      if (inBranch) {
+        $('inlineBranchLine').textContent = state.branchMoves.join(' ');
+        $('mStripSan').textContent = `Branch · ${state.branchEval.evalText}`;
+        $('mStripBest').innerHTML = state.branchEval.bestMove ? `· Best: <b>${state.branchEval.bestMove.san}</b>` : '';
+      } else {
+        const who = turn === 'w' ? 'White' : 'Black';
+        $('inlineExploreTitle').textContent = isMate ? 'Checkmate' : isDraw ? 'Draw' : `Explore · ${who} top moves`;
       }
-      renderBoardAndBars();
+
+      if (!topMoves.length) {
+        $('inlineTopMoves').innerHTML = `<div class="top3-empty">${isMate ? 'Checkmate' : isDraw ? 'Draw' : 'No legal moves'}</div>`;
+        return;
+      }
+
+      $('inlineTopMoves').innerHTML = topMoves.map((m) => `
+        <button class="top3-chip" data-uci="${m.uci}">
+          <span>${m.san}</span>
+          <span class="top3-chip-pct">${Math.round((m.prob || 0) * 100)}%</span>
+          <span class="top3-chip-bar" style="width:${Math.max(6, Math.round((m.prob || 0) * 100))}%"></span>
+        </button>
+      `).join('');
+
+      $('inlineTopMoves').querySelectorAll('.top3-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!baseFen) return;
+          const uci = btn.dataset.uci;
+          const c = new Chess(baseFen);
+          const mv = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || undefined });
+          if (mv) stepInlineBranch(baseFen, c.fen(), mv.san);
+        });
+      });
     }
 
-    function toggleRetry() {
-      if (!state.analysis || state.ply === 0) return;
-      state.retryMode = !state.retryMode;
-      state.retrySelectedSq = null;
-      $('retryBtn').classList.toggle('active-toggle', state.retryMode);
-      $('mRetryBtn').classList.toggle('active-toggle', state.retryMode);
-      renderBoardAndBars();
-    }
-    function toggleBest() {
-      state.showBest = !state.showBest;
-      $('showBestBtn').classList.toggle('active-toggle', state.showBest);
-      $('mBestBtn').classList.toggle('active-toggle', state.showBest);
-      renderBoardAndBars();
-    }
+    $('branchUndoBtn').addEventListener('click', undoInlineBranch);
+    $('branchResetBtn').addEventListener('click', () => {
+      resetInlineBranch(false);
+      selectPly(state.ply);
+    });
 
-    $('retryBtn').addEventListener('click', toggleRetry);
-    $('mRetryBtn').addEventListener('click', toggleRetry);
-    $('showBestBtn').addEventListener('click', toggleBest);
-    $('mBestBtn').addEventListener('click', toggleBest);
-
-    // --- Charts ---
+    // --- Charts (Smooth Pointer Touch & Drag Scrubbing!) ---
     function drawChartSvg(svgEl, width, height) {
       if (!state.analysis) return;
       const vals = state.analysis.whiteWinPct;
@@ -2536,7 +3053,7 @@
         <polygon points="0,${height} ${pts} ${width},${height}" fill="#f5f5f5"/>
         <line x1="0" y1="${height / 2}" x2="${width}" y2="${height / 2}" stroke="rgba(128,128,128,0.35)" stroke-dasharray="3 3"/>
         ${dots}
-        ${state.analyseSub === 'step' ? `<line x1="${cx}" y1="0" x2="${cx}" y2="${height}" stroke="#ffa459" stroke-width="2"/>` : ''}
+        ${state.analyseSub === 'step' ? `<line x1="${cx}" y1="0" x2="${cx}" y2="${height}" stroke="#ffa459" stroke-width="2.2"/>` : ''}
       `;
     }
 
@@ -2545,19 +3062,60 @@
       drawChartSvg($('miniChart'), 360, 52);
     }
 
-    function bindChartClick(wrapEl) {
-      wrapEl.addEventListener('click', (e) => {
+    function bindChartScrub(wrapEl, enterStepOnTap = false) {
+      let dragging = false;
+      let lastScrubPly = -1;
+      let rafId = 0;
+      let pendingClientX = 0;
+
+      const applyScrub = (clientX) => {
         if (!state.analysis) return;
         const rect = wrapEl.getBoundingClientRect();
-        const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-        state.mode = 'analyse';
-        state.analyseSub = 'step';
-        syncViews();
-        selectPly(Math.max(1, Math.round(frac * state.analysis.moves.length)));
+        if (rect.width <= 0) return;
+        const frac = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        const targetPly = Math.max(1, Math.round(frac * state.analysis.moves.length));
+        if (state.analyseSub !== 'step') {
+          state.mode = 'analyse';
+          state.analyseSub = 'step';
+          syncViews();
+        }
+        if (targetPly !== lastScrubPly) {
+          lastScrubPly = targetPly;
+          selectPly(targetPly, { silent: true });
+        }
+      };
+
+      wrapEl.addEventListener('pointerdown', (e) => {
+        if (!state.analysis) return;
+        e.preventDefault();
+        stopAutoPlay();
+        dragging = true;
+        lastScrubPly = -1;
+        try { wrapEl.setPointerCapture(e.pointerId); } catch (_) {}
+        applyScrub(e.clientX);
       });
+
+      wrapEl.addEventListener('pointermove', (e) => {
+        if (!dragging || enterStepOnTap) return;
+        pendingClientX = e.clientX;
+        if (!rafId) {
+          rafId = requestAnimationFrame(() => {
+            rafId = 0;
+            if (dragging) applyScrub(pendingClientX);
+          });
+        }
+      });
+
+      const endDrag = (e) => {
+        if (!dragging) return;
+        dragging = false;
+        try { wrapEl.releasePointerCapture(e.pointerId); } catch (_) {}
+      };
+      wrapEl.addEventListener('pointerup', endDrag);
+      wrapEl.addEventListener('pointercancel', endDrag);
     }
-    bindChartClick($('summaryChartWrap'));
-    bindChartClick($('miniChartWrap'));
+    bindChartScrub($('summaryChartWrap'), true);
+    bindChartScrub($('miniChartWrap'), false);
 
     // --- Summary & Move List & Mobile Horizontal Ticker ---
     function renderSummary() {
@@ -2629,6 +3187,7 @@
 
     function renderMoveList() {
       const moves = state.analysis.moves;
+      const resTag = state.analysis.meta?.result && state.analysis.meta.result !== '*' ? state.analysis.meta.result : '';
       let html = '';
       let tickerHtml = '';
       for (let i = 0; i < moves.length; i += 2) {
@@ -2650,6 +3209,10 @@
           tickerHtml += `<span class="m-tk-mv" data-ply="${m.ply}">${m.san}${badge}</span>`;
         }
       }
+      if (resTag) {
+        html += `<div class="mv-result-row">${escapeHtml(resTag)}</div>`;
+        tickerHtml += `<span class="m-tk-res">${escapeHtml(resTag)}</span>`;
+      }
       $('moveList').innerHTML = html;
       $('moveList').querySelectorAll('.mv-cell').forEach((c) => c.addEventListener('click', () => selectPly(Number(c.dataset.ply))));
 
@@ -2660,14 +3223,38 @@
     const ICON_AUTOPLAY = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5.5 3.5L10 15.5V8.5z" fill="currentColor" stroke="none"/></svg>`;
     const ICON_PAUSE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><rect x="8.8" y="8.2" width="2.4" height="7.6" rx="0.7" fill="currentColor" stroke="none"/><rect x="12.8" y="8.2" width="2.4" height="7.6" rx="0.7" fill="currentColor" stroke="none"/></svg>`;
 
-    function selectPly(ply) {
+    const KEY_MOVE_CLASSES = new Set(['brilliant', 'great', 'tricky', 'inaccuracy', 'mistake', 'miss', 'blunder']);
+
+    function findNextKeyPly(fromPly) {
+      if (!state.analysis) return fromPly;
+      const moves = state.analysis.moves;
+      const total = moves.length;
+      if (fromPly >= total) return total;
+      const wasBook = fromPly > 0 && moves[fromPly - 1]?.classification?.key === 'book';
+      for (let p = fromPly + 1; p <= total; p++) {
+        const key = moves[p - 1].classification.key;
+        if (KEY_MOVE_CLASSES.has(key)) return p;
+        if (wasBook && key !== 'book') return p;
+      }
+      return total;
+    }
+
+    function findPrevKeyPly(fromPly) {
+      if (!state.analysis) return 0;
+      const moves = state.analysis.moves;
+      if (fromPly <= 1) return 0;
+      for (let p = fromPly - 1; p >= 1; p--) {
+        if (KEY_MOVE_CLASSES.has(moves[p - 1].classification.key)) return p;
+      }
+      return 1;
+    }
+
+    function selectPly(ply, { silent = false } = {}) {
       if (!state.analysis) return;
-      exitRetryMode();
-      state.stepSelectedSq = null;
-      state.showBest = false;
-      $('showBestBtn').classList.remove('active-toggle');
-      $('mBestBtn').classList.remove('active-toggle');
-      const clamped = Math.max(0, Math.min(state.analysis.moves.length, ply));
+      resetInlineBranch(false);
+      const total = state.analysis.moves.length;
+      const prevPly = state.ply;
+      const clamped = Math.max(0, Math.min(total, ply));
       state.ply = clamped;
 
       if (clamped === 0) {
@@ -2677,9 +3264,14 @@
         return;
       }
 
+      const isEnd = state.ply >= total;
+      const resTag = state.analysis.meta?.result && state.analysis.meta.result !== '*' ? state.analysis.meta.result : '';
       const m = state.analysis.moves[state.ply - 1];
+      if (!silent && state.ply !== prevPly) playChessSound(soundForSan(m.san));
       const sanLabel = `${m.moveNumber}${m.side === 'w' ? '.' : '...'} ${m.san}`;
-      const bestHtml = m.bestMoveSan && m.bestMoveSan !== m.san ? `· Best: <b>${m.bestMoveSan}</b>` : `· ${m.classification.label}`;
+      const bestHtml = isEnd && resTag
+        ? `· <b>${escapeHtml(resTag)}</b> (${m.classification.label})`
+        : (m.bestMoveSan && m.bestMoveSan !== m.san ? `· Best: <b>${m.bestMoveSan}</b>` : `· ${m.classification.label}`);
       const evalCls = `eval-pill ${m.whiteWinAfter < 45 ? 'dark' : ''}`;
 
       $('moveStripBadge').style.background = m.classification.bg;
@@ -2693,20 +3285,34 @@
       $('mStripBadge').innerHTML = m.classification.iconSvg;
       $('mStripSan').textContent = sanLabel;
       $('mStripBest').innerHTML = bestHtml;
-      $('mStripEval').textContent = m.evalText;
-      $('mStripEval').className = evalCls;
+      $('mStripCounter').textContent = `${state.ply}/${total}`;
+
+      $('mTickerNext').disabled = isEnd;
+      $('navNext').disabled = isEnd;
+      $('navLast').disabled = isEnd;
+      $('mNextBtn').textContent = isEnd ? (resTag ? `Summary (${resTag})` : 'Summary') : 'Next key →';
+      $('mNextBtn').classList.toggle('green', !isEnd);
+      $('desktopNextKeyBtn').textContent = isEnd ? 'Summary' : 'Next key →';
 
       $('moveList').querySelectorAll('.mv-cell').forEach((c) => {
         const active = Number(c.dataset.ply) === state.ply;
         c.classList.toggle('active', active);
         if (active) c.scrollIntoView({ block: 'nearest' });
       });
-      $('mTickerScroll').querySelectorAll('.m-tk-mv').forEach((c) => {
+
+      const tkScroll = $('mTickerScroll');
+      tkScroll.querySelectorAll('.m-tk-mv').forEach((c) => {
         const active = Number(c.dataset.ply) === state.ply;
         c.classList.toggle('active', active);
-        if (active) c.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+        if (active) {
+          const targetLeft = isEnd
+            ? tkScroll.scrollWidth - tkScroll.clientWidth
+            : Math.max(0, c.offsetLeft - (tkScroll.clientWidth - c.offsetWidth) / 2);
+          tkScroll.scrollLeft = targetLeft;
+        }
       });
 
+      renderInlineExplore();
       renderBoardAndBars();
       renderCharts();
       syncUrl();
@@ -2721,8 +3327,20 @@
       }
     }
 
-    $('nextMoveBtn').addEventListener('click', () => selectPly(state.ply + 1));
-    $('mNextBtn').addEventListener('click', () => selectPly(state.ply + 1));
+    function jumpToNextKey() {
+      if (!state.analysis) return;
+      if (state.ply >= state.analysis.moves.length) {
+        state.ply = 0;
+        state.analyseSub = 'summary';
+        syncViews();
+      } else {
+        selectPly(findNextKeyPly(state.ply));
+      }
+    }
+
+    $('mPrevBtn').addEventListener('click', () => selectPly(findPrevKeyPly(state.ply)));
+    $('mNextBtn').addEventListener('click', jumpToNextKey);
+    $('desktopNextKeyBtn').addEventListener('click', jumpToNextKey);
     $('mTickerNext').addEventListener('click', () => selectPly(state.ply + 1));
     $('mTickerPrev').addEventListener('click', () => selectPly(state.ply - 1));
     $('navFirst').addEventListener('click', () => { stopAutoPlay(); selectPly(0); });
@@ -2758,7 +3376,10 @@
         if (state.analyseSub === 'summary' && state.analysis) { state.analyseSub = 'step'; syncViews(); selectPly(1); }
         else if (state.analyseSub === 'step') selectPly(state.ply + 1);
       } else if (e.key === 'ArrowLeft') {
-        if (state.analyseSub === 'step') selectPly(state.ply - 1);
+        if (state.analyseSub === 'step') {
+          if (state.branchMoves.length) undoInlineBranch();
+          else selectPly(state.ply - 1);
+        }
       } else if (e.key === ' ') {
         e.preventDefault();
         if (state.analyseSub === 'step') $('navPlay').click();
@@ -2770,13 +3391,17 @@
       if (e.touches.length === 1) { touchStartX = e.touches[0].clientX; touchStartY = e.touches[0].clientY; }
     }, { passive: true });
     $('boardShell').addEventListener('touchend', (e) => {
-      if (state.mode === 'play' || state.retryMode || state.analyseSub !== 'step' || !state.analysis) return;
+      if (state.mode === 'play' || state.analyseSub !== 'step' || !state.analysis || state.branchMoves.length) return;
       const t = e.changedTouches[0];
       const dx = t.clientX - touchStartX, dy = t.clientY - touchStartY;
       if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
         selectPly(dx < 0 ? state.ply + 1 : state.ply - 1);
       }
     }, { passive: true });
+
+    function cancelBgAccuracyQueue() {
+      state.bgQueueToken++;
+    }
 
     // --- Engine (deduped single in-flight promise, iOS-safe!) ---
     async function ensureSession() {
@@ -2790,6 +3415,7 @@
     }
 
     async function reviewPgn(pgnText, { focusUser = state.focusUsername, jumpPly = null, autoFlip = true, gameRef = null, exploreFen = null } = {}) {
+      cancelBgAccuracyQueue();
       state.mode = 'analyse';
       state.analysis = null;
       state.activeGameRef = gameRef || { type: 'pgn' };
@@ -2869,6 +3495,20 @@
 
     const USER_ICON_SVG = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
 
+    async function syncLichessFollowing() {
+      if (!state.lichessAuth?.token) {
+        state.lichessFriends = [];
+        state.needFollowReauth = false;
+        renderFriendsLobbyTiles();
+        return;
+      }
+      const res = await fetchLichessFollowing(state.lichessAuth.token);
+      state.needFollowReauth = Boolean(res.needReauth);
+      state.lichessFriends = res.users || [];
+      $('friendSyncHint').classList.toggle('hidden', !state.needFollowReauth);
+      renderFriendsLobbyTiles();
+    }
+
     function updateLichessAuthUI() {
       const auth = state.lichessAuth;
       const loggedIn = Boolean(auth?.user);
@@ -2886,7 +3526,7 @@
       $('userSignedOutBox').classList.toggle('hidden', loggedIn);
       $('userSignedInBox').classList.toggle('hidden', !loggedIn);
       $('friendNeedLogin').classList.toggle('hidden', loggedIn);
-      $('friendFormBox').classList.toggle('hidden', !loggedIn);
+      $('friendSyncHint').classList.toggle('hidden', !loggedIn || !state.needFollowReauth);
 
       if (loggedIn) {
         $('sheetUserName').textContent = `@${auth.user.username}`;
@@ -2895,6 +3535,7 @@
       } else {
         $('rapidSepSub').textContent = 'Online · Lichess';
       }
+      renderFriendsLobbyTiles();
     }
 
     function stopLiveGameResources() {
@@ -3017,11 +3658,25 @@
 
       const hist = chess.history();
       let mvHtml = '';
+      let liveTickerHtml = '';
       for (let i = 0; i < hist.length; i += 2) {
-        mvHtml += `<div class="mv-pair"><div class="mv-num">${Math.floor(i / 2) + 1}.</div><div class="mv-cell${i === hist.length - 1 ? ' active' : ''}">${hist[i] || ''}</div><div class="mv-cell${i + 1 === hist.length - 1 ? ' active' : ''}">${hist[i + 1] || ''}</div></div>`;
+        const num = Math.floor(i / 2) + 1;
+        mvHtml += `<div class="mv-pair"><div class="mv-num">${num}.</div><div class="mv-cell${i === hist.length - 1 ? ' active' : ''}">${hist[i] || ''}</div><div class="mv-cell${i + 1 === hist.length - 1 ? ' active' : ''}">${hist[i + 1] || ''}</div></div>`;
+        liveTickerHtml += `<span class="m-tk-num">${num}.</span>`;
+        if (hist[i]) liveTickerHtml += `<span class="m-tk-mv${i === hist.length - 1 ? ' active' : ''}">${hist[i]}</span>`;
+        if (hist[i + 1]) liveTickerHtml += `<span class="m-tk-mv${i + 1 === hist.length - 1 ? ' active' : ''}">${hist[i + 1]}</span>`;
+      }
+      if (lg.status !== 'started') {
+        const res = lg.winner === 'white' ? '1–0' : lg.winner === 'black' ? '0–1' : '½–½';
+        liveTickerHtml += `<span class="m-tk-res">${res}</span>`;
+      }
+      if (!liveTickerHtml) {
+        liveTickerHtml = `<span style="font-size:0.78rem;color:var(--text-muted);padding:2px 4px;">Make a move...</span>`;
       }
       $('liveMoveList').innerHTML = mvHtml;
       $('liveMoveList').scrollTop = $('liveMoveList').scrollHeight;
+      $('mLiveTickerScroll').innerHTML = liveTickerHtml;
+      $('mLiveTickerScroll').scrollLeft = $('mLiveTickerScroll').scrollWidth;
     }
 
     function openPromoPicker(from, to, color) {
@@ -3042,6 +3697,27 @@
       lg.status = status;
       lg.winner = winner;
       lg.resignConfirm = false;
+      playChessSound('end');
+
+      // Persist finished Bot game so it appears in Analyze -> Local history!
+      if (lg.movesUci.length > 0) {
+        const resTag = winner === 'white' ? '1-0' : winner === 'black' ? '0-1' : '1/2-1/2';
+        lg.chess.header('White', lg.white.name, 'Black', lg.black.name, 'Result', resTag);
+        if (lg.white.rating) lg.chess.header('WhiteElo', String(lg.white.rating));
+        if (lg.black.rating) lg.chess.header('BlackElo', String(lg.black.rating));
+        saveBotGameToHistory({
+          id: lg.id,
+          endTime: Math.floor(Date.now() / 1000),
+          myColor: lg.myColor,
+          botElo: lg.botElo,
+          white: lg.white,
+          black: lg.black,
+          result: resTag,
+          moves: Math.ceil(lg.movesUci.length / 2),
+          pgn: lg.chess.pgn(),
+        });
+      }
+
       $('playFooter').classList.add('hidden');
       $('liveFinishedBox').classList.remove('hidden');
       $('playActiveGame').classList.add('game-finished');
@@ -3074,9 +3750,12 @@
         if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
         if (state.liveGame?.id !== runId || state.liveGame.status !== 'started') return;
         if (!move) { checkLocalBotGameOver(); return; }
-        lg.chess.move({ from: move.from, to: move.to, promotion: move.promotion || undefined });
+        const botMv = lg.chess.move({ from: move.from, to: move.to, promotion: move.promotion || undefined });
         lg.movesUci.push(move.uci);
-        if (!checkLocalBotGameOver()) renderPlayBoardAndBars();
+        if (!checkLocalBotGameOver()) {
+          playChessSound(soundForSan(botMv?.san));
+          renderPlayBoardAndBars();
+        }
       } catch (err) {
         showToast(err.message, '#fa412d');
       }
@@ -3117,9 +3796,10 @@
       if (!lg) return;
       const uci = from + to + promotion;
       try {
-        lg.chess.move({ from, to, promotion: promotion || undefined });
+        const mv = lg.chess.move({ from, to, promotion: promotion || undefined });
         lg.movesUci.push(uci);
         lg.selectedSq = null;
+        playChessSound(soundForSan(mv?.san));
         renderPlayBoardAndBars();
       } catch { return; }
 
@@ -3164,13 +3844,19 @@
     function syncLiveGameState(st) {
       const lg = state.liveGame;
       if (!lg) return;
+      const prevLen = lg.movesUci.length;
       const ucis = (st.moves || '').trim() ? st.moves.trim().split(/\s+/) : [];
       const chess = new Chess();
+      let lastSan = '';
       for (const uci of ucis) {
-        try { chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || undefined }); } catch (_) {}
+        try {
+          const mv = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || undefined });
+          if (mv) lastSan = mv.san;
+        } catch (_) {}
       }
       lg.chess = chess;
       lg.movesUci = ucis;
+      if (ucis.length > prevLen && prevLen > 0) playChessSound(soundForSan(lastSan));
       lg.wtime = st.wtime ?? lg.wtime;
       lg.btime = st.btime ?? lg.btime;
       lg.lastSyncAt = performance.now();
@@ -3261,7 +3947,32 @@
       });
     }
 
-    document.querySelectorAll('.preset-tile').forEach((tile) => {
+    async function sendFriendChallenge(targetName) {
+      const target = (targetName || '').trim();
+      if (!target) { showToast('Enter a friend username', '#f7c631'); return; }
+      recordRecentList('recentChallenged', target, 12);
+      renderFriendsLobbyTiles();
+      if (!state.lichessAuth?.token) {
+        showToast('Sign in with Lichess to challenge friends', '#7dd3fc');
+        startLichessLogin();
+        return;
+      }
+      savePrefs({ challengeUser: target });
+      const [limitSec, increment] = $('challengeTcSelect').value.split(',').map(Number);
+      const rated = $('challengeRatedCheck').checked;
+      $('sendChallengeBtn').disabled = true;
+      try {
+        await challengeUser(state.lichessAuth.token, target, { limitSec, increment, rated });
+        closeAllSheets();
+        showToast(`Challenge sent to ${target} (${getChallengeTcLabel()})`, '#7dd3fc');
+      } catch (err) {
+        showToast(err.message, '#fca5a5');
+      } finally {
+        $('sendChallengeBtn').disabled = false;
+      }
+    }
+
+    document.querySelectorAll('.preset-tile[data-play-kind="bot"], .preset-tile[data-play-kind="rapid"]').forEach((tile) => {
       tile.addEventListener('click', () => {
         if (tile.dataset.playKind === 'bot') {
           state.playSelection = { kind: 'bot', elo: Number(tile.dataset.elo) };
@@ -3284,8 +3995,10 @@
       const sel = state.playSelection || { kind: 'bot', elo: 1400 };
       if (sel.kind === 'bot') {
         startLocalBotGame(sel.elo, $('botColorSelect').value || 'w');
+      } else if (sel.kind === 'friend' && sel.friend) {
+        sendFriendChallenge(sel.friend);
       } else {
-        beginLichessSeek(sel.time, sel.inc, $('seekRatedCheck').checked);
+        beginLichessSeek(sel.time || 10, sel.inc || 0, $('seekRatedCheck').checked);
       }
     });
 
@@ -3299,7 +4012,10 @@
       });
     });
     $('seekRatedCheck').addEventListener('change', () => savePrefs({ seekRated: $('seekRatedCheck').checked }));
-    $('challengeTcSelect').addEventListener('change', () => savePrefs({ challengeTc: $('challengeTcSelect').value }));
+    $('challengeTcSelect').addEventListener('change', () => {
+      savePrefs({ challengeTc: $('challengeTcSelect').value });
+      renderFriendsLobbyTiles();
+    });
     $('challengeRatedCheck').addEventListener('change', () => savePrefs({ challengeRated: $('challengeRatedCheck').checked }));
     $('aiLevelSelect').addEventListener('change', () => savePrefs({ aiLevel: Number($('aiLevelSelect').value) }));
     $('aiTcSelect').addEventListener('change', () => savePrefs({ aiTc: $('aiTcSelect').value }));
@@ -3309,11 +4025,14 @@
 
     $('sheetLoginBtn').addEventListener('click', () => startLichessLogin());
     $('friendLoginBtn').addEventListener('click', () => startLichessLogin());
+    $('friendResyncBtn').addEventListener('click', () => startLichessLogin());
     $('sheetLogoutBtn').addEventListener('click', async () => {
       if (state.stopLichessStream) state.stopLichessStream();
       state.stopLichessStream = null;
       await logoutLichess(state.lichessAuth?.token);
       state.lichessAuth = null;
+      state.lichessFriends = [];
+      state.needFollowReauth = false;
       updateLichessAuthUI();
       showToast('Signed out of Lichess');
     });
@@ -3322,22 +4041,18 @@
       beginLichessSeek(selectedSeekTime, selectedSeekInc, $('seekRatedCheck').checked);
     });
 
-    $('sendChallengeBtn').addEventListener('click', async () => {
-      if (!state.lichessAuth?.token) return startLichessLogin();
+    $('pinFriendBtn').addEventListener('click', () => {
       const target = $('challengeUserInput').value.trim();
-      savePrefs({ challengeUser: target });
-      const [limitSec, increment] = $('challengeTcSelect').value.split(',').map(Number);
-      const rated = $('challengeRatedCheck').checked;
-      $('sendChallengeBtn').disabled = true;
-      try {
-        await challengeUser(state.lichessAuth.token, target, { limitSec, increment, rated });
-        showToast(`Challenge sent to ${target}`, '#7dd3fc');
-      } catch (err) {
-        showToast(err.message, '#fca5a5');
-      } finally {
-        $('sendChallengeBtn').disabled = false;
-      }
+      if (!target) { showToast('Enter a Lichess username', '#f7c631'); return; }
+      recordRecentList('pinnedFriends', target, 12);
+      state.playSelection = { kind: 'friend', friend: target };
+      savePrefs({ playSelection: state.playSelection, challengeUser: target });
+      renderFriendsLobbyTiles();
+      closeSheet('friendSheet');
+      showToast(`Added ${target} to Friends`);
     });
+
+    $('sendChallengeBtn').addEventListener('click', () => sendFriendChallenge($('challengeUserInput').value));
 
     $('playAiBtn').addEventListener('click', async () => {
       if (!state.lichessAuth?.token) return startLichessLogin();
@@ -3559,7 +4274,7 @@
         const eloStr = opp.rating ? `(${opp.rating})` : '';
 
         return `
-          <button class="game-row" data-idx="${idx}">
+          <button class="game-row" data-idx="${idx}" data-cache-key="${escapeHtml(cacheKey || '')}" data-played-black="${playedBlack ? '1' : '0'}">
             <span class="game-speed">${speedIconSvg(speed)}</span>
             <span class="game-avatar">${escapeHtml(oppInit)}<span class="game-side-dot ${mySide}"></span></span>
             <span class="game-info">
@@ -3574,6 +4289,63 @@
           </button>
         `;
       }).join('');
+    }
+
+    // Background Auto-Accuracy Queue for visible games (pauses/cancels on click or source switch)
+    async function queueBackgroundAccuracies(games, focusUser, source, startIdx = 0) {
+      const myToken = ++state.bgQueueToken;
+      const listEl = source === 'lichess' ? $('lichessGamesList') : $('chesscomGamesList');
+      const focusLower = (focusUser || '').toLowerCase();
+
+      const pending = [];
+      for (let i = startIdx; i < games.length; i++) {
+        const g = games[i];
+        const gameRef = source === 'lichess' ? { type: 'lichess', id: g.id } : chesscomRefFromUrl(g.url);
+        const cacheKey = getGameCacheKey(gameRef, g.pgn);
+        if (!cacheKey || getCachedAccuracy(cacheKey)) continue;
+        pending.push({ idx: i, g, gameRef, cacheKey });
+      }
+      if (!pending.length) return;
+
+      // Show immediate spinner on first pending row while model warms up
+      const firstAccCol = listEl.querySelector(`.game-row[data-idx="${pending[0].idx}"] .game-acc-col`);
+      if (firstAccCol) firstAccCol.innerHTML = `<span class="acc-spin"></span>`;
+
+      let session;
+      try {
+        session = await ensureSession();
+      } catch {
+        if (firstAccCol) firstAccCol.innerHTML = `<span class="game-star-btn">${STAR_BTN_SVG}</span>`;
+        return;
+      }
+
+      for (const item of pending) {
+        if (state.bgQueueToken !== myToken) return;
+        if (state.mode !== 'analyse' || state.analyseSub !== 'picker' || state.sourceTab !== source) return;
+
+        const row = listEl.querySelector(`.game-row[data-idx="${item.idx}"]`);
+        const accCol = row?.querySelector('.game-acc-col');
+        if (accCol) accCol.innerHTML = `<span class="acc-spin"></span>`;
+
+        try {
+          const wElo = item.g.white?.rating || 1200;
+          const bElo = item.g.black?.rating || 1200;
+          const avgElo = Math.max(600, Math.min(2600, Math.round((wElo + bElo) / 2)));
+          const analysis = await analyzeGame(session, item.g.pgn, avgElo);
+          if (state.bgQueueToken !== myToken) {
+            await saveCachedAnalysis(item.cacheKey, analysis);
+            return;
+          }
+          await saveCachedAnalysis(item.cacheKey, analysis);
+          const playedBlack = focusLower && item.g.black.username.toLowerCase() === focusLower;
+          const accVal = playedBlack ? analysis.summary.blackAccuracy : analysis.summary.whiteAccuracy;
+          if (accCol) accCol.innerHTML = `<span class="game-acc-num">${accVal.toFixed(1)}</span>`;
+        } catch {
+          if (accCol) accCol.innerHTML = `<span class="game-star-btn">${STAR_BTN_SVG}</span>`;
+        }
+
+        await new Promise((r) => setTimeout(r, IS_IOS ? 80 : 25));
+      }
     }
 
     function rerenderVisibleGamesList() {
@@ -3600,19 +4372,119 @@
       }
     }
 
+    // --- Username Combobox Dropdown (Friends + Recent + You) ---
+    function closeComboMenus() {
+      $('lichessComboMenu').classList.add('hidden');
+      $('chesscomComboMenu').classList.add('hidden');
+    }
+
+    function renderComboMenu(source, filterText = '') {
+      const menu = source === 'lichess' ? $('lichessComboMenu') : $('chesscomComboMenu');
+      const q = (filterText || '').trim().toLowerCase();
+      const p = loadPrefs();
+      const sections = [];
+
+      if (source === 'lichess') {
+        const seen = new Set();
+        const addFilter = (arr) => arr.filter((item) => {
+          const low = item.username.toLowerCase();
+          if (seen.has(low)) return false;
+          if (q && !low.includes(q)) return false;
+          seen.add(low);
+          return true;
+        });
+
+        const me = state.lichessAuth?.user?.username
+          ? addFilter([{ username: state.lichessAuth.user.username, sub: 'You' }])
+          : [];
+        if (me.length) sections.push({ title: 'Account', items: me });
+
+        const friends = addFilter(getTopFriendsList().map((f) => ({
+          username: f.username,
+          sub: f.online ? '<span class="online-pip"></span>Online' : (f.rating ? String(f.rating) : (f.tag || 'Friend')),
+        })));
+        if (friends.length) sections.push({ title: 'Friends', items: friends.slice(0, 10) });
+
+        const recents = addFilter((p.recentLichessUsers || []).map((u) => ({ username: u, sub: 'Recent' })));
+        if (recents.length) sections.push({ title: 'Recent', items: recents.slice(0, 6) });
+      } else {
+        const recents = (p.recentChesscomUsers || [])
+          .filter((u) => !q || u.toLowerCase().includes(q))
+          .map((u) => ({ username: u, sub: 'Recent' }));
+        if (recents.length) sections.push({ title: 'Recent', items: recents.slice(0, 10) });
+      }
+
+      if (!sections.length) {
+        menu.classList.add('hidden');
+        return;
+      }
+
+      menu.innerHTML = sections.map((sec) => `
+        <div class="combo-sec">${sec.title}</div>
+        ${sec.items.map((it) => `
+          <button type="button" class="combo-item" data-pick-user="${escapeHtml(it.username)}">
+            <span>${escapeHtml(it.username)}</span>
+            <span class="combo-item-sub">${it.sub}</span>
+          </button>
+        `).join('')}
+      `).join('');
+
+      menu.querySelectorAll('[data-pick-user]').forEach((btn) => {
+        btn.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          const u = btn.dataset.pickUser;
+          closeComboMenus();
+          if (source === 'lichess') {
+            $('lichessUserInput').value = u;
+            loadLichessUser(u, false);
+          } else {
+            $('chesscomUserInput').value = u;
+            loadChessComPlayer(u, false);
+          }
+        });
+      });
+
+      menu.classList.remove('hidden');
+    }
+
+    function bindUserCombobox(inputId, toggleId, menuId, source) {
+      const input = $(inputId);
+      const toggle = $(toggleId);
+      const menu = $(menuId);
+      input.addEventListener('focus', () => renderComboMenu(source, ''));
+      input.addEventListener('input', () => renderComboMenu(source, input.value));
+      toggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (menu.classList.contains('hidden')) renderComboMenu(source, '');
+        else menu.classList.add('hidden');
+      });
+    }
+    bindUserCombobox('lichessUserInput', 'lichessComboToggle', 'lichessComboMenu', 'lichess');
+    bindUserCombobox('chesscomUserInput', 'chesscomComboToggle', 'chesscomComboMenu', 'chesscom');
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest?.('.combo-wrap')) closeComboMenus();
+    });
+
     async function loadLichessUser(username, autoAnalyzeLatest = false) {
       const clean = username.trim();
+      closeComboMenus();
+      cancelBgAccuracyQueue();
       if (!clean) {
         $('lichessListHead').classList.add('hidden');
+        $('lichessLoadMore').classList.add('hidden');
         $('lichessUserStatus').textContent = 'Enter a Lichess username to load recent games.';
         $('lichessGamesList').innerHTML = '';
         return false;
       }
       savePrefs({ lichessUser: clean });
+      recordRecentList('recentLichessUsers', clean, 10);
+      state.lichessPager = { user: clean, loading: true, exhausted: false };
       $('lichessUserStatus').textContent = 'Loading...';
+      $('lichessLoadMore').classList.add('hidden');
       try {
         const games = await fetchLichessUserGames(clean, { max: 15, token: state.lichessAuth?.token || null });
         state.cachedLichessGames = games;
+        state.lichessPager = { user: clean, loading: false, exhausted: games.length < 15 };
         if (!games.length) {
           $('lichessListHead').classList.add('hidden');
           $('lichessUserStatus').textContent = 'No games found.';
@@ -3621,17 +4493,80 @@
         }
         $('lichessUserStatus').textContent = '';
         rerenderVisibleGamesList();
+        $('lichessLoadMore').classList.toggle('hidden', state.lichessPager.exhausted);
+        $('lichessLoadMore').textContent = state.lichessPager.exhausted ? '' : 'Scroll for more games';
         if (state.mode === 'analyse' && state.analyseSub === 'picker') syncUrl();
         if (autoAnalyzeLatest && games[0]) {
           state.focusUsername = clean; state.playerAvatar = null;
           await reviewPgn(games[0].pgn, { focusUser: clean, autoFlip: true, gameRef: { type: 'lichess', id: games[0].id } });
+        } else {
+          queueBackgroundAccuracies(games, clean, 'lichess', 0);
         }
         return true;
       } catch (err) {
+        state.lichessPager.loading = false;
         $('lichessListHead').classList.add('hidden');
         $('lichessUserStatus').textContent = err.message;
         return false;
       }
+    }
+
+    async function loadMoreLichessGames() {
+      const pg = state.lichessPager;
+      if (!pg.user || pg.loading || pg.exhausted || !state.cachedLichessGames.length) return;
+      pg.loading = true;
+      $('lichessLoadMore').classList.remove('hidden');
+      $('lichessLoadMore').innerHTML = `<span class="acc-spin"></span> Loading more games...`;
+      try {
+        const oldest = state.cachedLichessGames[state.cachedLichessGames.length - 1];
+        const untilMs = (oldest.endTime * 1000) - 1000;
+        const more = await fetchLichessUserGames(pg.user, { max: 15, until: untilMs, token: state.lichessAuth?.token || null });
+        const existingIds = new Set(state.cachedLichessGames.map((g) => g.id));
+        const fresh = more.filter((g) => !existingIds.has(g.id));
+        const startIdx = state.cachedLichessGames.length;
+        state.cachedLichessGames = state.cachedLichessGames.concat(fresh);
+        pg.exhausted = fresh.length < 15;
+        rerenderVisibleGamesList();
+        $('lichessLoadMore').textContent = pg.exhausted ? 'All loaded' : 'Scroll for more games';
+        if (fresh.length) queueBackgroundAccuracies(state.cachedLichessGames, pg.user, 'lichess', startIdx);
+      } catch {
+        $('lichessLoadMore').textContent = 'Could not load more games';
+      } finally {
+        pg.loading = false;
+      }
+    }
+
+    function mapChessComGame(g) {
+      return {
+        url: g.url, id: g.url?.split('/').pop() || '',
+        endTime: g.end_time, timeClass: g.time_class, timeControl: g.time_control,
+        moves: countPgnMoves(g.pgn),
+        white: { username: g.white?.username || 'White', rating: g.white?.rating || 0, result: g.white?.result || '' },
+        black: { username: g.black?.username || 'Black', rating: g.black?.rating || 0, result: g.black?.result || '' },
+        pgn: g.pgn,
+      };
+    }
+
+    async function pullChessComBatch(pager, batchSize = 15) {
+      const out = [];
+      while (out.length < batchSize) {
+        if (pager.buffer.length) {
+          out.push(pager.buffer.shift());
+          continue;
+        }
+        if (pager.archiveIdx < 0) {
+          pager.exhausted = true;
+          break;
+        }
+        const archUrl = pager.archives[pager.archiveIdx--];
+        const r = await fetch(archUrl);
+        if (!r.ok) continue;
+        const data = await r.json();
+        const list = (data.games || []).filter((g) => g.pgn && g.rules === 'chess').reverse().map(mapChessComGame);
+        pager.buffer.push(...list);
+      }
+      if (!pager.buffer.length && pager.archiveIdx < 0) pager.exhausted = true;
+      return out;
     }
 
     async function fetchChessComPlayerDirect(username) {
@@ -3643,40 +4578,27 @@
       if (!archRes.ok) throw new Error(archRes.status === 404 ? `Chess.com user "${username}" not found` : `Chess.com HTTP ${archRes.status}`);
       const profile = profileRes.ok ? await profileRes.json() : { username: clean };
       const { archives = [] } = await archRes.json();
-      const games = [];
-
-      for (let i = archives.length - 1; i >= Math.max(0, archives.length - 3) && games.length < 15; i--) {
-        const r = await fetch(archives[i]);
-        if (!r.ok) continue;
-        const data = await r.json();
-        const list = (data.games || []).filter((g) => g.pgn && g.rules === 'chess').reverse();
-        for (const g of list) {
-          games.push({
-            url: g.url, id: g.url?.split('/').pop() || '',
-            endTime: g.end_time, timeClass: g.time_class, timeControl: g.time_control,
-            moves: countPgnMoves(g.pgn),
-            white: { username: g.white?.username || 'White', rating: g.white?.rating || 0, result: g.white?.result || '' },
-            black: { username: g.black?.username || 'Black', rating: g.black?.rating || 0, result: g.black?.result || '' },
-            pgn: g.pgn,
-          });
-          if (games.length >= 15) break;
-        }
-      }
-
-      return { player: { username: profile.username || username, avatar: profile.avatar || null }, games };
+      const pager = { user: username, archives, archiveIdx: archives.length - 1, buffer: [], loading: false, exhausted: archives.length === 0 };
+      const games = await pullChessComBatch(pager, 15);
+      return { player: { username: profile.username || username, avatar: profile.avatar || null }, games, pager };
     }
 
     async function loadChessComPlayer(username, autoAnalyzeLatest = false) {
       const raw = username.trim();
+      closeComboMenus();
+      cancelBgAccuracyQueue();
       if (!raw) {
         $('chesscomListHead').classList.add('hidden');
+        $('chesscomLoadMore').classList.add('hidden');
         $('chesscomStatus').textContent = 'Enter a Chess.com username to load recent games.';
         $('chesscomGamesList').innerHTML = '';
         return false;
       }
       savePrefs({ chesscomUser: raw });
+      recordRecentList('recentChesscomUsers', raw, 10);
       state.focusUsername = raw;
       $('chesscomStatus').textContent = 'Loading...';
+      $('chesscomLoadMore').classList.add('hidden');
       try {
         let data;
         try { data = await fetchChessComPlayerDirect(raw); }
@@ -3694,11 +4616,16 @@
         }
         state.playerAvatar = data.player?.avatar || null;
         state.cachedGames = data.games;
+        state.chesscomPager = data.pager || { user: raw, archives: [], archiveIdx: -1, buffer: [], loading: false, exhausted: true };
         $('chesscomStatus').textContent = '';
         rerenderVisibleGamesList();
+        $('chesscomLoadMore').classList.toggle('hidden', state.chesscomPager.exhausted);
+        $('chesscomLoadMore').textContent = state.chesscomPager.exhausted ? '' : 'Scroll for more games';
         if (state.mode === 'analyse' && state.analyseSub === 'picker') syncUrl();
         if (autoAnalyzeLatest && data.games[0]) {
           await reviewPgn(data.games[0].pgn, { focusUser: raw, gameRef: chesscomRefFromUrl(data.games[0].url) });
+        } else {
+          queueBackgroundAccuracies(data.games, raw, 'chesscom', 0);
         }
         return true;
       } catch (err) {
@@ -3707,6 +4634,176 @@
         return false;
       }
     }
+
+    async function loadMoreChessComGames() {
+      const pg = state.chesscomPager;
+      if (!pg || !pg.user || pg.loading || pg.exhausted) return;
+      pg.loading = true;
+      $('chesscomLoadMore').classList.remove('hidden');
+      $('chesscomLoadMore').innerHTML = `<span class="acc-spin"></span> Loading more games...`;
+      try {
+        const more = await pullChessComBatch(pg, 15);
+        const existingIds = new Set(state.cachedGames.map((g) => g.id));
+        const fresh = more.filter((g) => !existingIds.has(g.id));
+        const startIdx = state.cachedGames.length;
+        state.cachedGames = state.cachedGames.concat(fresh);
+        rerenderVisibleGamesList();
+        $('chesscomLoadMore').textContent = pg.exhausted ? 'All loaded' : 'Scroll for more games';
+        if (fresh.length) queueBackgroundAccuracies(state.cachedGames, pg.user, 'chesscom', startIdx);
+      } catch {
+        $('chesscomLoadMore').textContent = 'Could not load more games';
+      } finally {
+        pg.loading = false;
+      }
+    }
+
+    // --- Local Tab History (Offline Bot games + Recently Analyzed games from cache) ---
+    const BOT_ICON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a8da67" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9.5 16.5h5"/></svg>`;
+    const LOCAL_HISTORY_ICON_SVG = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#9a968f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`;
+
+    function renderLocalHistoryList() {
+      const botGames = loadBotGamesHistory();
+      const cachedEntries = getRecentCachedIndex(30);
+      const items = [];
+      const seenKeys = new Set();
+
+      // 1. Offline Bot games played
+      for (const bg of botGames) {
+        const cacheKey = getGameCacheKey({ type: 'pgn' }, bg.pgn);
+        if (cacheKey) seenKeys.add(cacheKey);
+        const accRec = cacheKey ? getCachedAccuracy(cacheKey) : null;
+        const playedBlack = bg.myColor === 'b';
+        const opp = playedBlack ? bg.white : bg.black;
+        let outcome = 'draw';
+        if (bg.result === '1-0') outcome = playedBlack ? 'loss' : 'win';
+        else if (bg.result === '0-1') outcome = playedBlack ? 'win' : 'loss';
+        items.push({
+          kind: 'bot',
+          ts: bg.endTime * 1000,
+          title: opp?.name || `Maia ${bg.botElo}`,
+          elo: bg.botElo ? `(${bg.botElo})` : '',
+          mySide: bg.myColor || 'w',
+          outcome,
+          moves: bg.moves || 0,
+          acc: accRec ? (playedBlack ? accRec.bAcc : accRec.wAcc) : null,
+          pgn: bg.pgn,
+          focusUser: playedBlack ? bg.black?.name : bg.white?.name,
+          cacheKey,
+        });
+      }
+
+      // 2. Recently analyzed games from IndexedDB cache (Lichess, Chess.com, URL, PGN)
+      for (const c of cachedEntries) {
+        if (seenKeys.has(c.key)) continue;
+        seenKeys.add(c.key);
+        const isLichess = c.key.startsWith('lichess:');
+        const isChesscom = c.key.startsWith('chesscom:');
+        const tag = isLichess ? 'Lichess' : isChesscom ? 'Chess.com' : 'PGN';
+        const res = c.result || '*';
+        const outcome = res === '1-0' ? 'win' : res === '0-1' ? 'loss' : 'draw';
+        items.push({
+          kind: 'cached',
+          ts: c.ts || 0,
+          title: `${c.white || 'White'} vs ${c.black || 'Black'}`,
+          elo: '',
+          tag,
+          mySide: 'w',
+          outcome,
+          moves: c.moves || 0,
+          acc: c.wAcc,
+          cacheKey: c.key,
+          gameRef: isLichess
+            ? { type: 'lichess', id: c.key.slice('lichess:'.length) }
+            : isChesscom
+              ? { type: 'chesscom', ref: c.key.slice('chesscom:'.length) }
+              : { type: 'pgn' },
+        });
+      }
+
+      items.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      const head = $('localHistoryHead');
+      const listEl = $('localHistoryList');
+      const emptyEl = $('localHistoryEmpty');
+
+      if (!items.length) {
+        head.classList.add('hidden');
+        emptyEl.classList.remove('hidden');
+        listEl.innerHTML = '';
+        return;
+      }
+
+      head.classList.remove('hidden');
+      emptyEl.classList.add('hidden');
+      $('localHistoryCount').textContent = String(items.length);
+
+      listEl.innerHTML = items.map((it, idx) => {
+        const dt = it.ts ? new Date(it.ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+        const metaParts = [];
+        if (it.kind === 'bot') metaParts.push('Bot');
+        else if (it.tag) metaParts.push(it.tag);
+        if (it.moves) metaParts.push(`${it.moves} moves`);
+        if (dt) metaParts.push(dt);
+        const resSym = it.outcome === 'win' ? '+' : it.outcome === 'loss' ? '−' : '=';
+        const init = (it.title?.[0] || '?').toUpperCase();
+        const rightCol = it.acc !== null && it.acc !== undefined
+          ? `<span class="game-acc-num">${Number(it.acc).toFixed(1)}</span>`
+          : `<span class="game-star-btn">${STAR_BTN_SVG}</span>`;
+        const icon = it.kind === 'bot' ? BOT_ICON_SVG : LOCAL_HISTORY_ICON_SVG;
+
+        return `
+          <button class="game-row" data-local-idx="${idx}">
+            <span class="game-speed">${icon}</span>
+            <span class="game-avatar">${escapeHtml(init)}<span class="game-side-dot ${it.mySide}"></span></span>
+            <span class="game-info">
+              <span class="game-opp-line">
+                <span class="game-opp-name">${escapeHtml(it.title)}</span>
+                <span class="game-opp-elo">${it.elo}</span>
+              </span>
+              <span class="game-meta-line">${escapeHtml(metaParts.join(' · '))}</span>
+            </span>
+            <span class="game-res-badge ${it.outcome}">${resSym}</span>
+            <span class="game-acc-col">${rightCol}</span>
+          </button>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('.game-row').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const it = items[Number(btn.dataset.localIdx)];
+          if (!it) return;
+          if (it.pgn) {
+            await reviewPgn(it.pgn, { focusUser: it.focusUser || '', autoFlip: true, gameRef: { type: 'pgn' } });
+            return;
+          }
+          const cached = await getCachedAnalysis(it.cacheKey);
+          if (cached) {
+            cancelBgAccuracyQueue();
+            state.mode = 'analyse';
+            state.activeGameRef = it.gameRef || { type: 'pgn' };
+            state.analysis = cached;
+            state.ply = 0;
+            renderSummary();
+            renderMoveList();
+            state.analyseSub = 'summary';
+            syncViews();
+          } else if (it.gameRef?.type === 'lichess') {
+            await loadLichessUrl(it.gameRef.id);
+          } else if (it.gameRef?.type === 'chesscom') {
+            await loadChessComGameUrl(it.gameRef.ref);
+          } else {
+            showToast('Game expired from cache', '#ffa459');
+          }
+        });
+      });
+    }
+
+    // Infinite scroll on #pickerView (Lichess & Chess.com!)
+    $('pickerView').addEventListener('scroll', () => {
+      const el = $('pickerView');
+      if (el.scrollHeight - el.scrollTop - el.clientHeight > 220) return;
+      if (state.sourceTab === 'lichess') loadMoreLichessGames();
+      else if (state.sourceTab === 'chesscom') loadMoreChessComGames();
+    }, { passive: true });
 
     async function loadChessComGameUrl(raw, explicitPly = null, exploreFen = null) {
       const m = raw.match(/(?:chess\.com\/(?:analysis\/)?game\/)?(?:(live|daily)\/)?(\d+)/i);
@@ -3806,7 +4903,10 @@
     }
 
     updateLichessAuthUI();
-    if (state.lichessAuth?.token) connectLichessLiveStream();
+    if (state.lichessAuth?.token) {
+      connectLichessLiveStream();
+      syncLichessFollowing();
+    }
 
     const params = new URLSearchParams(window.location.search);
     const plyParam = params.get('ply') ? Number(params.get('ply')) : null;

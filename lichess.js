@@ -57,7 +57,7 @@ export async function startLichessLogin() {
     redirect_uri: getRedirectUri(),
     code_challenge_method: 'S256',
     code_challenge: challenge,
-    scope: 'board:play challenge:write',
+    scope: 'board:play challenge:write follow:read',
     state,
   });
 
@@ -151,19 +151,53 @@ export async function fetchLichessGamePgn(gameId, token = null) {
   return await res.text();
 }
 
-export async function fetchLichessUserGames(username, { max = 15, token = null } = {}) {
+export async function fetchLichessFollowing(token) {
+  if (!token) return { ok: false, needReauth: false, users: [] };
+  try {
+    const res = await fetch('https://lichess.org/api/rel/following', {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/x-ndjson' },
+    });
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, needReauth: true, users: [] };
+    }
+    if (!res.ok) return { ok: false, needReauth: false, users: [] };
+    const text = await res.text();
+    const users = [];
+    for (const line of text.split('\n')) {
+      const t = line.trim();
+      if (!t) continue;
+      try {
+        const u = JSON.parse(t);
+        if (u.username) {
+          users.push({
+            id: u.id || u.username.toLowerCase(),
+            username: u.username,
+            online: Boolean(u.online),
+            rating: u.perfs?.rapid?.rating || u.perfs?.blitz?.rating || 0,
+          });
+        }
+      } catch (_) {}
+    }
+    return { ok: true, needReauth: false, users };
+  } catch {
+    return { ok: false, needReauth: false, users: [] };
+  }
+}
+
+export async function fetchLichessUserGames(username, { max = 15, until = null, token = null } = {}) {
   const clean = username.trim().replace(/[^a-zA-Z0-9_-]/g, '');
   if (!clean) throw new Error('Enter a Lichess username');
 
   const headers = { Accept: 'application/x-ndjson' };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const url = `https://lichess.org/api/games/user/${encodeURIComponent(clean)}?max=${max}&pgnInJson=true&opening=true&clocks=false&evals=false`;
+  const untilQs = until ? `&until=${Math.floor(until)}` : '';
+  const url = `https://lichess.org/api/games/user/${encodeURIComponent(clean)}?max=${max}${untilQs}&pgnInJson=true&opening=true&clocks=false&evals=false`;
   let res = await fetch(url, { headers });
   const h = window.location.hostname;
   if (!res.ok && (h === 'localhost' || h === '127.0.0.1' || h.startsWith('192.168.'))) {
     try {
-      const localRes = await fetch(`/lichess/user/${encodeURIComponent(clean)}?max=${max}`, { headers });
+      const localRes = await fetch(`/lichess/user/${encodeURIComponent(clean)}?max=${max}${untilQs}`, { headers });
       if (localRes.ok) res = localRes;
     } catch (_) {}
   }
