@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#201e1b" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1d1b18" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="lichess.me" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
@@ -14,6 +14,7 @@
   <style>
     :root {
       --bg-app: #282623;
+      --bg-header: #1d1b18;
       --bg-panel: #201e1b;
       --bg-inset: #191715;
       --bg-card: #282622;
@@ -32,25 +33,59 @@
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
 
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    input, textarea {
+      user-select: text;
+      -webkit-user-select: text;
+      -webkit-touch-callout: default;
+    }
+
     html, body {
       margin: 0;
+      padding: 0;
       height: 100%;
-      background: var(--bg-app);
+      width: 100%;
+      background: var(--bg-panel);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
       -webkit-font-smoothing: antialiased;
       touch-action: manipulation;
+      overscroll-behavior: none;
+      -webkit-text-size-adjust: 100%;
     }
 
+    /* ======================================================
+       DESKTOP SHELL (> 900px)
+       ====================================================== */
     .app {
       display: grid;
       grid-template-columns: 1fr 392px;
       height: 100dvh;
       overflow: hidden;
+      background: var(--bg-app);
+    }
+    /* When no game or analysis is open, hide board & center clean single panel */
+    .app.no-board {
+      display: flex;
+      justify-content: center;
+      background:
+        radial-gradient(ellipse 60% 50% at 50% 35%, rgba(129, 182, 76, 0.07), transparent 65%),
+        var(--bg-app);
+    }
+    .app.no-board .stage { display: none; }
+    .app.no-board .panel {
+      width: min(440px, 100%);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
     }
 
-    .mobile-topbar { display: none; }
+    .mobile-topbar, .mobile-top-slot, .mobile-ticker-bar { display: none; }
 
     /* Board Stage */
     .stage {
@@ -80,25 +115,11 @@
       padding-left: 34px;
       height: 38px;
     }
-    .player-id {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
+    .player-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .avatar {
-      width: 34px;
-      height: 34px;
-      border-radius: 7px;
-      background: #3d3a36;
-      display: grid;
-      place-items: center;
-      font-weight: 800;
-      font-size: 0.9rem;
-      color: #d6d3ce;
-      overflow: hidden;
-      flex-shrink: 0;
-      border: 1px solid var(--border);
+      width: 34px; height: 34px; border-radius: 7px; background: #3d3a36;
+      display: grid; place-items: center; font-weight: 800; font-size: 0.9rem;
+      color: #d6d3ce; overflow: hidden; flex-shrink: 0; border: 1px solid var(--border);
     }
     .avatar img { width: 100%; height: 100%; object-fit: cover; }
     .player-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
@@ -107,14 +128,9 @@
     .material-row { font-size: 0.76rem; color: var(--text-muted); font-weight: 600; min-height: 14px; }
     .player-right { display: flex; align-items: center; gap: 6px; }
     .result-pill {
-      padding: 4px 10px;
-      border-radius: 6px;
-      background: var(--bg-inset);
-      font-weight: 700;
-      font-size: 0.84rem;
-      color: var(--text-muted);
-      font-variant-numeric: tabular-nums;
-      border: 1px solid var(--border);
+      padding: 4px 10px; border-radius: 6px; background: var(--bg-inset);
+      font-weight: 700; font-size: 0.84rem; color: var(--text-muted);
+      font-variant-numeric: tabular-nums; border: 1px solid var(--border);
     }
     .result-pill.win { background: rgba(129, 182, 76, 0.18); color: #a8da67; border-color: rgba(129, 182, 76, 0.4); }
     .result-pill.clock { font-size: 1.02rem; padding: 5px 12px; min-width: 72px; text-align: center; background: var(--bg-inset); color: var(--text-muted); }
@@ -123,55 +139,52 @@
 
     .board-arena { display: flex; gap: 10px; align-items: stretch; }
 
-    /* Eval Bar */
+    /* Desktop Vertical Eval Bar */
     .eval-bar {
-      width: 24px;
-      border-radius: 5px;
-      background: #3d3a36;
-      position: relative;
-      overflow: hidden;
-      flex-shrink: 0;
+      width: 24px; border-radius: 5px; background: #3d3a36;
+      position: relative; overflow: hidden; flex-shrink: 0;
       box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
     }
     .eval-fill {
-      position: absolute;
-      left: 0; right: 0; bottom: 0;
-      height: 50%;
-      background: #f5f5f5;
-      transition: height 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      position: absolute; left: 0; right: 0; bottom: 0; height: 50%;
+      background: #f5f5f5; transition: height 0.26s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .eval-bar.flipped .eval-fill { bottom: auto; top: 0; }
     .eval-score {
-      position: absolute;
-      left: 0; right: 0;
-      text-align: center;
-      font-size: 0.62rem;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      pointer-events: none;
+      position: absolute; left: 0; right: 0; text-align: center;
+      font-size: 0.62rem; font-weight: 800; font-variant-numeric: tabular-nums; pointer-events: none;
     }
     .eval-score.top { top: 5px; color: #eceae6; }
     .eval-score.bottom { bottom: 5px; color: #262421; }
     .eval-bar.flipped .eval-score.top { color: #262421; }
     .eval-bar.flipped .eval-score.bottom { color: #eceae6; }
 
+    /* Mobile Horizontal Eval Bar (Chess.com iOS style!) */
+    .h-eval-bar {
+      width: 100%; height: 18px; border-radius: 4px; background: #3d3a36;
+      position: relative; overflow: hidden;
+    }
+    .h-eval-fill {
+      position: absolute; top: 0; bottom: 0; left: 0; width: 50%;
+      background: #f5f5f5; transition: width 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .h-eval-score {
+      position: absolute; top: 0; bottom: 0; display: flex; align-items: center;
+      font-size: 0.7rem; font-weight: 800; font-variant-numeric: tabular-nums; pointer-events: none;
+    }
+    .h-eval-score.left { left: 7px; color: #1f1e1c; }
+    .h-eval-score.right { right: 7px; color: #eceae6; }
+
     /* Chessboard */
     .board-shell {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 1 / 1;
-      border-radius: 8px;
-      overflow: hidden;
+      position: relative; width: 100%; aspect-ratio: 1 / 1;
+      border-radius: 8px; overflow: hidden;
       box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08);
-      user-select: none;
-      touch-action: pan-y;
+      touch-action: manipulation;
     }
     .board-grid {
-      display: grid;
-      grid-template-columns: repeat(8, 1fr);
-      grid-template-rows: repeat(8, 1fr);
-      width: 100%;
-      height: 100%;
+      display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
+      width: 100%; height: 100%;
     }
     .sq { position: relative; display: flex; align-items: center; justify-content: center; }
     .sq.interactive { cursor: pointer; }
@@ -194,16 +207,10 @@
     .sq.dark .coord-rank, .sq.dark .coord-file { color: var(--sq-light); }
 
     .sq-badge {
-      position: absolute;
-      top: -4px; right: -4px;
-      width: 24px; height: 24px;
-      border-radius: 50%;
-      display: grid; place-items: center;
-      padding: 3px;
-      z-index: 6;
+      position: absolute; top: -4px; right: -4px; width: 24px; height: 24px;
+      border-radius: 50%; display: grid; place-items: center; padding: 3px; z-index: 6;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), 0 0 0 2px rgba(255, 255, 255, 0.88);
-      pointer-events: none;
-      animation: popIn 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+      pointer-events: none; animation: popIn 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
     .sq-badge svg { width: 100%; height: 100%; display: block; }
     @keyframes popIn { from { transform: scale(0.45); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -211,10 +218,8 @@
     .board-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
 
     .promo-overlay {
-      position: absolute; inset: 0;
-      background: rgba(0, 0, 0, 0.55);
-      display: none; align-items: center; justify-content: center;
-      z-index: 15;
+      position: absolute; inset: 0; background: rgba(0, 0, 0, 0.55);
+      display: none; align-items: center; justify-content: center; z-index: 15;
     }
     .promo-overlay.open { display: flex; }
     .promo-picker {
@@ -226,8 +231,8 @@
     .promo-btn svg { width: 100%; height: 100%; display: block; }
 
     .toast {
-      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-      padding: 9px 16px; border-radius: 999px; background: #171614;
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      padding: 9px 16px; border-radius: 999px; background: #141311;
       border: 1px solid var(--border-strong); font-size: 0.84rem; font-weight: 600;
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55); display: none; z-index: 120;
       max-width: 90vw; text-align: center;
@@ -247,12 +252,13 @@
     .panel-header {
       padding: 12px 14px;
       border-bottom: 1px solid var(--border);
+      background: var(--bg-header);
       display: flex;
       align-items: center;
       gap: 10px;
       flex-shrink: 0;
     }
-    .brand-icon { width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0; }
+    .brand-icon { width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0; display: block; }
 
     .mode-switch {
       flex: 1;
@@ -273,7 +279,7 @@
     .mode-btn.active { background: #35322e; color: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
 
     .icon-btn {
-      width: 32px; height: 32px; border-radius: 8px; border: none;
+      width: 34px; height: 34px; border-radius: 8px; border: none;
       background: transparent; color: var(--text-muted);
       display: grid; place-items: center; cursor: pointer; flex-shrink: 0;
       transition: background 0.12s, color 0.12s;
@@ -283,6 +289,7 @@
     .panel-body {
       flex: 1;
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
       padding: 12px 14px;
       display: flex;
       flex-direction: column;
@@ -291,26 +298,16 @@
 
     /* Charts */
     .chart-wrap {
-      background: #3b3834;
-      border-radius: 8px;
-      overflow: hidden;
-      height: 70px;
-      cursor: pointer;
-      border: 1px solid rgba(255, 255, 255, 0.06);
-      flex-shrink: 0;
+      background: #3b3834; border-radius: 8px; overflow: hidden; height: 70px;
+      cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.06); flex-shrink: 0;
     }
     .chart-wrap.mini { height: 52px; }
     .chart-wrap svg { width: 100%; height: 100%; display: block; }
 
     /* Accuracy */
     .acc-grid {
-      display: grid;
-      grid-template-columns: 1fr 82px 82px;
-      align-items: center;
-      gap: 8px;
-      text-align: center;
-      padding: 0 4px 8px;
-      border-bottom: 1px solid var(--border);
+      display: grid; grid-template-columns: 1fr 82px 82px; align-items: center;
+      gap: 8px; text-align: center; padding: 0 4px 8px; border-bottom: 1px solid var(--border);
     }
     .acc-label { text-align: left; font-size: 0.83rem; color: var(--text-muted); font-weight: 600; }
     .acc-player { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 0.77rem; font-weight: 700; }
@@ -319,16 +316,11 @@
     .acc-pill.white { background: #fff; color: #201e1b; }
     .acc-pill.black { background: var(--bg-inset); color: var(--text); border: 1.5px solid rgba(255, 255, 255, 0.24); }
 
-    /* Breakdown (exact 11 Chess.com rows) */
+    /* Breakdown */
     .breakdown { display: flex; flex-direction: column; gap: 1px; }
     .bd-row {
-      display: grid;
-      grid-template-columns: 1fr 50px 30px 50px;
-      align-items: center;
-      padding: 4px 8px;
-      border-radius: 7px;
-      cursor: pointer;
-      transition: background 0.12s;
+      display: grid; grid-template-columns: 1fr 50px 30px 50px; align-items: center;
+      padding: 4px 8px; border-radius: 7px; cursor: pointer; transition: background 0.12s;
     }
     .bd-row:hover { background: var(--bg-hover); }
     .bd-name { font-size: 0.84rem; font-weight: 600; color: #e2e0dc; }
@@ -337,27 +329,16 @@
     .bd-icon { display: grid; place-items: center; }
 
     .cls-dot {
-      display: inline-grid;
-      place-items: center;
-      width: 22px;
-      height: 22px;
-      border-radius: 50%;
-      padding: 3px;
-      flex-shrink: 0;
+      display: inline-grid; place-items: center; width: 22px; height: 22px;
+      border-radius: 50%; padding: 3px; flex-shrink: 0;
     }
     .cls-dot svg { width: 100%; height: 100%; display: block; }
     .cls-dot.sm { width: 17px; height: 17px; padding: 2.5px; }
 
-    /* Compact Move Strip */
+    /* Move Strip */
     .move-strip {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 9px 11px;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 9px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 9px 11px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 9px;
     }
     .move-strip-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .move-strip-san { font-weight: 800; font-size: 0.94rem; white-space: nowrap; }
@@ -409,7 +390,7 @@
     .mv-cell:hover { background: rgba(255, 255, 255, 0.07); }
     .mv-cell.active { background: rgba(129, 182, 76, 0.26); box-shadow: inset 0 0 0 1px rgba(129, 182, 76, 0.55); color: #fff; }
 
-    /* Candidate moves list (for FEN analysis) */
+    /* Candidate moves list (FEN / Explore) */
     .cand-list { display: flex; flex-direction: column; gap: 6px; }
     .cand-row {
       display: grid; grid-template-columns: 28px 66px 1fr 48px; align-items: center; gap: 8px;
@@ -423,12 +404,12 @@
     /* Footers */
     .panel-footer {
       padding: 10px 14px 12px; border-top: 1px solid var(--border);
-      background: #1c1a17; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0;
+      background: var(--bg-header); display: flex; flex-direction: column; gap: 8px; flex-shrink: 0;
     }
     .transport { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-    .transport .btn { padding: 9px 0; font-size: 0.96rem; }
+    .transport .btn { padding: 9px 0; }
 
-    /* Cards & Inputs */
+    /* Cards & Polished Inputs / Dropdowns */
     .card {
       background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
       padding: 12px 13px; display: flex; flex-direction: column; gap: 10px;
@@ -444,42 +425,21 @@
     .tc-btn.selected { background: rgba(129, 182, 76, 0.22); border-color: var(--green); color: #b7e676; }
     .input-row { display: flex; gap: 7px; }
     input[type="text"], select, textarea {
-      font: inherit;
-      color: var(--text);
-      background-color: #1c1a17;
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      padding: 9px 11px;
-      font-size: 0.84rem;
-      min-width: 0;
-      outline: none;
+      font: inherit; color: var(--text); background-color: #1c1a17;
+      border: 1px solid var(--border-strong); border-radius: 8px;
+      padding: 9px 11px; font-size: 0.86rem; min-width: 0; outline: none;
       transition: border-color 0.14s, background-color 0.14s, box-shadow 0.14s;
     }
-    input[type="text"]:hover, select:hover, textarea:hover {
-      background-color: #23211d;
-      border-color: rgba(255, 255, 255, 0.22);
-    }
-    input[type="text"]:focus, select:focus, textarea:focus {
-      border-color: var(--green);
-      box-shadow: 0 0 0 2px rgba(129, 182, 76, 0.24);
-    }
+    input[type="text"]:hover, select:hover, textarea:hover { background-color: #23211d; border-color: rgba(255, 255, 255, 0.22); }
+    input[type="text"]:focus, select:focus, textarea:focus { border-color: var(--green); box-shadow: 0 0 0 2px rgba(129, 182, 76, 0.24); }
     select {
-      appearance: none;
-      -webkit-appearance: none;
-      font-weight: 600;
-      cursor: pointer;
-      padding-right: 32px;
+      appearance: none; -webkit-appearance: none; font-weight: 600; cursor: pointer; padding-right: 32px;
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%239a968f' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 10px center;
-      background-size: 14px 14px;
+      background-repeat: no-repeat; background-position: right 10px center; background-size: 14px 14px;
     }
-    select option {
-      background-color: #201e1b;
-      color: #f5f4f0;
-    }
+    select option { background-color: #201e1b; color: #f5f4f0; }
     input[type="text"] { flex: 1; }
-    textarea { width: 100%; min-height: 96px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.76rem; resize: vertical; }
+    textarea { width: 100%; min-height: 96px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; resize: vertical; }
 
     .live-turn-banner {
       padding: 9px 12px; border-radius: 9px; background: var(--bg-card); border: 1px solid var(--border);
@@ -495,79 +455,219 @@
     .game-list { display: flex; flex-direction: column; gap: 6px; }
     .game-item {
       display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center;
-      padding: 9px 11px; background: var(--bg-inset); color: var(--text); font: inherit;
+      padding: 10px 12px; background: var(--bg-inset); color: var(--text); font: inherit;
       border: 1px solid var(--border); border-radius: 8px; cursor: pointer; text-align: left;
     }
     .game-item:hover { background: var(--bg-hover); border-color: rgba(129, 182, 76, 0.45); }
-    .game-players { font-size: 0.82rem; font-weight: 700; display: flex; flex-direction: column; gap: 2px; }
-    .game-sub { font-size: 0.73rem; color: var(--text-muted); font-weight: 500; }
-    .review-tag { padding: 4px 9px; border-radius: 6px; background: var(--green); color: #fff; font-size: 0.74rem; font-weight: 800; }
+    .game-players { font-size: 0.84rem; font-weight: 700; display: flex; flex-direction: column; gap: 2px; }
+    .game-sub { font-size: 0.74rem; color: var(--text-muted); font-weight: 500; }
+    .review-tag { padding: 5px 10px; border-radius: 6px; background: var(--green); color: #fff; font-size: 0.74rem; font-weight: 800; }
 
     .source-tabs {
       display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
       background: var(--bg-inset); padding: 3px; border-radius: 8px; border: 1px solid var(--border);
     }
     .source-tab {
-      border: none; border-radius: 6px; padding: 6px; background: transparent;
-      color: var(--text-muted); font: inherit; font-size: 0.78rem; font-weight: 700; cursor: pointer;
+      border: none; border-radius: 6px; padding: 7px 6px; background: transparent;
+      color: var(--text-muted); font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer;
     }
     .source-tab.active { background: #33302c; color: #fff; }
 
     .loading-box {
-      padding: 32px 16px; text-align: center; color: var(--text-muted);
-      display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 0.85rem;
+      padding: 36px 16px; text-align: center; color: var(--text-muted);
+      display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 0.86rem;
     }
     .spinner {
-      width: 26px; height: 26px; border: 3px solid rgba(255, 255, 255, 0.12);
+      width: 28px; height: 28px; border: 3px solid rgba(255, 255, 255, 0.12);
       border-top-color: var(--green); border-radius: 50%; animation: spin 0.75s linear infinite;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
 
     .hidden { display: none !important; }
 
-    /* Mobile & PWA (<= 900px) */
+    /* ======================================================
+       MOBILE & iOS SAFARI PWA (<= 900px) — Chess.com iOS Layout
+       ====================================================== */
     @media (max-width: 900px) {
-      html, body { height: auto; min-height: 100dvh; background: var(--bg-panel); }
-      .app { display: flex; flex-direction: column; height: auto; min-height: 100dvh; overflow: visible; }
-      .mobile-topbar {
-        display: flex; align-items: center; gap: 10px;
-        padding: calc(8px + var(--safe-top)) 12px 8px;
-        background: rgba(28, 26, 23, 0.96);
-        backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-        border-bottom: 1px solid var(--border);
-        position: sticky; top: 0; z-index: 40;
+      /* Prevent iOS Safari input auto-zoom (must be >= 16px) */
+      input[type="text"], select, textarea { font-size: 16px !important; }
+
+      .app, .app.no-board {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        height: 100dvh;
+        overflow: hidden;
+        background: var(--bg-panel);
       }
-      .stage { padding: 8px 10px 6px; justify-content: flex-start; overflow: visible; }
-      .board-column { width: min(100%, 520px); min-width: 0; gap: 6px; }
-      .player-bar { padding-left: 24px; height: 32px; }
-      .avatar { width: 28px; height: 28px; font-size: 0.78rem; }
-      .player-name-row { font-size: 0.84rem; }
-      .player-elo { font-size: 0.76rem; }
-      .result-pill { font-size: 0.78rem; padding: 3px 8px; }
-      .result-pill.clock { font-size: 0.9rem; min-width: 62px; padding: 4px 8px; }
-      .board-arena { gap: 6px; }
-      .eval-bar { width: 18px; }
-      .eval-score { font-size: 0.55rem; }
-      .sq-badge { width: 20px; height: 20px; padding: 2.5px; top: -3px; right: -3px; }
-      .coord-rank, .coord-file { font-size: 0.58rem; }
-      .panel { height: auto; overflow: visible; border-left: none; border-top: 1px solid var(--border); }
+      .app.no-board .panel { width: 100%; border: none; }
+
+      /* Solid, crisp, non-cropped iOS header */
+      .mobile-topbar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: calc(10px + var(--safe-top)) 12px 10px;
+        background: var(--bg-header);
+        border-bottom: 1px solid var(--border);
+        flex-shrink: 0;
+        z-index: 40;
+      }
+
       .panel-header { display: none; }
-      .panel-body { overflow: visible; padding: 12px 12px 14px; }
-      .move-list { max-height: 210px; min-height: 120px; }
-      .panel-footer {
-        position: sticky; bottom: 0; z-index: 30;
+
+      /* Mobile: Hide board on Summary screen too (full-screen Summary like Chess.com iOS!) */
+      .app.mobile-hide-board .stage { display: none !important; }
+      .app.mobile-hide-board .panel { flex: 1; height: auto; min-height: 0; border-top: none; }
+
+      /* Mobile Board Stage: ALWAYS fixed Y position, ALWAYS 100% full width edge-to-edge! */
+      .stage {
+        padding: 0;
+        background: var(--bg-panel);
+        flex-shrink: 0;
+        justify-content: flex-start;
+        align-items: stretch;
+        overflow: visible;
+      }
+      .board-column {
+        width: 100%;
+        min-width: 0;
+        gap: 0;
+      }
+
+      /* Desktop player bars & vertical eval bar hidden on mobile */
+      .stage > .board-column > .player-bar { display: none; }
+      .eval-bar { display: none !important; }
+      .board-arena { gap: 0; display: block; width: 100%; }
+
+      /* Fixed 68px Top Slot right above board — identical height in Play & Review! */
+      .mobile-top-slot {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        height: 68px;
+        padding: 6px 12px;
+        gap: 6px;
+        background: var(--bg-panel);
+        flex-shrink: 0;
+      }
+      .m-top-player {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+      }
+      .m-top-review {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        width: 100%;
+      }
+      .m-move-line {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        height: 28px;
+      }
+
+      /* TRUE 100% EDGE-TO-EDGE FULL-WIDTH CHESSBOARD */
+      .board-shell {
+        width: 100vw;
+        height: 100vw;
+        max-width: min(100vw, 480px);
+        max-height: min(100vw, 480px);
+        margin: 0 auto;
+        border-radius: 0;
+        box-shadow: none;
+      }
+      .sq-badge { width: 22px; height: 22px; padding: 2.5px; top: -3px; right: -3px; }
+      .coord-rank, .coord-file { font-size: 0.6rem; }
+
+      /* Below-board dock fills remaining viewport cleanly */
+      .panel {
+        flex: 1;
+        height: auto;
+        min-height: 0;
+        border-left: none;
+        border-top: none;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .panel-body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 12px;
+      }
+
+      /* On Mobile Step Review: hide desktop redundant move strip & 2-col list, show interactive sparkline + Chess.com horizontal move ticker! */
+      .desktop-only-back { display: none !important; }
+      #stepView .desktop-only-step { display: none !important; }
+      #stepView {
         padding: 10px 12px calc(10px + var(--safe-bottom));
-        background: rgba(28, 26, 23, 0.96);
-        backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+        justify-content: space-between;
+        gap: 8px;
+        overflow: hidden;
+      }
+      #stepView .chart-wrap.mini { height: 54px; }
+      #fenView {
+        padding: 8px 12px calc(10px + var(--safe-bottom));
+        gap: 8px;
+      }
+      #fenView .card { padding: 9px 10px; gap: 6px; }
+      #fenView .cand-list { gap: 4px; }
+      #fenView .cand-row { padding: 5px 8px; font-size: 0.84rem; }
+      .mobile-ticker-bar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        width: 100%;
+      }
+      .m-ticker-scroll {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding: 4px 2px;
+      }
+      .m-ticker-scroll::-webkit-scrollbar { display: none; }
+      .m-tk-num { color: var(--text-muted); font-size: 0.8rem; font-weight: 600; margin-left: 6px; flex-shrink: 0; }
+      .m-tk-mv {
+        display: inline-flex; align-items: center; gap: 4px;
+        padding: 4px 8px; border-radius: 6px; font-size: 0.88rem; font-weight: 700;
+        color: #d6d3ce; flex-shrink: 0; cursor: pointer;
+      }
+      .m-tk-mv.active { background: #3b3834; color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); }
+
+      /* On Mobile Live Play: compact bottom player bar + live ticker */
+      .m-bottom-player {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-bottom: 6px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .panel-footer {
+        padding: 10px 12px calc(10px + var(--safe-bottom));
+        background: var(--bg-header);
+        flex-shrink: 0;
       }
     }
   </style>
 </head>
 <body>
-  <div class="app">
-    <!-- Mobile Header -->
+  <div class="app no-board" id="appRoot">
+    <!-- Mobile Top Header (Solid, Never Cropped, Zero Fade) -->
     <header class="mobile-topbar">
-      <img src="/icon.svg" alt="lichess.me" class="brand-icon" />
+      <button class="icon-btn hidden" id="mobileBackBtn" title="Back" style="margin-left:-4px;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <img src="/icon.svg" alt="lichess.me" class="brand-icon" id="mobileBrandIcon" />
       <div class="mode-switch">
         <button class="mode-btn active" data-mode="play">Play</button>
         <button class="mode-btn" data-mode="analyse">Analyze</button>
@@ -577,9 +677,44 @@
       </button>
     </header>
 
-    <!-- Board Stage -->
+    <!-- Board Stage (Hidden when no game/analysis active!) -->
     <main class="stage">
       <div class="board-column">
+        <!-- Mobile Fixed-Height Top Slot (Same 68px height in Play & Review -> board NEVER jumps!) -->
+        <div class="mobile-top-slot" id="mobileTopSlot">
+          <!-- Play mode top opponent bar -->
+          <div class="m-top-player hidden" id="mTopPlayer">
+            <div class="player-id">
+              <div class="avatar" id="mTopAvatar" style="width:32px;height:32px;">B</div>
+              <div class="player-meta">
+                <div class="player-name-row" style="font-size:0.88rem;">
+                  <span id="mTopName">Black</span>
+                  <span class="player-elo" id="mTopElo"></span>
+                </div>
+              </div>
+            </div>
+            <div class="result-pill" id="mTopResult">—</div>
+          </div>
+
+          <!-- Review / Explore top horizontal eval bar + move strip -->
+          <div class="m-top-review hidden" id="mTopReview">
+            <div class="h-eval-bar" id="mEvalBar">
+              <div class="h-eval-fill" id="mEvalFill"></div>
+              <span class="h-eval-score left" id="mEvalLeft">0.0</span>
+              <span class="h-eval-score right" id="mEvalRight"></span>
+            </div>
+            <div class="m-move-line">
+              <div class="move-strip-left">
+                <span class="cls-dot sm" id="mStripBadge" style="background:#81b64c"></span>
+                <span class="move-strip-san" id="mStripSan" style="font-size:0.88rem;">Start</span>
+                <span class="move-strip-best" id="mStripBest" style="font-size:0.78rem;"></span>
+              </div>
+              <span class="eval-pill" id="mStripEval">0.00</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Desktop Top Player Bar -->
         <div class="player-bar">
           <div class="player-id">
             <div class="avatar" id="topAvatar">B</div>
@@ -612,6 +747,7 @@
           </div>
         </div>
 
+        <!-- Desktop Bottom Player Bar -->
         <div class="player-bar">
           <div class="player-id">
             <div class="avatar" id="bottomAvatar">W</div>
@@ -630,7 +766,7 @@
       </div>
     </main>
 
-    <!-- Right Panel: Play / Analyze -->
+    <!-- Right / Bottom Panel -->
     <aside class="panel">
       <div class="panel-header">
         <img src="/icon.svg" alt="lichess.me" class="brand-icon" />
@@ -651,7 +787,7 @@
         </div>
       </div>
 
-      <!-- ANALYZE: Root Games List (no back button!) -->
+      <!-- ANALYZE: Root Games List -->
       <div class="panel-body hidden" id="pickerView">
         <div class="source-tabs">
           <button class="source-tab active" data-src="lichess">Lichess</button>
@@ -683,9 +819,9 @@
         </div>
       </div>
 
-      <!-- ANALYZE: Summary View (with ← Back) -->
+      <!-- ANALYZE: Summary View (full-screen on mobile like Chess.com iOS!) -->
       <div class="panel-body hidden" id="summaryView">
-        <div style="display:flex;align-items:center;justify-content:space-between;">
+        <div class="desktop-only-back" style="display:flex;align-items:center;justify-content:space-between;">
           <button class="btn subtle" id="backToListBtn" style="padding:5px 10px;">← Back</button>
         </div>
 
@@ -714,7 +850,8 @@
 
       <!-- ANALYZE: Step-by-Step View -->
       <div class="panel-body hidden" id="stepView">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+        <!-- Desktop controls -->
+        <div class="desktop-only-step" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
           <button class="btn subtle" id="backToSummaryBtn" style="padding:5px 10px;">← Summary</button>
           <div style="display:flex;gap:6px;">
             <button class="btn subtle" id="exploreFromStepBtn" style="padding:5px 10px;color:#a8da67;border-color:rgba(129,182,76,0.38);">Explore</button>
@@ -722,7 +859,7 @@
           </div>
         </div>
 
-        <div class="move-strip">
+        <div class="move-strip desktop-only-step">
           <div class="move-strip-left">
             <span class="cls-dot" id="moveStripBadge" style="background:#81b64c"></span>
             <span class="move-strip-san" id="moveStripSan">Start</span>
@@ -731,22 +868,41 @@
           <span class="eval-pill" id="moveStripEval">0.00</span>
         </div>
 
-        <div class="action-row">
+        <div class="action-row desktop-only-step">
           <button class="btn" id="showBestBtn">★ Best</button>
           <button class="btn" id="retryBtn">↺ Retry</button>
           <button class="btn green" id="nextMoveBtn">Next →</button>
         </div>
 
-        <div class="move-list" id="moveList"></div>
+        <div class="move-list desktop-only-step" id="moveList"></div>
 
-        <div class="chart-wrap mini" id="miniChartWrap">
+        <div class="chart-wrap mini" id="miniChartWrap" title="Tap to jump to move">
           <svg id="miniChart" viewBox="0 0 360 52" preserveAspectRatio="none"></svg>
+        </div>
+
+        <!-- Mobile Chess.com-style Horizontal Move Ticker -->
+        <div class="mobile-ticker-bar">
+          <button class="icon-btn" id="mTickerPrev" title="Previous">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+          </button>
+          <div class="m-ticker-scroll" id="mTickerScroll"></div>
+          <button class="icon-btn" id="mTickerNext" title="Next">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
+        </div>
+
+        <!-- Mobile Action Row -->
+        <div class="mobile-ticker-bar" style="gap:7px;">
+          <button class="btn" id="mBestBtn" style="flex:1;padding:10px 6px;font-size:0.8rem;">★ Best</button>
+          <button class="btn" id="mRetryBtn" style="flex:1;padding:10px 6px;font-size:0.8rem;">↺ Retry</button>
+          <button class="btn" id="mExploreBtn" style="flex:1;padding:10px 6px;font-size:0.8rem;">Explore</button>
+          <button class="btn green" id="mNextBtn" style="flex:1.4;padding:10px 8px;font-size:0.88rem;">Next</button>
         </div>
       </div>
 
       <!-- ANALYZE: Interactive Explorer / FEN View -->
       <div class="panel-body hidden" id="fenView">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div class="desktop-only-back" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
           <button class="btn subtle" id="fenBackBtn" style="padding:5px 10px;">← Back</button>
           <span class="eval-pill" id="fenEvalPill">0.00</span>
         </div>
@@ -767,7 +923,7 @@
         </div>
       </div>
 
-      <!-- PLAY VIEW: Lichess Lobby + Live Game -->
+      <!-- PLAY VIEW: Lobby + Active Live Game -->
       <div class="panel-body" id="playView">
         <div class="challenge-banner hidden" id="incomingChallengeBox">
           <div id="incomingChallengeText" style="font-weight:700;">Challenge received!</div>
@@ -778,7 +934,6 @@
         </div>
 
         <div id="playLobby" style="display:flex;flex-direction:column;gap:11px;">
-          <!-- Local Offline Bot (Maia-3 WebGPU — no login required!) -->
           <div class="card">
             <div class="card-head">
               <span>Play vs Bot</span>
@@ -831,12 +986,12 @@
                 <button class="tc-btn" data-time="45" data-inc="45">45+45</button>
               </div>
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                <label style="font-size:0.78rem;color:var(--text-muted);display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <label style="font-size:0.8rem;color:var(--text-muted);display:flex;align-items:center;gap:6px;cursor:pointer;">
                   <input type="checkbox" id="seekRatedCheck" checked /> Rated
                 </label>
                 <button class="btn green" id="seekStartBtn">Find opponent</button>
               </div>
-              <div id="seekStatus" style="font-size:0.77rem;color:#7dd3fc;" class="hidden"></div>
+              <div id="seekStatus" style="font-size:0.78rem;color:#7dd3fc;" class="hidden"></div>
             </div>
 
             <div class="card">
@@ -854,7 +1009,7 @@
                 </select>
               </div>
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                <label style="font-size:0.78rem;color:var(--text-muted);display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <label style="font-size:0.8rem;color:var(--text-muted);display:flex;align-items:center;gap:6px;cursor:pointer;">
                   <input type="checkbox" id="challengeRatedCheck" /> Rated
                 </label>
                 <button class="btn" id="sendChallengeBtn">Send challenge</button>
@@ -886,14 +1041,28 @@
               <button class="btn" id="playAiBtn">Play vs AI</button>
             </div>
 
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 4px;font-size:0.78rem;color:var(--text-muted);">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 4px;font-size:0.8rem;color:var(--text-muted);">
               <span id="playUserLabel">@lichess</span>
               <button class="btn subtle" id="lichessLogoutBtn" style="padding:4px 9px;font-size:0.74rem;">Sign out</button>
             </div>
           </div>
         </div>
 
-        <div id="playActiveGame" class="hidden" style="display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;">
+        <div id="playActiveGame" class="hidden" style="display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;">
+          <!-- Mobile Bottom Player Bar (You + Clock) -->
+          <div class="m-bottom-player hidden" id="mBottomPlayer">
+            <div class="player-id">
+              <div class="avatar" id="mBotAvatar" style="width:30px;height:30px;">W</div>
+              <div class="player-meta">
+                <div class="player-name-row" style="font-size:0.86rem;">
+                  <span id="mBotName">White</span>
+                  <span class="player-elo" id="mBotElo"></span>
+                </div>
+              </div>
+            </div>
+            <div class="result-pill" id="mBotResult">—</div>
+          </div>
+
           <div class="live-turn-banner" id="liveTurnBanner">
             <span id="liveTurnText">Connecting...</span>
             <a id="liveLichessLink" href="#" target="_blank" style="font-size:0.75rem;color:var(--text-muted);text-decoration:none;">Lichess ↗</a>
@@ -980,7 +1149,10 @@
 
     const $ = (id) => document.getElementById(id);
 
-    // Persistent user preferences (zero hardcoded usernames!)
+    // Block pinch-zoom gestures on iOS Safari
+    document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+    document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+
     const PREFS_KEY = 'lichess_me_prefs_v1';
     function loadPrefs() {
       try { return JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); } catch { return {}; }
@@ -996,17 +1168,18 @@
     const state = {
       webgpuSupported: false,
       session: null,
+      sessionPromise: null,
       modelKey: 'maia3-5m',
       analysis: null,
-      activeGameRef: null,   // { type: 'lichess', id } | { type: 'chesscom', ref: 'live/123' } | { type: 'pgn' }
-      fenEval: null,         // active FEN / variation explorer analysis
-      fenHistory: [],        // stack of FENs for undo in explorer
-      fenMoves: [],          // SAN moves played inside explorer
-      fenReturnTo: 'picker', // 'picker' | 'step'
+      activeGameRef: null,
+      fenEval: null,
+      fenHistory: [],
+      fenMoves: [],
+      fenReturnTo: 'picker',
       fenSelectedSq: null,
-      stepSelectedSq: null,  // direct click-to-branch from stepView!
-      mode: 'play',          // 'play' | 'analyse'
-      analyseSub: 'picker',  // 'picker' | 'summary' | 'step' | 'fen'
+      stepSelectedSq: null,
+      mode: 'play',
+      analyseSub: 'picker',
       sourceTab: prefs.sourceTab || 'lichess',
       ply: 0,
       flipped: false,
@@ -1025,7 +1198,6 @@
       liveGame: null,
     };
 
-    // Hydrate saved user inputs (empty by default, never hardcoded!)
     $('lichessUserInput').value = prefs.lichessUser || '';
     $('chesscomUserInput').value = prefs.chesscomUser || '';
     $('challengeUserInput').value = prefs.challengeUser || '';
@@ -1053,21 +1225,22 @@
       t._timer = setTimeout(() => t.classList.remove('show'), 2600);
     }
 
-    // --- URL Synchronization (refresh-safe + shareable URLs!) ---
+    function isMobileViewport() {
+      return window.matchMedia('(max-width: 900px)').matches;
+    }
+
+    // --- URL Synchronization ---
     function syncUrl() {
       const url = new URL(window.location.href);
       const p = new URLSearchParams();
 
       if (state.mode === 'play') {
-        // Clean root URL for Play mode
+        // clean root
       } else if (state.analyseSub === 'picker') {
         p.set('tab', 'analyze');
         p.set('src', state.sourceTab);
-        if (state.sourceTab === 'lichess' && $('lichessUserInput').value.trim()) {
-          p.set('user', $('lichessUserInput').value.trim());
-        } else if (state.sourceTab === 'chesscom' && $('chesscomUserInput').value.trim()) {
-          p.set('user', $('chesscomUserInput').value.trim());
-        }
+        if (state.sourceTab === 'lichess' && $('lichessUserInput').value.trim()) p.set('user', $('lichessUserInput').value.trim());
+        else if (state.sourceTab === 'chesscom' && $('chesscomUserInput').value.trim()) p.set('user', $('chesscomUserInput').value.trim());
       } else if (state.analyseSub === 'fen' && state.fenEval) {
         if (state.fenReturnTo === 'step' && state.activeGameRef) {
           if (state.activeGameRef.type === 'lichess') p.set('lichess', state.activeGameRef.id);
@@ -1082,9 +1255,7 @@
         if (state.activeGameRef.type === 'lichess') p.set('lichess', state.activeGameRef.id);
         else if (state.activeGameRef.type === 'chesscom') p.set('chesscom', state.activeGameRef.ref);
         else p.set('pgn', 'session');
-        if (state.analyseSub === 'step' && state.ply > 0) {
-          p.set('ply', String(state.ply));
-        }
+        if (state.analyseSub === 'step' && state.ply > 0) p.set('ply', String(state.ply));
       } else {
         p.set('tab', 'analyze');
       }
@@ -1096,7 +1267,6 @@
       }
     }
 
-    // --- Mode & View Management ---
     function setSourceTab(src) {
       state.sourceTab = src;
       savePrefs({ sourceTab: src });
@@ -1122,36 +1292,60 @@
       );
 
       const isPlay = state.mode === 'play';
+      const hasLiveGame = isPlay && !!state.liveGame;
+      const livePlaying = hasLiveGame && state.liveGame.status === 'started';
       const isLoading = !isPlay && state.analyseSub === 'loading';
       const isPicker = !isPlay && state.analyseSub === 'picker';
       const isSummary = !isPlay && state.analyseSub === 'summary' && !!state.analysis;
       const isStep = !isPlay && state.analyseSub === 'step' && !!state.analysis;
       const isFen = !isPlay && state.analyseSub === 'fen' && !!state.fenEval;
-      const livePlaying = isPlay && state.liveGame && state.liveGame.status === 'started';
+
+      // Board visibility: ONLY show board when a game or analysis is actually active!
+      const showBoardDesktop = hasLiveGame || isSummary || isStep || isFen;
+      const showBoardMobile = hasLiveGame || isStep || isFen; // Summary is full-screen on mobile like Chess.com!
+
+      $('appRoot').classList.toggle('no-board', !showBoardDesktop);
+      $('appRoot').classList.toggle('mobile-hide-board', !showBoardMobile);
+
+      // Mobile top header back button (Step -> Summary, Summary -> Games, FEN -> Back)
+      const showMobileBack = isSummary || isStep || isFen;
+      $('mobileBackBtn').classList.toggle('hidden', !showMobileBack);
+      $('mobileBrandIcon').classList.toggle('hidden', showMobileBack);
+      $('mobileFlipBtn').classList.toggle('hidden', !showBoardMobile);
+      $('desktopFlipBtn').classList.toggle('hidden', !showBoardDesktop);
+
+      // Mobile fixed 68px top slot contents (Play opponent bar vs Review/FEN horizontal eval+strip)
+      $('mTopPlayer').classList.toggle('hidden', !hasLiveGame);
+      $('mTopReview').classList.toggle('hidden', !(isStep || isFen));
+      $('mBottomPlayer').classList.toggle('hidden', !(hasLiveGame && isMobileViewport()));
 
       $('loadingView').classList.toggle('hidden', !isLoading);
       $('pickerView').classList.toggle('hidden', !isPicker);
       $('summaryView').classList.toggle('hidden', !isSummary);
       $('summaryFooter').classList.toggle('hidden', !isSummary);
       $('stepView').classList.toggle('hidden', !isStep);
-      $('stepFooter').classList.toggle('hidden', !isStep);
+      // On mobile, step actions sit right below ticker so hide desktop transport footer
+      $('stepFooter').classList.toggle('hidden', !isStep || isMobileViewport());
       $('fenView').classList.toggle('hidden', !isFen);
       $('playView').classList.toggle('hidden', !isPlay);
       $('playFooter').classList.toggle('hidden', !livePlaying);
 
-      // Hide eval bar during live play (fair play)
       $('evalBar').classList.toggle('hidden', livePlaying);
 
-      if (isPlay) {
+      if (hasLiveGame) {
         renderPlayBoardAndBars();
       } else if (isFen) {
         renderFenBoard();
-      } else {
+      } else if (isSummary || isStep) {
         renderBoardAndBars();
         renderCharts();
       }
       if (!isLoading) syncUrl();
     }
+
+    window.addEventListener('resize', () => {
+      if (state.liveGame || state.analysis || state.fenEval) syncViews();
+    });
 
     document.querySelectorAll('.mode-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1167,6 +1361,18 @@
 
     document.querySelectorAll('.source-tab').forEach((tab) => {
       tab.addEventListener('click', () => setSourceTab(tab.dataset.src));
+    });
+
+    $('mobileBackBtn').addEventListener('click', () => {
+      if (state.analyseSub === 'step') {
+        state.ply = 0;
+        state.analyseSub = 'summary';
+        syncViews();
+      } else if (state.analyseSub === 'fen') {
+        $('fenBackBtn').click();
+      } else {
+        openGamesList();
+      }
     });
 
     $('startReviewBtn').addEventListener('click', () => {
@@ -1193,16 +1399,19 @@
       if (state.fenReturnTo === 'step' && state.analysis) {
         state.analyseSub = 'step';
         syncViews();
-        selectPly(state.ply);
+        selectPly(Math.max(1, state.ply));
       } else {
         openGamesList();
       }
     });
-    $('exploreFromStepBtn').addEventListener('click', () => {
+
+    function triggerExploreFromStep() {
       if (!state.analysis) return;
       const curFen = state.analysis.positions[state.ply]?.fen;
       if (curFen) openFenAnalysis(curFen, { returnTo: 'step' });
-    });
+    }
+    $('exploreFromStepBtn').addEventListener('click', triggerExploreFromStep);
+    $('mExploreBtn').addEventListener('click', triggerExploreFromStep);
 
     // --- Board Helpers ---
     function parseFen(fen) {
@@ -1226,8 +1435,7 @@
 
     function arrowSvg(fromSq, toSq, color) {
       if (!fromSq || !toSq || fromSq === toSq) return '';
-      const a = sqToCenter(fromSq);
-      const b = sqToCenter(toSq);
+      const a = sqToCenter(fromSq), b = sqToCenter(toSq);
       const dx = b.x - a.x, dy = b.y - a.y;
       const len = Math.hypot(dx, dy);
       if (len < 1) return '';
@@ -1242,8 +1450,10 @@
     }
 
     function updateEvalBar(winPct, evalStr) {
+      const pct = Math.max(4, Math.min(96, winPct));
+      // Desktop vertical bar
       $('evalBar').classList.toggle('flipped', state.flipped);
-      $('evalFill').style.height = `${Math.max(4, Math.min(96, winPct)).toFixed(1)}%`;
+      $('evalFill').style.height = `${pct.toFixed(1)}%`;
       const evalNum = Number(evalStr);
       const shortEval = Number.isFinite(evalNum) ? Math.abs(evalNum).toFixed(1) : evalStr.replace(/^[+-]/, '');
       const whiteWinning = winPct >= 50;
@@ -1251,23 +1461,11 @@
       const scoreAtBottom = (whiteWinning && whiteAtBottom) || (!whiteWinning && !whiteAtBottom);
       $('evalScoreTop').textContent = scoreAtBottom ? '' : shortEval;
       $('evalScoreBottom').textContent = scoreAtBottom ? shortEval : '';
-    }
 
-    function renderStaticBoard(fen) {
-      const files = 'abcdefgh';
-      const grid = parseFen(fen);
-      let html = '';
-      for (let vr = 0; vr < 8; vr++) {
-        for (let vc = 0; vc < 8; vc++) {
-          const r = state.flipped ? 7 - vr : vr;
-          const f = state.flipped ? 7 - vc : vc;
-          const isLight = (r + f) % 2 === 0;
-          const p = grid[r][f];
-          html += `<div class="sq ${isLight ? 'light' : 'dark'}">${vc === 0 ? `<span class="coord-rank">${8 - r}</span>` : ''}${vr === 7 ? `<span class="coord-file">${files[f]}</span>` : ''}${p ? `<div class="piece">${PIECE_SVG[p]}</div>` : ''}</div>`;
-        }
-      }
-      $('boardGrid').innerHTML = html;
-      $('boardOverlay').innerHTML = '';
+      // Mobile horizontal bar (White on left, Black on right)
+      $('mEvalFill').style.width = `${pct.toFixed(1)}%`;
+      $('mEvalLeft').textContent = whiteWinning ? evalStr : '';
+      $('mEvalRight').textContent = whiteWinning ? '' : evalStr;
     }
 
     function renderPlayerBars() {
@@ -1277,8 +1475,7 @@
       const matDiff = pos.material.diff;
 
       const w = {
-        name: meta.white,
-        elo: meta.whiteElo ? `(${meta.whiteElo})` : '',
+        name: meta.white, elo: meta.whiteElo ? `(${meta.whiteElo})` : '',
         mat: matDiff > 0 ? `+${matDiff}` : '',
         result: meta.result === '1-0' ? '1' : meta.result === '0-1' ? '0' : meta.result === '1/2-1/2' ? '½' : '—',
         won: meta.result === '1-0',
@@ -1286,8 +1483,7 @@
         initial: meta.white[0]?.toUpperCase() || 'W',
       };
       const b = {
-        name: meta.black,
-        elo: meta.blackElo ? `(${meta.blackElo})` : '',
+        name: meta.black, elo: meta.blackElo ? `(${meta.blackElo})` : '',
         mat: matDiff < 0 ? `+${-matDiff}` : '',
         result: meta.result === '0-1' ? '1' : meta.result === '1-0' ? '0' : meta.result === '1/2-1/2' ? '½' : '—',
         won: meta.result === '0-1',
@@ -1295,9 +1491,7 @@
         initial: meta.black[0]?.toUpperCase() || 'B',
       };
 
-      const top = state.flipped ? w : b;
-      const bot = state.flipped ? b : w;
-
+      const top = state.flipped ? w : b, bot = state.flipped ? b : w;
       $('topName').textContent = top.name;
       $('topElo').textContent = top.elo;
       $('topMaterial').textContent = top.mat;
@@ -1314,17 +1508,14 @@
     }
 
     function renderBoardAndBars() {
-      if (!state.analysis) {
-        renderStaticBoard('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
-        return;
-      }
+      if (!state.analysis) return;
       renderPlayerBars();
 
       const ply = state.ply;
       const move = ply > 0 ? state.analysis.moves[ply - 1] : null;
       const fen = state.retryMode && move ? move.fenBefore : state.analysis.positions[ply].fen;
       const winPct = state.analysis.whiteWinPct[ply];
-      updateEvalBar(winPct, move ? move.evalText : '0.0');
+      updateEvalBar(winPct, move ? move.evalText : '0.00');
 
       const activeSelectedSq = state.retryMode ? state.retrySelectedSq : (state.analyseSub === 'step' ? state.stepSelectedSq : null);
       let legalTargets = new Set(), captureTargets = new Set();
@@ -1388,26 +1579,14 @@
       const chess = new Chess(baseFen);
       if (!state.stepSelectedSq) {
         const p = chess.get(sq);
-        if (p && p.color === chess.turn()) {
-          state.stepSelectedSq = sq;
-          renderBoardAndBars();
-        }
+        if (p && p.color === chess.turn()) { state.stepSelectedSq = sq; renderBoardAndBars(); }
         return;
       }
-      if (state.stepSelectedSq === sq) {
-        state.stepSelectedSq = null;
-        renderBoardAndBars();
-        return;
-      }
+      if (state.stepSelectedSq === sq) { state.stepSelectedSq = null; renderBoardAndBars(); return; }
       try {
         const mv = chess.move({ from: state.stepSelectedSq, to: sq, promotion: 'q' });
         state.stepSelectedSq = null;
-        // Seamlessly branch into interactive Explorer with the first move already played!
-        openFenAnalysis(chess.fen(), {
-          returnTo: 'step',
-          initialHistory: [baseFen, chess.fen()],
-          initialMoves: [mv.san],
-        });
+        openFenAnalysis(chess.fen(), { returnTo: 'step', initialHistory: [baseFen, chess.fen()], initialMoves: [mv.san] });
       } catch {
         const p = chess.get(sq);
         state.stepSelectedSq = p && p.color === chess.turn() ? sq : null;
@@ -1450,12 +1629,17 @@
       updateEvalBar(fe.whiteWinPct, fe.evalText);
       $('fenEvalPill').textContent = fe.evalText;
       $('fenEvalPill').className = `eval-pill ${fe.whiteWinPct < 45 ? 'dark' : ''}`;
-      $('fenTurnLabel').textContent = fe.isCheckmate
-        ? 'Checkmate'
-        : fe.isDraw
-          ? 'Draw'
-          : (fe.turn === 'w' ? 'White to move' : 'Black to move');
+      const turnText = fe.isCheckmate ? 'Checkmate' : fe.isDraw ? 'Draw' : (fe.turn === 'w' ? 'White to move' : 'Black to move');
+      $('fenTurnLabel').textContent = turnText;
       $('fenUndoBtn').disabled = state.fenHistory.length <= 1;
+
+      // Sync mobile top review strip in Explore mode
+      $('mStripBadge').style.background = CLASSIFICATIONS.best.bg;
+      $('mStripBadge').innerHTML = CLASSIFICATIONS.best.iconSvg;
+      $('mStripSan').textContent = turnText;
+      $('mStripBest').innerHTML = fe.bestMove ? `· Best: <b>${fe.bestMove.san}</b>` : '';
+      $('mStripEval').textContent = fe.evalText;
+      $('mStripEval').className = `eval-pill ${fe.whiteWinPct < 45 ? 'dark' : ''}`;
 
       const chess = new Chess(fe.fen);
       const inCheck = chess.inCheck();
@@ -1483,13 +1667,11 @@
         }
       }
       $('boardGrid').innerHTML = html;
-      $('boardOverlay').innerHTML = fe.bestMove
-        ? arrowSvg(fe.bestMove.from, fe.bestMove.to, '#81b64c')
-        : '';
+      $('boardOverlay').innerHTML = fe.bestMove ? arrowSvg(fe.bestMove.from, fe.bestMove.to, '#81b64c') : '';
 
-      $('boardGrid').querySelectorAll('.sq').forEach((el) => {
-        el.addEventListener('click', () => handleFenSquareClick(el.dataset.sq));
-      });
+      $('boardGrid').querySelectorAll('.sq').forEach((el) =>
+        el.addEventListener('click', () => handleFenSquareClick(el.dataset.sq))
+      );
 
       $('fenCandList').innerHTML = fe.topMoves.length
         ? fe.topMoves.map((m, i) => `
@@ -1549,10 +1731,7 @@
       state.fenHistory = initialHistory ? [...initialHistory] : [fenText.trim()];
       state.fenMoves = initialMoves ? [...initialMoves] : [];
       state.fenSelectedSq = null;
-      if (!state.session) {
-        state.analyseSub = 'loading';
-        syncViews();
-      }
+      if (!state.session) { state.analyseSub = 'loading'; syncViews(); }
       const session = await ensureSession();
       state.fenEval = await analyzeFen(session, fenText);
       state.analyseSub = 'fen';
@@ -1574,12 +1753,8 @@
     $('fenUndoBtn').addEventListener('click', undoFenExplorer);
     $('fenCopyBtn').addEventListener('click', async () => {
       if (!state.fenEval) return;
-      try {
-        await navigator.clipboard.writeText(state.fenEval.fen);
-        showToast('FEN copied');
-      } catch {
-        showToast(state.fenEval.fen);
-      }
+      try { await navigator.clipboard.writeText(state.fenEval.fen); showToast('FEN copied'); }
+      catch { showToast(state.fenEval.fen); }
     });
 
     // --- Retry Mode ---
@@ -1587,6 +1762,7 @@
       state.retryMode = false;
       state.retrySelectedSq = null;
       $('retryBtn').classList.remove('active-toggle');
+      $('mRetryBtn').classList.remove('active-toggle');
     }
 
     function handleRetrySquareClick(sq) {
@@ -1607,6 +1783,7 @@
           exitRetryMode();
           state.showBest = true;
           $('showBestBtn').classList.add('active-toggle');
+          $('mBestBtn').classList.add('active-toggle');
         } else {
           showToast(`${attempt.san} — Try again (hint: ${move.bestMoveUci.slice(0, 2)})`, '#f7c631');
           state.retrySelectedSq = null;
@@ -1618,19 +1795,25 @@
       renderBoardAndBars();
     }
 
-    $('retryBtn').addEventListener('click', () => {
+    function toggleRetry() {
       if (!state.analysis || state.ply === 0) return;
       state.retryMode = !state.retryMode;
       state.retrySelectedSq = null;
       $('retryBtn').classList.toggle('active-toggle', state.retryMode);
+      $('mRetryBtn').classList.toggle('active-toggle', state.retryMode);
       renderBoardAndBars();
-    });
-
-    $('showBestBtn').addEventListener('click', () => {
+    }
+    function toggleBest() {
       state.showBest = !state.showBest;
       $('showBestBtn').classList.toggle('active-toggle', state.showBest);
+      $('mBestBtn').classList.toggle('active-toggle', state.showBest);
       renderBoardAndBars();
-    });
+    }
+
+    $('retryBtn').addEventListener('click', toggleRetry);
+    $('mRetryBtn').addEventListener('click', toggleRetry);
+    $('showBestBtn').addEventListener('click', toggleBest);
+    $('mBestBtn').addEventListener('click', toggleBest);
 
     // --- Charts ---
     function drawChartSvg(svgEl, width, height) {
@@ -1670,13 +1853,13 @@
         state.mode = 'analyse';
         state.analyseSub = 'step';
         syncViews();
-        selectPly(Math.round(frac * state.analysis.moves.length));
+        selectPly(Math.max(1, Math.round(frac * state.analysis.moves.length)));
       });
     }
     bindChartClick($('summaryChartWrap'));
     bindChartClick($('miniChartWrap'));
 
-    // --- Summary & Move List (exact 11 Chess.com badges) ---
+    // --- Summary & Move List & Mobile Horizontal Ticker ---
     function renderSummary() {
       const { meta, summary } = state.analysis;
       $('sumWhiteName').textContent = meta.white;
@@ -1692,8 +1875,7 @@
       let html = '';
       for (const key of CLASSIFICATION_ORDER) {
         const cls = CLASSIFICATIONS[key];
-        const w = summary.white[key];
-        const b = summary.black[key];
+        const w = summary.white[key], b = summary.black[key];
         html += `
           <div class="bd-row" data-cls="${key}">
             <span class="bd-name">${cls.label}</span>
@@ -1707,11 +1889,7 @@
       $('breakdownList').querySelectorAll('.bd-row').forEach((row) => {
         row.addEventListener('click', () => {
           const found = state.analysis.moves.find((m) => m.classification.key === row.dataset.cls);
-          if (found) {
-            state.analyseSub = 'step';
-            syncViews();
-            selectPly(found.ply);
-          }
+          if (found) { state.analyseSub = 'step'; syncViews(); selectPly(found.ply); }
         });
       });
     }
@@ -1719,6 +1897,7 @@
     function renderMoveList() {
       const moves = state.analysis.moves;
       let html = '';
+      let tickerHtml = '';
       for (let i = 0; i < moves.length; i += 2) {
         const wm = moves[i], bm = moves[i + 1];
         const renderCell = (m) => {
@@ -1729,11 +1908,20 @@
           return `<div class="mv-cell" data-ply="${m.ply}" ${colorStyle}>${badge}<span>${m.san}</span></div>`;
         };
         html += `<div class="mv-pair"><div class="mv-num">${wm.moveNumber}.</div>${renderCell(wm)}${renderCell(bm)}</div>`;
+
+        tickerHtml += `<span class="m-tk-num">${wm.moveNumber}.</span>`;
+        for (const m of [wm, bm]) {
+          if (!m) continue;
+          const showBadge = ['brilliant', 'great', 'tricky', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'].includes(m.classification.key);
+          const badge = showBadge ? `<span class="cls-dot sm" style="background:${m.classification.bg}">${m.classification.iconSvg}</span>` : '';
+          tickerHtml += `<span class="m-tk-mv" data-ply="${m.ply}">${m.san}${badge}</span>`;
+        }
       }
       $('moveList').innerHTML = html;
-      $('moveList').querySelectorAll('.mv-cell').forEach((c) =>
-        c.addEventListener('click', () => selectPly(Number(c.dataset.ply)))
-      );
+      $('moveList').querySelectorAll('.mv-cell').forEach((c) => c.addEventListener('click', () => selectPly(Number(c.dataset.ply))));
+
+      $('mTickerScroll').innerHTML = tickerHtml;
+      $('mTickerScroll').querySelectorAll('.m-tk-mv').forEach((c) => c.addEventListener('click', () => selectPly(Number(c.dataset.ply))));
     }
 
     const ICON_AUTOPLAY = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5.5 3.5L10 15.5V8.5z" fill="currentColor" stroke="none"/></svg>`;
@@ -1745,10 +1933,10 @@
       state.stepSelectedSq = null;
       state.showBest = false;
       $('showBestBtn').classList.remove('active-toggle');
+      $('mBestBtn').classList.remove('active-toggle');
       const clamped = Math.max(0, Math.min(state.analysis.moves.length, ply));
       state.ply = clamped;
 
-      // Move 0 automatically returns to Summary (so Right -> move 1, Left -> Summary!)
       if (clamped === 0) {
         stopAutoPlay();
         state.analyseSub = 'summary';
@@ -1757,19 +1945,33 @@
       }
 
       const m = state.analysis.moves[state.ply - 1];
+      const sanLabel = `${m.moveNumber}${m.side === 'w' ? '.' : '...'} ${m.san}`;
+      const bestHtml = m.bestMoveSan && m.bestMoveSan !== m.san ? `· Best: <b>${m.bestMoveSan}</b>` : `· ${m.classification.label}`;
+      const evalCls = `eval-pill ${m.whiteWinAfter < 45 ? 'dark' : ''}`;
+
       $('moveStripBadge').style.background = m.classification.bg;
       $('moveStripBadge').innerHTML = m.classification.iconSvg;
-      $('moveStripSan').textContent = `${m.moveNumber}${m.side === 'w' ? '.' : '...'} ${m.san}`;
-      $('moveStripBest').innerHTML = m.bestMoveSan && m.bestMoveSan !== m.san
-        ? `· Best: <b>${m.bestMoveSan}</b>`
-        : `· ${m.classification.label}`;
+      $('moveStripSan').textContent = sanLabel;
+      $('moveStripBest').innerHTML = bestHtml;
       $('moveStripEval').textContent = m.evalText;
-      $('moveStripEval').className = `eval-pill ${m.whiteWinAfter < 45 ? 'dark' : ''}`;
+      $('moveStripEval').className = evalCls;
+
+      $('mStripBadge').style.background = m.classification.bg;
+      $('mStripBadge').innerHTML = m.classification.iconSvg;
+      $('mStripSan').textContent = sanLabel;
+      $('mStripBest').innerHTML = bestHtml;
+      $('mStripEval').textContent = m.evalText;
+      $('mStripEval').className = evalCls;
 
       $('moveList').querySelectorAll('.mv-cell').forEach((c) => {
         const active = Number(c.dataset.ply) === state.ply;
         c.classList.toggle('active', active);
         if (active) c.scrollIntoView({ block: 'nearest' });
+      });
+      $('mTickerScroll').querySelectorAll('.m-tk-mv').forEach((c) => {
+        const active = Number(c.dataset.ply) === state.ply;
+        c.classList.toggle('active', active);
+        if (active) c.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
       });
 
       renderBoardAndBars();
@@ -1787,6 +1989,9 @@
     }
 
     $('nextMoveBtn').addEventListener('click', () => selectPly(state.ply + 1));
+    $('mNextBtn').addEventListener('click', () => selectPly(state.ply + 1));
+    $('mTickerNext').addEventListener('click', () => selectPly(state.ply + 1));
+    $('mTickerPrev').addEventListener('click', () => selectPly(state.ply - 1));
     $('navFirst').addEventListener('click', () => { stopAutoPlay(); selectPly(0); });
     $('navPrev').addEventListener('click', () => { stopAutoPlay(); selectPly(state.ply - 1); });
     $('navNext').addEventListener('click', () => { stopAutoPlay(); selectPly(state.ply + 1); });
@@ -1816,22 +2021,12 @@
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
       if (e.key === 'f' || e.key === 'F') { toggleFlip(); return; }
       if (state.mode !== 'analyse') return;
-      if (state.analyseSub === 'fen') {
-        if (e.key === 'ArrowLeft') undoFenExplorer();
-        return;
-      }
+      if (state.analyseSub === 'fen') { if (e.key === 'ArrowLeft') undoFenExplorer(); return; }
       if (e.key === 'ArrowRight') {
-        if (state.analyseSub === 'summary' && state.analysis) {
-          state.analyseSub = 'step';
-          syncViews();
-          selectPly(1);
-        } else if (state.analyseSub === 'step') {
-          selectPly(state.ply + 1);
-        }
+        if (state.analyseSub === 'summary' && state.analysis) { state.analyseSub = 'step'; syncViews(); selectPly(1); }
+        else if (state.analyseSub === 'step') selectPly(state.ply + 1);
       } else if (e.key === 'ArrowLeft') {
-        if (state.analyseSub === 'step') {
-          selectPly(state.ply - 1);
-        }
+        if (state.analyseSub === 'step') selectPly(state.ply - 1);
       } else if (e.key === ' ') {
         e.preventDefault();
         if (state.analyseSub === 'step') $('navPlay').click();
@@ -1843,28 +2038,21 @@
       if (e.touches.length === 1) { touchStartX = e.touches[0].clientX; touchStartY = e.touches[0].clientY; }
     }, { passive: true });
     $('boardShell').addEventListener('touchend', (e) => {
-      if (state.mode === 'play' || state.retryMode || state.analyseSub === 'fen' || !state.analysis) return;
+      if (state.mode === 'play' || state.retryMode || state.analyseSub !== 'step' || !state.analysis) return;
       const t = e.changedTouches[0];
       const dx = t.clientX - touchStartX, dy = t.clientY - touchStartY;
       if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-        if (state.analyseSub === 'summary') { state.analyseSub = 'step'; syncViews(); }
         selectPly(dx < 0 ? state.ply + 1 : state.ply - 1);
       }
     }, { passive: true });
 
-    // --- Engine (deduped single in-flight promise!) ---
+    // --- Engine (deduped single in-flight promise, iOS-safe!) ---
     async function ensureSession() {
       if (state.session) return state.session;
       if (!state.sessionPromise) {
         state.sessionPromise = createSession(state.modelKey, state.webgpuSupported)
-          .then((res) => {
-            state.session = res.session;
-            return state.session;
-          })
-          .catch((err) => {
-            state.sessionPromise = null;
-            throw err;
-          });
+          .then((res) => { state.session = res.session; return state.session; })
+          .catch((err) => { state.sessionPromise = null; throw err; });
       }
       return await state.sessionPromise;
     }
@@ -1912,12 +2100,11 @@
       }
     }
 
-    // --- Play Mode (Lichess Board API) ---
+    // --- Play Mode (Offline Maia-3 Bot + Lichess Online) ---
     function formatClock(ms) {
       const c = Math.max(0, ms);
       const sTot = Math.floor(c / 1000);
-      const m = Math.floor(sTot / 60);
-      const s = sTot % 60;
+      const m = Math.floor(sTot / 60), s = sTot % 60;
       if (sTot < 20) return `${m}:${String(s).padStart(2, '0')}.${Math.floor((c % 1000) / 100)}`;
       return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     }
@@ -1928,9 +2115,7 @@
         $('playLoginCard').classList.add('hidden');
         $('playLauncherCards').classList.remove('hidden');
         $('playUserLabel').textContent = `● @${auth.user.username}`;
-        if (!$('lichessUserInput').value.trim()) {
-          $('lichessUserInput').value = auth.user.username;
-        }
+        if (!$('lichessUserInput').value.trim()) $('lichessUserInput').value = auth.user.username;
       } else {
         $('playLoginCard').classList.remove('hidden');
         $('playLauncherCards').classList.add('hidden');
@@ -1945,14 +2130,22 @@
       state.liveGame.clockTimer = null;
     }
 
+    function setClockEl(el, text, cls) {
+      if (!el) return;
+      el.textContent = text;
+      el.className = cls;
+    }
+
     function renderLiveClocksOnly() {
       const lg = state.liveGame;
       if (!lg || state.mode !== 'play') return;
       if (lg.isLocalBot) {
-        $('topResult').textContent = lg.status === 'started' ? '—' : (lg.winner === (state.flipped ? 'white' : 'black') ? '1' : lg.winner ? '0' : '½');
-        $('topResult').className = 'result-pill';
-        $('bottomResult').textContent = lg.status === 'started' ? '—' : (lg.winner === (state.flipped ? 'black' : 'white') ? '1' : lg.winner ? '0' : '½');
-        $('bottomResult').className = 'result-pill';
+        const topVal = lg.status === 'started' ? '—' : (lg.winner === (state.flipped ? 'white' : 'black') ? '1' : lg.winner ? '0' : '½');
+        const botVal = lg.status === 'started' ? '—' : (lg.winner === (state.flipped ? 'black' : 'white') ? '1' : lg.winner ? '0' : '½');
+        setClockEl($('topResult'), topVal, 'result-pill');
+        setClockEl($('bottomResult'), botVal, 'result-pill');
+        setClockEl($('mTopResult'), topVal, 'result-pill');
+        setClockEl($('mBotResult'), botVal, 'result-pill');
         return;
       }
       const elapsed = lg.status === 'started' && lg.movesUci.length >= 2 ? (performance.now() - lg.lastSyncAt) : 0;
@@ -1964,19 +2157,17 @@
       const topActive = lg.status === 'started' && (topIsWhite ? turn === 'w' : turn === 'b');
       const botActive = lg.status === 'started' && (topIsWhite ? turn === 'b' : turn === 'w');
 
-      $('topResult').textContent = formatClock(topMs);
-      $('topResult').className = `result-pill clock${topActive ? ' active' : ''}${topActive && topMs < 20000 ? ' low' : ''}`;
-      $('bottomResult').textContent = formatClock(botMs);
-      $('bottomResult').className = `result-pill clock${botActive ? ' active' : ''}${botActive && botMs < 20000 ? ' low' : ''}`;
+      const topCls = `result-pill clock${topActive ? ' active' : ''}${topActive && topMs < 20000 ? ' low' : ''}`;
+      const botCls = `result-pill clock${botActive ? ' active' : ''}${botActive && botMs < 20000 ? ' low' : ''}`;
+      setClockEl($('topResult'), formatClock(topMs), topCls);
+      setClockEl($('bottomResult'), formatClock(botMs), botCls);
+      setClockEl($('mTopResult'), formatClock(topMs), topCls);
+      setClockEl($('mBotResult'), formatClock(botMs), botCls);
     }
 
     function renderPlayBoardAndBars() {
       const lg = state.liveGame;
-      if (!lg) {
-        if (state.analysis) renderBoardAndBars();
-        else renderStaticBoard('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
-        return;
-      }
+      if (!lg) return;
 
       const w = { name: lg.white.name, elo: lg.white.rating ? `(${lg.white.rating})` : '', init: lg.white.name[0]?.toUpperCase() || 'W' };
       const b = { name: lg.black.name, elo: lg.black.rating ? `(${lg.black.rating})` : '', init: lg.black.name[0]?.toUpperCase() || 'B' };
@@ -1990,6 +2181,14 @@
       $('bottomElo').textContent = bot.elo;
       $('bottomMaterial').textContent = '';
       $('bottomAvatar').textContent = bot.init;
+
+      $('mTopName').textContent = top.name;
+      $('mTopElo').textContent = top.elo;
+      $('mTopAvatar').textContent = top.init;
+      $('mBotName').textContent = bot.name;
+      $('mBotElo').textContent = bot.elo;
+      $('mBotAvatar').textContent = bot.init;
+
       renderLiveClocksOnly();
 
       const chess = lg.chess;
@@ -2079,11 +2278,7 @@
       const lg = state.liveGame;
       if (!lg || !lg.isLocalBot) return false;
       const c = lg.chess;
-      if (c.isCheckmate()) {
-        const winner = c.turn() === 'w' ? 'black' : 'white';
-        finishLocalBotGame('checkmate', winner);
-        return true;
-      }
+      if (c.isCheckmate()) { finishLocalBotGame('checkmate', c.turn() === 'w' ? 'black' : 'white'); return true; }
       if (c.isStalemate()) { finishLocalBotGame('stalemate', null); return true; }
       if (c.isThreefoldRepetition()) { finishLocalBotGame('repetition', null); return true; }
       if (c.isInsufficientMaterial()) { finishLocalBotGame('insufficient material', null); return true; }
@@ -2099,7 +2294,6 @@
       try {
         const session = await ensureSession();
         const move = await pickBotMove(session, lg.chess.fen(), lg.botElo);
-        // Natural ~260ms minimum cadence so moves feel pleasant
         const waitMs = Math.max(0, 260 - (performance.now() - t0));
         if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
         if (state.liveGame?.id !== runId || state.liveGame.status !== 'started') return;
@@ -2123,23 +2317,11 @@
       const botName = `Maia ${botElo}`;
 
       state.liveGame = {
-        id: `bot-${Date.now()}`,
-        isLocalBot: true,
-        botElo,
-        myColor,
+        id: `bot-${Date.now()}`, isLocalBot: true, botElo, myColor,
         white: myColor === 'w' ? { name: myName, rating: 0 } : { name: botName, rating: botElo },
         black: myColor === 'b' ? { name: myName, rating: 0 } : { name: botName, rating: botElo },
-        chess: new Chess(),
-        movesUci: [],
-        wtime: 0,
-        btime: 0,
-        lastSyncAt: performance.now(),
-        status: 'started',
-        winner: null,
-        selectedSq: null,
-        stopStream: null,
-        clockTimer: null,
-        resignConfirm: false,
+        chess: new Chess(), movesUci: [], wtime: 0, btime: 0, lastSyncAt: performance.now(),
+        status: 'started', winner: null, selectedSq: null, stopStream: null, clockTimer: null, resignConfirm: false,
       };
       state.flipped = myColor === 'b';
       $('playLobby').classList.add('hidden');
@@ -2148,12 +2330,8 @@
       state.mode = 'play';
       syncViews();
 
-      // Pre-warm session immediately (and trigger bot's first move if playing Black!)
-      if (myColor === 'b') {
-        await triggerLocalBotReply();
-      } else {
-        ensureSession().catch(() => {});
-      }
+      if (myColor === 'b') await triggerLocalBotReply();
+      else ensureSession().catch(() => {});
     }
 
     async function submitLiveMove(from, to, promotion = '') {
@@ -2168,9 +2346,7 @@
       } catch { return; }
 
       if (lg.isLocalBot) {
-        if (!checkLocalBotGameOver()) {
-          triggerLocalBotReply();
-        }
+        if (!checkLocalBotGameOver()) triggerLocalBotReply();
         return;
       }
 
@@ -2268,7 +2444,7 @@
       });
     }
 
-    // Play Lobby Events (with preference persistence!)
+    // Play Lobby Events
     $('seekTcGrid').querySelectorAll('.tc-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         $('seekTcGrid').querySelectorAll('.tc-btn').forEach((b) => b.classList.remove('selected'));
@@ -2375,7 +2551,6 @@
       const lg = state.liveGame;
       if (!lg) return;
       if (lg.isLocalBot) {
-        // Takeback player's last move (+ bot's reply if bot already moved)
         if (lg.status !== 'started') return;
         if (lg.chess.turn() === lg.myColor && lg.movesUci.length >= 2) {
           lg.chess.undo(); lg.movesUci.pop();
@@ -2403,10 +2578,7 @@
         setTimeout(() => { if (state.liveGame === lg && lg.resignConfirm) { lg.resignConfirm = false; renderPlayBoardAndBars(); } }, 3500);
         return;
       }
-      if (lg.isLocalBot) {
-        finishLocalBotGame('resign', lg.myColor === 'w' ? 'black' : 'white');
-        return;
-      }
+      if (lg.isLocalBot) { finishLocalBotGame('resign', lg.myColor === 'w' ? 'black' : 'white'); return; }
       if (!state.lichessAuth?.token) return;
       try { await resignBoardGame(state.lichessAuth.token, lg.id); } catch (err) { showToast(err.message, '#fca5a5'); }
     });
@@ -2415,11 +2587,10 @@
       const lg = state.liveGame;
       if (!lg) return;
       const myName = lg.myColor === 'w' ? lg.white.name : lg.black.name;
-      const isLocal = Boolean(lg.isLocalBot);
       let pgn = '';
       let gameRef = { type: 'pgn' };
 
-      if (isLocal) {
+      if (lg.isLocalBot) {
         const resTag = lg.winner === 'white' ? '1-0' : lg.winner === 'black' ? '0-1' : '1/2-1/2';
         lg.chess.header('White', lg.white.name, 'Black', lg.black.name, 'Result', resTag);
         if (lg.white.rating) lg.chess.header('WhiteElo', String(lg.white.rating));
@@ -2482,7 +2653,18 @@
       });
     }
 
-    // --- Game Pickers & Unified Importer (Lichess URL / Chess.com URL / PGN / FEN) ---
+    // --- Game Pickers & Unified Importer ---
+    function isLocalDevHost() {
+      const h = window.location.hostname;
+      return h === 'localhost' || h === '127.0.0.1' || h.startsWith('192.168.') || h.startsWith('10.');
+    }
+
+    function countPgnMoves(pgn) {
+      const body = (pgn || '').replace(/\[[^\]]*\]/g, ' ').replace(/\{[^}]*\}/g, ' ');
+      const nums = body.match(/\b(\d+)\.(?!\.)/g);
+      return nums?.length ? (Number(nums[nums.length - 1].replace('.', '')) || 0) : 0;
+    }
+
     async function loadLichessUser(username, autoAnalyzeLatest = false) {
       const clean = username.trim();
       if (!clean) {
@@ -2521,19 +2703,6 @@
       }
     }
 
-    function isLocalDevHost() {
-      const h = window.location.hostname;
-      return h === 'localhost' || h === '127.0.0.1' || h.startsWith('192.168.') || h.startsWith('10.');
-    }
-
-    function countPgnMoves(pgn) {
-      const body = (pgn || '').replace(/\[[^\]]*\]/g, ' ').replace(/\{[^}]*\}/g, ' ');
-      const nums = body.match(/\b(\d+)\.(?!\.)/g);
-      if (!nums || !nums.length) return 0;
-      return Number(nums[nums.length - 1].replace('.', '')) || 0;
-    }
-
-    // Works 100% client-side on GitHub Pages via Chess.com's CORS-enabled Public API!
     async function fetchChessComPlayerDirect(username) {
       const clean = username.toLowerCase().replace(/[^a-z0-9_-]/g, '');
       const [profileRes, archRes] = await Promise.all([
@@ -2552,11 +2721,8 @@
         const list = (data.games || []).filter((g) => g.pgn && g.rules === 'chess').reverse();
         for (const g of list) {
           games.push({
-            url: g.url,
-            id: g.url?.split('/').pop() || '',
-            endTime: g.end_time,
-            timeClass: g.time_class,
-            timeControl: g.time_control,
+            url: g.url, id: g.url?.split('/').pop() || '',
+            endTime: g.end_time, timeClass: g.time_class, timeControl: g.time_control,
             moves: countPgnMoves(g.pgn),
             white: { username: g.white?.username || 'White', rating: g.white?.rating || 0, result: g.white?.result || '' },
             black: { username: g.black?.username || 'Black', rating: g.black?.rating || 0, result: g.black?.result || '' },
@@ -2566,10 +2732,7 @@
         }
       }
 
-      return {
-        player: { username: profile.username || username, avatar: profile.avatar || null },
-        games,
-      };
+      return { player: { username: profile.username || username, avatar: profile.avatar || null }, games };
     }
 
     async function loadChessComPlayer(username, autoAnalyzeLatest = false) {
@@ -2584,9 +2747,8 @@
       $('chesscomStatus').textContent = 'Loading...';
       try {
         let data;
-        try {
-          data = await fetchChessComPlayerDirect(raw);
-        } catch (directErr) {
+        try { data = await fetchChessComPlayerDirect(raw); }
+        catch (directErr) {
           if (!isLocalDevHost()) throw directErr;
           const res = await fetch(`/chesscom/player/${encodeURIComponent(raw.toLowerCase())}`);
           data = await res.json();
@@ -2634,14 +2796,12 @@
       const savedUser = urlUsername || loadPrefs().chesscomUser || '';
       const gameRef = { type: 'chesscom', ref: kind === 'daily' ? `daily/${id}` : id };
 
-      // 1. Check already-loaded games cache first (instant!)
       const cachedHit = state.cachedGames.find((g) => g.id === id);
       if (cachedHit?.pgn) {
         await reviewPgn(cachedHit.pgn, { focusUser: savedUser, autoFlip: Boolean(savedUser), jumpPly: explicitPly, exploreFen, gameRef });
         return;
       }
 
-      // 2. If running on local Bun dev server, use TCN single-game proxy
       if (isLocalDevHost()) {
         try {
           const res = await fetch(`/chesscom/game/${kind}/${id}`);
@@ -2654,7 +2814,6 @@
         } catch (_) {}
       }
 
-      // 3. Static GitHub Pages fallback: search player's public Chess.com archives by game ID
       if (savedUser) {
         const fetched = await fetchChessComPlayerDirect(savedUser);
         const found = fetched.games.find((g) => g.id === id);
@@ -2665,7 +2824,7 @@
         }
       }
 
-      throw new Error('On static hosting, load the player username in the Chess.com tab or paste the PGN.');
+      throw new Error('Load the player username in Chess.com tab or paste the PGN.');
     }
 
     async function loadLichessUrl(raw, explicitPly = null, exploreFen = null) {
@@ -2677,11 +2836,8 @@
       const pgn = await fetchLichessGamePgn(id, state.lichessAuth?.token || null);
       const savedUser = state.lichessAuth?.user?.username || loadPrefs().lichessUser || '';
       await reviewPgn(pgn, {
-        focusUser: savedUser,
-        jumpPly: ply,
-        exploreFen,
-        autoFlip: Boolean(savedUser),
-        gameRef: { type: 'lichess', id },
+        focusUser: savedUser, jumpPly: ply, exploreFen,
+        autoFlip: Boolean(savedUser), gameRef: { type: 'lichess', id },
       });
     }
 
@@ -2689,15 +2845,10 @@
       const text = raw.trim();
       if (!text) return;
       try {
-        if (/chess\.com\/(?:analysis\/)?game\/(live|daily)\/\d+/i.test(text)) {
-          await loadChessComGameUrl(text);
-        } else if (/lichess\.org\//i.test(text)) {
-          await loadLichessUrl(text);
-        } else if (isValidFen(text)) {
-          await openFenAnalysis(text, { returnTo: 'picker' });
-        } else {
-          await reviewPgn(text, { focusUser: '', autoFlip: false });
-        }
+        if (/chess\.com\/(?:analysis\/)?game\/(live|daily)\/\d+/i.test(text)) await loadChessComGameUrl(text);
+        else if (/lichess\.org\//i.test(text)) await loadLichessUrl(text);
+        else if (isValidFen(text)) await openFenAnalysis(text, { returnTo: 'picker' });
+        else await reviewPgn(text, { focusUser: '', autoFlip: false });
       } catch (err) {
         showToast(err.message, '#fa412d');
       }
@@ -2709,21 +2860,18 @@
     $('chesscomUserInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadChessComPlayer($('chesscomUserInput').value, false); });
     $('importAnyBtn').addEventListener('click', () => handleUnifiedImport($('importAnyInput').value));
 
-    // --- PWA Service Worker ---
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
 
     // --- Boot ---
-    renderStaticBoard('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
     const gpu = await detectWebGPU();
     state.webgpuSupported = gpu.supported;
 
     try {
       const cbAuth = await handleLichessOAuthCallback();
-      if (cbAuth) {
-        state.lichessAuth = cbAuth;
-      } else {
+      if (cbAuth) state.lichessAuth = cbAuth;
+      else {
         const saved = getSavedLichessAuth();
         if (saved?.token) {
           state.lichessAuth = saved;
@@ -2753,14 +2901,8 @@
       await openFenAnalysis(params.get('fen'), { returnTo: 'picker' });
     } else if (params.get('pgn') === 'session') {
       const savedPgn = sessionStorage.getItem('lichess_me_last_pgn');
-      if (savedPgn) {
-        await reviewPgn(savedPgn, { focusUser: '', autoFlip: false, jumpPly: plyParam, exploreFen: exploreParam, gameRef: { type: 'pgn' } });
-      } else {
-        state.mode = 'analyse';
-        state.analyseSub = 'picker';
-        setSourceTab('pgn');
-        syncViews();
-      }
+      if (savedPgn) await reviewPgn(savedPgn, { focusUser: '', autoFlip: false, jumpPly: plyParam, exploreFen: exploreParam, gameRef: { type: 'pgn' } });
+      else { state.mode = 'analyse'; state.analyseSub = 'picker'; setSourceTab('pgn'); syncViews(); }
     } else if (params.get('tab') === 'analyze') {
       const src = params.get('src') || state.sourceTab || 'lichess';
       const urlUser = params.get('user') || '';
@@ -2773,21 +2915,16 @@
     } else if (params.get('lichessUser')) {
       const u = params.get('lichessUser');
       $('lichessUserInput').value = u;
-      state.mode = 'analyse';
-      state.analyseSub = 'picker';
-      setSourceTab('lichess');
-      syncViews();
+      state.mode = 'analyse'; state.analyseSub = 'picker';
+      setSourceTab('lichess'); syncViews();
       await loadLichessUser(u, false);
     } else if (params.get('chesscom')) {
       const u = params.get('chesscom');
       $('chesscomUserInput').value = u;
-      state.mode = 'analyse';
-      state.analyseSub = 'picker';
-      setSourceTab('chesscom');
-      syncViews();
+      state.mode = 'analyse'; state.analyseSub = 'picker';
+      setSourceTab('chesscom'); syncViews();
       await loadChessComPlayer(u, false);
     } else {
-      // Default: land directly in Play mode
       state.mode = 'play';
       state.analyseSub = 'picker';
       syncViews();

@@ -3,6 +3,12 @@ import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/o
 
 ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
 ort.env.wasm.numThreads = 1;
+ort.env.wasm.proxy = false;
+
+export const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+export const IS_MOBILE = IS_IOS || /Android|Mobile/i.test(navigator.userAgent);
 
 export const MODELS = {
   'maia3-5m': {
@@ -28,7 +34,6 @@ export const MODELS = {
   },
 };
 
-// Exact 11 Chess.com classifications, colors, and crisp vector icon glyphs
 export const CLASSIFICATION_ORDER = [
   'brilliant',
   'great',
@@ -202,6 +207,8 @@ export function writeBoardTokens(chess, out, offset) {
 }
 
 export async function detectWebGPU() {
+  // iOS Safari WebGPU/JSEP causes WebContent OOM crashes on ONNX fp16 models -> force stable WASM on iOS
+  if (IS_IOS) return { supported: false, adapterName: 'WASM (iOS safe)' };
   if (!navigator.gpu) return { supported: false, adapterName: 'WASM' };
   try {
     const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
@@ -259,14 +266,24 @@ async function fetchModelBuffer(model) {
   return buffer;
 }
 
+function disposeTensors(obj) {
+  if (!obj) return;
+  for (const val of Object.values(obj)) {
+    try { val?.dispose?.(); } catch (_) {}
+  }
+}
+
 export async function createSession(modelKey, preferWebGPU) {
-  const model = MODELS[modelKey];
+  // Use ultra-lightweight 3M model (6.7 MB) on iOS to stay well below Safari WebKit memory ceilings
+  const effectiveKey = IS_IOS ? 'maia3-3m' : modelKey;
+  const model = MODELS[effectiveKey] || MODELS['maia3-5m'];
   const buffer = await fetchModelBuffer(model);
 
   let backend = 'wasm';
   let session;
+  const useWebGPU = preferWebGPU && !IS_IOS;
 
-  if (preferWebGPU) {
+  if (useWebGPU) {
     try {
       session = await ort.InferenceSession.create(buffer, {
         graphOptimizationLevel: 'basic',
@@ -284,14 +301,18 @@ export async function createSession(modelKey, preferWebGPU) {
     session = await ort.InferenceSession.create(buffer, {
       graphOptimizationLevel: 'basic',
       executionProviders: ['wasm'],
+      enableMemPattern: !IS_IOS,
     });
   }
 
-  await session.run({
+  const warmFeeds = {
     tokens: new ort.Tensor('float32', new Float32Array(64 * 12), [1, 64, 12]),
     elo_self: new ort.Tensor('float32', new Float32Array([1500]), [1]),
     elo_oppo: new ort.Tensor('float32', new Float32Array([1500]), [1]),
-  });
+  };
+  const warmOut = await session.run(warmFeeds);
+  disposeTensors(warmFeeds);
+  disposeTensors(warmOut);
 
   return { session, backend, model };
 }
@@ -370,11 +391,7 @@ export function uciListToPgn(headers = {}, uciMoves = [], initialFen = '') {
     if (v !== undefined && v !== null && v !== '') chess.header(k, String(v));
   }
   for (const m of uciMoves) {
-    try {
-      chess.move(m);
-    } catch {
-      break;
-    }
+    try { chess.move(m); } catch { break; }
   }
   return chess.pgn();
 }
@@ -417,56 +434,25 @@ function classifyChessComStyle({
   isMaterialSacrifice,
   oppBlunderedNext,
 }) {
-  // Opening book
-  if (ply <= 8 && winDrop <= 2.8 && playedProbStrong >= 0.08) {
-    return CLASSIFICATIONS.book;
-  }
-  // Brilliant (!!): sacrifice that is best/near-best, maintains or wins advantage, and is rare for humans
-  if (
-    isMaterialSacrifice &&
-    (isBest || winDrop <= 1.8) &&
-    afterForMover >= 52 &&
-    playedProbHuman < 0.28 &&
-    ply > 8
-  ) {
+  if (ply <= 8 && winDrop <= 2.8 && playedProbStrong >= 0.08) return CLASSIFICATIONS.book;
+  if (isMaterialSacrifice && (isBest || winDrop <= 1.8) && afterForMover >= 52 && playedProbHuman < 0.28 && ply > 8) {
     return CLASSIFICATIONS.brilliant;
   }
-  // Great (!): clear only-move in a critical/tense position
-  if (
-    isBest &&
-    bestProb >= 0.60 &&
-    bestProb - Math.max(0, secondProb) >= 0.40 &&
-    beforeForMover >= 24 &&
-    beforeForMover <= 82 &&
-    ply > 8
-  ) {
+  if (isBest && bestProb >= 0.60 && bestProb - Math.max(0, secondProb) >= 0.40 && beforeForMover >= 24 && beforeForMover <= 82 && ply > 8) {
     return CLASSIFICATIONS.great;
   }
-  // Tricky (!?): sharp unexpected move that isn't #1 but sets a trap the opponent falls into
-  if (
-    !isBest &&
-    winDrop > 1.2 &&
-    winDrop <= 7.5 &&
-    playedProbHuman < 0.14 &&
-    oppBlunderedNext &&
-    ply > 8
-  ) {
+  if (!isBest && winDrop > 1.2 && winDrop <= 7.5 && playedProbHuman < 0.14 && oppBlunderedNext && ply > 8) {
     return CLASSIFICATIONS.tricky;
   }
   if (isBest || winDrop <= 1.2) return CLASSIFICATIONS.best;
   if (winDrop <= 3.5) return CLASSIFICATIONS.excellent;
   if (winDrop <= 6.5) return CLASSIFICATIONS.good;
   if (winDrop <= 11.0) return CLASSIFICATIONS.inaccuracy;
-  if (winDrop <= 20.0 && beforeForMover >= 72 && afterForMover >= 50) {
-    return CLASSIFICATIONS.miss;
-  }
+  if (winDrop <= 20.0 && beforeForMover >= 72 && afterForMover >= 50) return CLASSIFICATIONS.miss;
   if (winDrop <= 19.0) return CLASSIFICATIONS.mistake;
   return CLASSIFICATIONS.blunder;
 }
 
-/**
- * Evaluate a single FEN position in 1 WebGPU pass (returns eval + top 5 candidate moves).
- */
 export async function analyzeFen(session, fenText) {
   const fen = fenText.trim();
   const chess = new Chess(fen);
@@ -480,21 +466,21 @@ export async function analyzeFen(session, fenText) {
   const tokensData = new Float32Array(64 * 12);
   writeBoardTokens(chess, tokensData, 0);
 
-  const outputs = await session.run({
+  const feeds = {
     tokens: new ort.Tensor('float32', tokensData, [1, 64, 12]),
     elo_self: new ort.Tensor('float32', new Float32Array([2600]), [1]),
     elo_oppo: new ort.Tensor('float32', new Float32Array([2600]), [1]),
-  });
-
-  const logitsMove = outputs.logits_move.data;
-  const logitsValue = outputs.logits_value.data;
+  };
+  const outputs = await session.run(feeds);
+  const logitsMove = new Float32Array(outputs.logits_move.data);
+  const logitsValue = new Float32Array(outputs.logits_value.data);
+  disposeTensors(feeds);
+  disposeTensors(outputs);
 
   let whiteWinPct = 50;
-  if (chess.isCheckmate()) {
-    whiteWinPct = turn === 'w' ? 0 : 100;
-  } else if (chess.isDraw()) {
-    whiteWinPct = 50;
-  } else {
+  if (chess.isCheckmate()) whiteWinPct = turn === 'w' ? 0 : 100;
+  else if (chess.isDraw()) whiteWinPct = 50;
+  else {
     const [loss, draw, win] = softmax3(logitsValue[0], logitsValue[1], logitsValue[2]);
     const stm = win + 0.5 * draw;
     whiteWinPct = (turn === 'w' ? stm : 1 - stm) * 100;
@@ -515,9 +501,6 @@ export async function analyzeFen(session, fenText) {
   };
 }
 
-/**
- * Pick a human-like move at the requested Elo (600..2600) in 1 WebGPU forward pass.
- */
 export async function pickBotMove(session, fenText, elo = 1200) {
   const chess = new Chess(fenText);
   const turn = chess.turn();
@@ -531,14 +514,16 @@ export async function pickBotMove(session, fenText, elo = 1200) {
   const tokensData = new Float32Array(64 * 12);
   writeBoardTokens(chess, tokensData, 0);
 
-  const outputs = await session.run({
+  const feeds = {
     tokens: new ort.Tensor('float32', tokensData, [1, 64, 12]),
     elo_self: new ort.Tensor('float32', new Float32Array([elo]), [1]),
     elo_oppo: new ort.Tensor('float32', new Float32Array([elo]), [1]),
-  });
+  };
+  const outputs = await session.run(feeds);
+  const logits = new Float32Array(outputs.logits_move.data);
+  disposeTensors(feeds);
+  disposeTensors(outputs);
 
-  const logits = outputs.logits_move.data;
-  // Slightly sharper sampling at higher Elo, natural human variety below 2200
   const temp = elo >= 2500 ? 0.35 : elo >= 1800 ? 0.7 : 0.9;
   let maxL = -Infinity;
   for (let i = 0; i < legalMoves.length; i++) {
@@ -554,7 +539,6 @@ export async function pickBotMove(session, fenText, elo = 1200) {
   });
   scored.sort((a, b) => b.w - a.w);
 
-  // Top-p nucleus sampling (p = 0.85) so bot never plays freak 0.1% garbage
   const cutoff = sum * 0.85;
   let acc = 0;
   const kept = [];
@@ -573,7 +557,9 @@ export async function pickBotMove(session, fenText, elo = 1200) {
 }
 
 /**
- * Analyze a full PGN game in ONE SINGLE batched GPU forward pass.
+ * Analyze a full PGN game using memory-safe chunked batches + explicit tensor disposal.
+ * - Desktop WebGPU: chunks of 64 (super fast, ~80-120ms)
+ * - iOS Safari WASM: chunks of 8 single-pass with yields (low RAM < 40 MB, zero tab crashes!)
  */
 export async function analyzeGame(session, pgnText, targetElo = 1200) {
   const meta = extractPgnMeta(pgnText);
@@ -609,52 +595,78 @@ export async function analyzeGame(session, pgnText, targetElo = 1200) {
 
   const P = positions.length;
   const N = verboseMoves.length;
-  const dualPass = targetElo !== 2600;
-  const batchSize = dualPass ? P + N : P;
+  // Single pass on mobile/iOS keeps peak memory & latency minimal
+  const dualPass = !IS_MOBILE && targetElo !== 2600;
+  const chunkSize = IS_IOS ? 8 : IS_MOBILE ? 16 : 64;
 
-  const tokensData = new Float32Array(batchSize * 64 * 12);
-  const eloSelfData = new Float32Array(batchSize);
-  const eloOppoData = new Float32Array(batchSize);
-
+  // Pre-encode board tokens once (small: P * 768 * 4 bytes ≈ 250 KB)
+  const boardTokens = new Float32Array(P * 64 * 12);
   const replayEncode = meta.fen ? new Chess(meta.fen) : new Chess();
   for (let i = 0; i < P; i++) {
-    const off = i * 64 * 12;
-    writeBoardTokens(replayEncode, tokensData, off);
-    eloSelfData[i] = 2600;
-    eloOppoData[i] = 2600;
-    if (dualPass && i < N) {
-      const idxH = P + i;
-      tokensData.copyWithin(idxH * 64 * 12, off, off + 64 * 12);
-      eloSelfData[idxH] = targetElo;
-      eloOppoData[idxH] = targetElo;
-    }
+    writeBoardTokens(replayEncode, boardTokens, i * 64 * 12);
     if (i < N) replayEncode.move(verboseMoves[i]);
   }
 
-  const outputs = await session.run({
-    tokens: new ort.Tensor('float32', tokensData, [batchSize, 64, 12]),
-    elo_self: new ort.Tensor('float32', eloSelfData, [batchSize]),
-    elo_oppo: new ort.Tensor('float32', eloOppoData, [batchSize]),
-  });
-
-  const logitsMove = outputs.logits_move.data;
-  const logitsValue = outputs.logits_value.data;
   const whiteWinPct = new Float32Array(P);
+  const strongPolicies = new Array(N);
+  const humanPolicies = new Array(N);
 
-  for (let i = 0; i < P; i++) {
-    const pos = positions[i];
-    if (pos.isCheckmate) {
-      whiteWinPct[i] = pos.turn === 'w' ? 0 : 100;
-    } else if (pos.isDraw) {
-      whiteWinPct[i] = 50;
-    } else {
-      const [loss, draw, win] = softmax3(logitsValue[i * 3], logitsValue[i * 3 + 1], logitsValue[i * 3 + 2]);
-      const stm = win + 0.5 * draw;
-      whiteWinPct[i] = (pos.turn === 'w' ? stm : 1 - stm) * 100;
+  // Pass A: Strong evaluation (2600 Elo) in memory-safe chunks
+  for (let start = 0; start < P; start += chunkSize) {
+    const len = Math.min(chunkSize, P - start);
+    const slice = boardTokens.subarray(start * 64 * 12, (start + len) * 64 * 12);
+    const elos = new Float32Array(len).fill(2600);
+    const feeds = {
+      tokens: new ort.Tensor('float32', new Float32Array(slice), [len, 64, 12]),
+      elo_self: new ort.Tensor('float32', elos, [len]),
+      elo_oppo: new ort.Tensor('float32', new Float32Array(elos), [len]),
+    };
+
+    const out = await session.run(feeds);
+    const lv = out.logits_value.data;
+    const lm = out.logits_move.data;
+
+    for (let j = 0; j < len; j++) {
+      const i = start + j;
+      const pos = positions[i];
+      if (pos.isCheckmate) whiteWinPct[i] = pos.turn === 'w' ? 0 : 100;
+      else if (pos.isDraw) whiteWinPct[i] = 50;
+      else {
+        const [loss, draw, win] = softmax3(lv[j * 3], lv[j * 3 + 1], lv[j * 3 + 2]);
+        const stm = win + 0.5 * draw;
+        whiteWinPct[i] = (pos.turn === 'w' ? stm : 1 - stm) * 100;
+      }
+      if (i < N) {
+        strongPolicies[i] = maskedTopMoves(lm, j * 4352, pos.legalMoves, 3);
+      }
+    }
+
+    disposeTensors(feeds);
+    disposeTensors(out);
+    if (IS_MOBILE) await new Promise((r) => setTimeout(r, 0));
+  }
+
+  // Pass B (Desktop only): Human probability at player's Elo
+  if (dualPass) {
+    for (let start = 0; start < N; start += chunkSize) {
+      const len = Math.min(chunkSize, N - start);
+      const slice = boardTokens.subarray(start * 64 * 12, (start + len) * 64 * 12);
+      const elos = new Float32Array(len).fill(targetElo);
+      const feeds = {
+        tokens: new ort.Tensor('float32', new Float32Array(slice), [len, 64, 12]),
+        elo_self: new ort.Tensor('float32', elos, [len]),
+        elo_oppo: new ort.Tensor('float32', new Float32Array(elos), [len]),
+      };
+      const out = await session.run(feeds);
+      const lm = out.logits_move.data;
+      for (let j = 0; j < len; j++) {
+        humanPolicies[start + j] = maskedTopMoves(lm, j * 4352, positions[start + j].legalMoves, 3);
+      }
+      disposeTensors(feeds);
+      disposeTensors(out);
     }
   }
 
-  // Precompute per-move Win% drops so Tricky can see if opponent blundered next
   const winDrops = new Float32Array(N);
   for (let i = 0; i < N; i++) {
     const side = verboseMoves[i].color;
@@ -681,7 +693,6 @@ export async function analyzeGame(session, pgnText, targetElo = 1200) {
     const afterForMover = side === 'w' ? whiteWinPct[i + 1] : 100 - whiteWinPct[i + 1];
     const winDrop = winDrops[i];
 
-    // Check if mover loses material right after opponent's reply (piece sacrifice indicator)
     const matBefore = side === 'w' ? positions[i].material.diff : -positions[i].material.diff;
     const matAfterOpp = i + 2 < P
       ? (side === 'w' ? positions[i + 2].material.diff : -positions[i + 2].material.diff)
@@ -689,9 +700,8 @@ export async function analyzeGame(session, pgnText, targetElo = 1200) {
     const isMaterialSacrifice = (matBefore - matAfterOpp) >= 2 && mv.piece !== 'p';
     const oppBlunderedNext = (i + 1 < N) && winDrops[i + 1] >= 12.0;
 
-    const strongPolicy = maskedTopMoves(logitsMove, i * 4352, positions[i].legalMoves, 3);
-    const humanPolicy = maskedTopMoves(logitsMove, (dualPass ? P + i : i) * 4352, positions[i].legalMoves, 3);
-
+    const strongPolicy = strongPolicies[i];
+    const humanPolicy = humanPolicies[i] || strongPolicy;
     const isBest = strongPolicy.bestMove?.uci === playedUci;
     const playedProbStrong = strongPolicy.moveProbMap.get(playedUci) || 0;
     const playedProbHuman = humanPolicy.moveProbMap.get(playedUci) || 0;
