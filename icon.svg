@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2c2a26"/>
+      <stop offset="100%" stop-color="#171614"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#a3d95b"/>
+      <stop offset="100%" stop-color="#6fa33a"/>
+    </linearGradient>
+    <linearGradient id="bolt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <!-- Background rounded tile -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+
+  <!-- Subtle 2x2 chess grid accent -->
+  <g opacity="0.14">
+    <rect x="64" y="64" width="192" height="192" rx="16" fill="#eeeed2"/>
+    <rect x="256" y="256" width="192" height="192" rx="16" fill="#81b64c"/>
+  </g>
+
+  <!-- Inner green emblem ring -->
+  <circle cx="256" cy="256" r="184" fill="url(#accent)" opacity="0.14"/>
+  <circle cx="256" cy="256" r="184" fill="none" stroke="url(#accent)" stroke-width="6" opacity="0.5"/>
+
+  <!-- Sculpted Chess Knight silhouette -->
+  <g transform="translate(88, 78) scale(7.5)" filter="url(#shadow)">
+    <path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21" fill="#f7f6f2" stroke="#1b1a17" stroke-width="1.35" stroke-linejoin="round"/>
+    <path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.04-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.99-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.99 2.5-3c1 0 1 3 1 3" fill="#f7f6f2" stroke="#1b1a17" stroke-width="1.35" stroke-linejoin="round"/>
+    <circle cx="15" cy="15.5" r="1.2" fill="#1b1a17"/>
+  </g>
+
+  <!-- WebGPU Lightning Badge -->
+  <g transform="translate(332, 320)" filter="url(#shadow)">
+    <circle cx="62" cy="62" r="62" fill="#1f1d1a" stroke="#81b64c" stroke-width="7"/>
+    <path d="M70 22L36 66h24l-8 34 38-46H66l4-32z" fill="url(#bolt)"/>
+  </g>
+</svg>

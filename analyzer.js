@@ -1,0 +1,758 @@
+import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.1.0/+esm';
+import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.mjs';
+
+ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+ort.env.wasm.numThreads = 1;
+
+export const MODELS = {
+  'maia3-5m': {
+    id: 'maia3-5m',
+    label: 'Maia-3 5M · 10.8 MB',
+    filename: 'maia3-5m.fp16.onnx',
+    sizeMB: 10.8,
+    hfUrl: 'https://huggingface.co/bqrio/maia3-onnx/resolve/main/maia3-5m.fp16.onnx',
+  },
+  'maia3-3m': {
+    id: 'maia3-3m',
+    label: 'Maia-3 3M · 6.7 MB',
+    filename: 'maia3-3m-ablation.fp16.onnx',
+    sizeMB: 6.7,
+    hfUrl: 'https://huggingface.co/bqrio/maia3-onnx/resolve/main/maia3-3m-ablation.fp16.onnx',
+  },
+  'maia3-23m': {
+    id: 'maia3-23m',
+    label: 'Maia-3 23M · 45.8 MB',
+    filename: 'maia3-23m.fp16.onnx',
+    sizeMB: 45.8,
+    hfUrl: 'https://huggingface.co/bqrio/maia3-onnx/resolve/main/maia3-23m.fp16.onnx',
+  },
+};
+
+// Exact 11 Chess.com classifications, colors, and crisp vector icon glyphs
+export const CLASSIFICATION_ORDER = [
+  'brilliant',
+  'great',
+  'tricky',
+  'book',
+  'best',
+  'excellent',
+  'good',
+  'inaccuracy',
+  'mistake',
+  'miss',
+  'blunder',
+];
+
+export const CLASSIFICATIONS = {
+  brilliant: {
+    key: 'brilliant',
+    label: 'Brilliant',
+    color: '#26c2a3',
+    bg: '#26c2a3',
+    squareTint: 'rgba(38, 194, 163, 0.45)',
+    iconSvg: `<svg viewBox="0 0 24 24" fill="#fff"><rect x="6.5" y="4.5" width="3.5" height="9.5" rx="1.2"/><circle cx="8.25" cy="17.8" r="1.9"/><rect x="14" y="4.5" width="3.5" height="9.5" rx="1.2"/><circle cx="15.75" cy="17.8" r="1.9"/></svg>`,
+  },
+  great: {
+    key: 'great',
+    label: 'Great',
+    color: '#749bbf',
+    bg: '#749bbf',
+    squareTint: 'rgba(116, 155, 191, 0.45)',
+    iconSvg: `<svg viewBox="0 0 24 24" fill="#fff"><rect x="10.1" y="4.5" width="3.8" height="9.8" rx="1.3"/><circle cx="12" cy="17.8" r="2.1"/></svg>`,
+  },
+  tricky: {
+    key: 'tricky',
+    label: 'Tricky',
+    color: '#9b6bff',
+    bg: '#9b6bff',
+    squareTint: 'rgba(155, 107, 255, 0.42)',
+    iconSvg: `<svg viewBox="0 0 24 24" fill="#fff"><rect x="5.4" y="4.8" width="3.2" height="9.2" rx="1.1"/><circle cx="7" cy="17.6" r="1.75"/><path d="M11.6 8.3c0-2.1 1.7-3.6 4.1-3.6 2.3 0 3.9 1.4 3.9 3.3 0 1.4-.7 2.2-2 3-.8.5-1.1.9-1.1 1.7v.6h-2.8v-.8c0-1.5.5-2.3 1.7-3 .8-.5 1.2-.9 1.2-1.5 0-.7-.5-1.2-1.3-1.2-.9 0-1.4.6-1.4 1.5h-2.3z"/><circle cx="15.1" cy="17.6" r="1.75"/></svg>`,
+  },
+  book: {
+    key: 'book',
+    label: 'Book',
+    color: '#c49a6c',
+    bg: '#c49a6c',
+    squareTint: 'rgba(196, 154, 108, 0.40)',
+    iconSvg: `<svg viewBox="0 0 24 24" fill="#fff"><path d="M4.5 6.5c2.4-.5 5.2-.2 7 1.2v10.2c-1.8-1.2-4.6-1.5-7-1V6.5zm15 0c-2.4-.5-5.2-.2-7 1.2v10.2c1.8-1.2 4.6-1.5 7-1V6.5z"/></svg>`,
+  },
+  best: {
+    key: 'best',
+    label: 'Best',
+    color: '#81b64c',
+    bg: '#81b64c',
+    squareTint: 'rgba(129, 182, 76, 0.45)',
+    iconSvg: `<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 3.8l2.45 5.1 5.6.75-4.1 3.9 1.02 5.55L12 16.4l-4.97 2.7 1.02-5.55-4.1-3.9 5.6-.75L12 3.8z"/></svg>`,
+  },
+  excellent: {
+    key: 'excellent',
+    label: 'Excellent',
+    color: '#96c459',
+    bg: '#96c459',
+    squareTint: 'rgba(150, 196, 89, 0.36)',
+    iconSvg: `<svg viewBox="0 0 24 24" fill="#fff"><path d="M5.5 11h2.8v7.5H5.5V11zm4.5 7.5h6.2c.9 0 1.6-.5 1.9-1.3l1.3-3.5c.3-.9-.3-1.9-1.3-1.9h-3.6l.6-3.1c.1-.7-.2-1.5-.9-1.8l-.6-.3-3.6 4.4v7.5z"/></svg>`,
+  },
+  good: {
+    key: 'good',
+    label: 'Good',
+    color: '#95b37c',
+    bg: '#95b37c',
+    squareTint: 'rgba(149, 179, 124, 0.32)',
+    iconSvg: `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.8 12.6l4.2 4.2 8.4-8.8"/></svg>`,
+  },
+  inaccuracy: {
+    key: 'inaccuracy',
+    label: 'Inaccuracy',
+    color: '#f7c631',
+    bg: '#f7c631',
+    squareTint: 'rgba(247, 198, 49, 0.42)',
+    iconSvg: `<svg viewBox="0 0 24 24" fill="#fff"><path d="M4.6 8.3c0-2.1 1.7-3.6 4.1-3.6 2.3 0 3.9 1.4 3.9 3.3 0 1.4-.7 2.2-2 3-.8.5-1.1.9-1.1 1.7v.6H6.7v-.8c0-1.5.5-2.3 1.7-3 .8-.5 1.2-.9 1.2-1.5 0-.7-.5-1.2-1.3-1.2-.9 0-1.4.6-1.4 1.5H4.6z"/><circle cx="8.1" cy="17.6" r="1.75"/><rect x="15.3" y="4.8" width="3.2" height="9.2" rx="1.1"/><circle cx="16.9" cy="17.6" r="1.75"/></svg>`,
+  },
+  mistake: {
+    key: 'mistake',
+    label: 'Mistake',
+    color: '#ffa459',
+    bg: '#ffa459',
+    squareTint: 'rgba(255, 164, 89, 0.48)',
+    iconSvg: `<svg viewBox="0 0 24 24" fill="#fff"><path d="M7.6 8.6c0-2.3 1.9-4 4.6-4 2.5 0 4.3 1.5 4.3 3.6 0 1.5-.8 2.5-2.2 3.3-.9.5-1.2 1-1.2 1.9v.6h-3v-.8c0-1.6.6-2.5 1.9-3.3.9-.5 1.3-1 1.3-1.7 0-.8-.6-1.4-1.5-1.4-1 0-1.6.6-1.6 1.8H7.6z"/><circle cx="11.6" cy="17.9" r="1.95"/></svg>`,
+  },
+  miss: {
+    key: 'miss',
+    label: 'Miss',
+    color: '#ff7769',
+    bg: '#ff7769',
+    squareTint: 'rgba(255, 119, 105, 0.48)',
+    iconSvg: `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>`,
+  },
+  blunder: {
+    key: 'blunder',
+    label: 'Blunder',
+    color: '#fa412d',
+    bg: '#fa412d',
+    squareTint: 'rgba(250, 65, 45, 0.52)',
+    iconSvg: `<svg viewBox="0 0 24 24" fill="#fff"><path d="M3.6 8.4c0-2 1.6-3.5 3.8-3.5 2.1 0 3.6 1.3 3.6 3.1 0 1.3-.6 2.1-1.8 2.8-.7.4-1 .8-1 1.6v.5H5.7v-.7c0-1.4.5-2.1 1.5-2.8.7-.4 1.1-.8 1.1-1.4 0-.7-.5-1.1-1.2-1.1-.8 0-1.3.5-1.3 1.4H3.6z"/><circle cx="7" cy="17.6" r="1.65"/><path d="M12.6 8.4c0-2 1.6-3.5 3.8-3.5 2.1 0 3.6 1.3 3.6 3.1 0 1.3-.6 2.1-1.8 2.8-.7.4-1 .8-1 1.6v.5h-2.5v-.7c0-1.4.5-2.1 1.5-2.8.7-.4 1.1-.8 1.1-1.4 0-.7-.5-1.1-1.2-1.1-.8 0-1.3.5-1.3 1.4h-2.2z"/><circle cx="16" cy="17.6" r="1.65"/></svg>`,
+  },
+};
+
+const FILES = 'abcdefgh';
+const PROMOS = ['q', 'r', 'b', 'n'];
+
+function buildMoveVocab() {
+  const idxToMove = new Array(4352);
+  const moveToIdx = new Map();
+  let idx = 0;
+
+  for (let r1 = 0; r1 < 8; r1++) {
+    for (let f1 = 0; f1 < 8; f1++) {
+      const from = FILES[f1] + (r1 + 1);
+      for (let r2 = 0; r2 < 8; r2++) {
+        for (let f2 = 0; f2 < 8; f2++) {
+          const uci = from + FILES[f2] + (r2 + 1);
+          idxToMove[idx] = uci;
+          moveToIdx.set(uci, idx);
+          idx++;
+        }
+      }
+    }
+  }
+
+  for (let f1 = 0; f1 < 8; f1++) {
+    for (let f2 = 0; f2 < 8; f2++) {
+      for (let p = 0; p < 4; p++) {
+        const uci = `${FILES[f1]}7${FILES[f2]}8${PROMOS[p]}`;
+        idxToMove[idx] = uci;
+        moveToIdx.set(uci, idx);
+        idx++;
+      }
+    }
+  }
+
+  return { idxToMove, moveToIdx };
+}
+
+export const { idxToMove: IDX_TO_MOVE, moveToIdx: MOVE_TO_IDX } = buildMoveVocab();
+
+const PIECE_TO_CHANNEL = { p: 0, n: 1, b: 2, r: 3, q: 4, k: 5 };
+const PIECE_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+
+export function mirrorSquare(sq) {
+  return sq[0] + String(9 - Number(sq[1]));
+}
+
+export function mirrorMoveUci(uci) {
+  return mirrorSquare(uci.slice(0, 2)) + mirrorSquare(uci.slice(2, 4)) + uci.slice(4);
+}
+
+export function writeBoardTokens(chess, out, offset) {
+  const board = chess.board();
+  const isBlack = chess.turn() === 'b';
+
+  for (let br = 0; br < 8; br++) {
+    const rank = 7 - br;
+    const mappedRank = isBlack ? 7 - rank : rank;
+    for (let file = 0; file < 8; file++) {
+      const piece = board[br][file];
+      if (!piece) continue;
+      const sq = mappedRank * 8 + file;
+      const isFriendly = isBlack ? piece.color === 'b' : piece.color === 'w';
+      const ch = PIECE_TO_CHANNEL[piece.type] + (isFriendly ? 0 : 6);
+      out[offset + sq * 12 + ch] = 1.0;
+    }
+  }
+}
+
+export async function detectWebGPU() {
+  if (!navigator.gpu) return { supported: false, adapterName: 'WASM' };
+  try {
+    const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+    if (!adapter) return { supported: false, adapterName: 'WASM' };
+    const info = adapter.info || (adapter.requestAdapterInfo ? await adapter.requestAdapterInfo() : null);
+    const label = [info?.vendor, info?.architecture].filter(Boolean).join(' · ') || 'WebGPU';
+    return { supported: true, adapterName: label };
+  } catch {
+    return { supported: false, adapterName: 'WASM' };
+  }
+}
+
+function isLocalDevHost() {
+  const h = window.location.hostname;
+  return h === 'localhost' || h === '127.0.0.1' || h.startsWith('192.168.') || h.startsWith('10.');
+}
+
+async function fetchModelBuffer(model) {
+  const localUrl = `/models/${model.filename}`;
+  const cacheName = 'lichess-me-models-v1';
+
+  if ('caches' in window) {
+    try {
+      const cache = await caches.open(cacheName);
+      const cached = await cache.match(model.hfUrl);
+      if (cached) return await cached.arrayBuffer();
+    } catch (_) {}
+  }
+
+  let response = null;
+  if (isLocalDevHost()) {
+    try {
+      const r = await fetch(localUrl);
+      if (r.ok && (r.headers.get('content-type') || '').includes('octet-stream')) response = r;
+    } catch (_) {}
+  }
+
+  if (!response) {
+    response = await fetch(model.hfUrl);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  }
+
+  const buffer = await response.arrayBuffer();
+
+  if ('caches' in window) {
+    try {
+      const cache = await caches.open(cacheName);
+      await cache.put(
+        model.hfUrl,
+        new Response(buffer.slice(0), { headers: { 'content-type': 'application/octet-stream' } })
+      );
+    } catch (_) {}
+  }
+
+  return buffer;
+}
+
+export async function createSession(modelKey, preferWebGPU) {
+  const model = MODELS[modelKey];
+  const buffer = await fetchModelBuffer(model);
+
+  let backend = 'wasm';
+  let session;
+
+  if (preferWebGPU) {
+    try {
+      session = await ort.InferenceSession.create(buffer, {
+        graphOptimizationLevel: 'basic',
+        executionProviders: ['webgpu'],
+      });
+      backend = 'webgpu';
+    } catch (err) {
+      console.warn('WebGPU fallback to WASM:', err);
+      session = await ort.InferenceSession.create(buffer, {
+        graphOptimizationLevel: 'basic',
+        executionProviders: ['wasm'],
+      });
+    }
+  } else {
+    session = await ort.InferenceSession.create(buffer, {
+      graphOptimizationLevel: 'basic',
+      executionProviders: ['wasm'],
+    });
+  }
+
+  await session.run({
+    tokens: new ort.Tensor('float32', new Float32Array(64 * 12), [1, 64, 12]),
+    elo_self: new ort.Tensor('float32', new Float32Array([1500]), [1]),
+    elo_oppo: new ort.Tensor('float32', new Float32Array([1500]), [1]),
+  });
+
+  return { session, backend, model };
+}
+
+function softmax3(l0, l1, l2) {
+  const m = Math.max(l0, l1, l2);
+  const e0 = Math.exp(l0 - m);
+  const e1 = Math.exp(l1 - m);
+  const e2 = Math.exp(l2 - m);
+  const s = e0 + e1 + e2;
+  return [e0 / s, e1 / s, e2 / s];
+}
+
+export function winPctToPawns(winPct) {
+  const clamped = Math.max(0.5, Math.min(99.5, winPct));
+  const p = clamped / 100;
+  return (-Math.log(1 / p - 1) / 0.00368208) / 100;
+}
+
+export function formatEval(winPct, isCheckmate, turn) {
+  if (isCheckmate) return turn === 'w' ? '-M' : '+M';
+  const pawns = Math.max(-15, Math.min(15, winPctToPawns(winPct)));
+  if (Math.abs(pawns) < 0.05) return '0.00';
+  return (pawns > 0 ? '+' : '') + pawns.toFixed(2);
+}
+
+function computeMaterial(chess) {
+  let scoreW = 0;
+  let scoreB = 0;
+  for (const row of chess.board()) {
+    for (const sq of row) {
+      if (!sq || sq.type === 'k') continue;
+      if (sq.color === 'w') scoreW += PIECE_VAL[sq.type];
+      else scoreB += PIECE_VAL[sq.type];
+    }
+  }
+  return { diff: scoreW - scoreB };
+}
+
+function maskedTopMoves(logits, rowOffset, legalEntries, topK = 5) {
+  let maxLogit = -Infinity;
+  for (let i = 0; i < legalEntries.length; i++) {
+    const v = logits[rowOffset + legalEntries[i].idx];
+    if (v > maxLogit) maxLogit = v;
+  }
+
+  let sumExp = 0;
+  const probs = new Float32Array(legalEntries.length);
+  for (let i = 0; i < legalEntries.length; i++) {
+    const e = Math.exp(logits[rowOffset + legalEntries[i].idx] - maxLogit);
+    probs[i] = e;
+    sumExp += e;
+  }
+
+  const ranked = [];
+  const moveProbMap = new Map();
+  for (let i = 0; i < legalEntries.length; i++) {
+    const p = probs[i] / sumExp;
+    moveProbMap.set(legalEntries[i].uci, p);
+    ranked.push({ ...legalEntries[i], prob: p });
+  }
+  ranked.sort((a, b) => b.prob - a.prob);
+
+  return {
+    bestMove: ranked[0] || null,
+    bestProb: ranked[0]?.prob || 0,
+    secondProb: ranked[1]?.prob || 0,
+    topMoves: ranked.slice(0, topK),
+    moveProbMap,
+  };
+}
+
+export function uciListToPgn(headers = {}, uciMoves = [], initialFen = '') {
+  const chess = initialFen ? new Chess(initialFen) : new Chess();
+  for (const [k, v] of Object.entries(headers)) {
+    if (v !== undefined && v !== null && v !== '') chess.header(k, String(v));
+  }
+  for (const m of uciMoves) {
+    try {
+      chess.move(m);
+    } catch {
+      break;
+    }
+  }
+  return chess.pgn();
+}
+
+export function isValidFen(text) {
+  const s = text.trim();
+  if (!s || s.includes('\n') || s.split(/\s+/).length < 4) return false;
+  if (s.split(' ')[0].split('/').length !== 8) return false;
+  try {
+    new Chess(s);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function extractPgnMeta(pgnText) {
+  const get = (tag) => pgnText.match(new RegExp(`\\[${tag} "([^"]+)"\\]`))?.[1] || '';
+  return {
+    white: get('White') || 'White',
+    black: get('Black') || 'Black',
+    whiteElo: Number(get('WhiteElo')) || 0,
+    blackElo: Number(get('BlackElo')) || 0,
+    result: get('Result') || '*',
+    opening: get('Opening') || get('ECO') || '',
+    fen: get('FEN') || '',
+  };
+}
+
+function classifyChessComStyle({
+  ply,
+  winDrop,
+  beforeForMover,
+  afterForMover,
+  isBest,
+  bestProb,
+  secondProb,
+  playedProbStrong,
+  playedProbHuman,
+  isMaterialSacrifice,
+  oppBlunderedNext,
+}) {
+  // Opening book
+  if (ply <= 8 && winDrop <= 2.8 && playedProbStrong >= 0.08) {
+    return CLASSIFICATIONS.book;
+  }
+  // Brilliant (!!): sacrifice that is best/near-best, maintains or wins advantage, and is rare for humans
+  if (
+    isMaterialSacrifice &&
+    (isBest || winDrop <= 1.8) &&
+    afterForMover >= 52 &&
+    playedProbHuman < 0.28 &&
+    ply > 8
+  ) {
+    return CLASSIFICATIONS.brilliant;
+  }
+  // Great (!): clear only-move in a critical/tense position
+  if (
+    isBest &&
+    bestProb >= 0.60 &&
+    bestProb - Math.max(0, secondProb) >= 0.40 &&
+    beforeForMover >= 24 &&
+    beforeForMover <= 82 &&
+    ply > 8
+  ) {
+    return CLASSIFICATIONS.great;
+  }
+  // Tricky (!?): sharp unexpected move that isn't #1 but sets a trap the opponent falls into
+  if (
+    !isBest &&
+    winDrop > 1.2 &&
+    winDrop <= 7.5 &&
+    playedProbHuman < 0.14 &&
+    oppBlunderedNext &&
+    ply > 8
+  ) {
+    return CLASSIFICATIONS.tricky;
+  }
+  if (isBest || winDrop <= 1.2) return CLASSIFICATIONS.best;
+  if (winDrop <= 3.5) return CLASSIFICATIONS.excellent;
+  if (winDrop <= 6.5) return CLASSIFICATIONS.good;
+  if (winDrop <= 11.0) return CLASSIFICATIONS.inaccuracy;
+  if (winDrop <= 20.0 && beforeForMover >= 72 && afterForMover >= 50) {
+    return CLASSIFICATIONS.miss;
+  }
+  if (winDrop <= 19.0) return CLASSIFICATIONS.mistake;
+  return CLASSIFICATIONS.blunder;
+}
+
+/**
+ * Evaluate a single FEN position in 1 WebGPU pass (returns eval + top 5 candidate moves).
+ */
+export async function analyzeFen(session, fenText) {
+  const fen = fenText.trim();
+  const chess = new Chess(fen);
+  const turn = chess.turn();
+  const legalMoves = chess.moves({ verbose: true }).map((m) => {
+    const uci = m.from + m.to + (m.promotion || '');
+    const canonical = turn === 'w' ? uci : mirrorMoveUci(uci);
+    return { uci, san: m.san, from: m.from, to: m.to, idx: MOVE_TO_IDX.get(canonical) ?? 0 };
+  });
+
+  const tokensData = new Float32Array(64 * 12);
+  writeBoardTokens(chess, tokensData, 0);
+
+  const outputs = await session.run({
+    tokens: new ort.Tensor('float32', tokensData, [1, 64, 12]),
+    elo_self: new ort.Tensor('float32', new Float32Array([2600]), [1]),
+    elo_oppo: new ort.Tensor('float32', new Float32Array([2600]), [1]),
+  });
+
+  const logitsMove = outputs.logits_move.data;
+  const logitsValue = outputs.logits_value.data;
+
+  let whiteWinPct = 50;
+  if (chess.isCheckmate()) {
+    whiteWinPct = turn === 'w' ? 0 : 100;
+  } else if (chess.isDraw()) {
+    whiteWinPct = 50;
+  } else {
+    const [loss, draw, win] = softmax3(logitsValue[0], logitsValue[1], logitsValue[2]);
+    const stm = win + 0.5 * draw;
+    whiteWinPct = (turn === 'w' ? stm : 1 - stm) * 100;
+  }
+
+  const policy = legalMoves.length ? maskedTopMoves(logitsMove, 0, legalMoves, 5) : { bestMove: null, topMoves: [] };
+
+  return {
+    fen,
+    turn,
+    isCheckmate: chess.isCheckmate(),
+    isDraw: chess.isDraw(),
+    material: computeMaterial(chess),
+    whiteWinPct,
+    evalText: formatEval(whiteWinPct, chess.isCheckmate(), turn),
+    topMoves: policy.topMoves,
+    bestMove: policy.bestMove,
+  };
+}
+
+/**
+ * Pick a human-like move at the requested Elo (600..2600) in 1 WebGPU forward pass.
+ */
+export async function pickBotMove(session, fenText, elo = 1200) {
+  const chess = new Chess(fenText);
+  const turn = chess.turn();
+  const legalMoves = chess.moves({ verbose: true }).map((m) => {
+    const uci = m.from + m.to + (m.promotion || '');
+    const canonical = turn === 'w' ? uci : mirrorMoveUci(uci);
+    return { uci, san: m.san, from: m.from, to: m.to, promotion: m.promotion || '', idx: MOVE_TO_IDX.get(canonical) ?? 0 };
+  });
+  if (!legalMoves.length) return null;
+
+  const tokensData = new Float32Array(64 * 12);
+  writeBoardTokens(chess, tokensData, 0);
+
+  const outputs = await session.run({
+    tokens: new ort.Tensor('float32', tokensData, [1, 64, 12]),
+    elo_self: new ort.Tensor('float32', new Float32Array([elo]), [1]),
+    elo_oppo: new ort.Tensor('float32', new Float32Array([elo]), [1]),
+  });
+
+  const logits = outputs.logits_move.data;
+  // Slightly sharper sampling at higher Elo, natural human variety below 2200
+  const temp = elo >= 2500 ? 0.35 : elo >= 1800 ? 0.7 : 0.9;
+  let maxL = -Infinity;
+  for (let i = 0; i < legalMoves.length; i++) {
+    const v = logits[legalMoves[i].idx] / temp;
+    if (v > maxL) maxL = v;
+  }
+
+  let sum = 0;
+  const scored = legalMoves.map((m) => {
+    const w = Math.exp(logits[m.idx] / temp - maxL);
+    sum += w;
+    return { m, w };
+  });
+  scored.sort((a, b) => b.w - a.w);
+
+  // Top-p nucleus sampling (p = 0.85) so bot never plays freak 0.1% garbage
+  const cutoff = sum * 0.85;
+  let acc = 0;
+  const kept = [];
+  for (const item of scored) {
+    kept.push(item);
+    acc += item.w;
+    if (acc >= cutoff) break;
+  }
+
+  let r = Math.random() * acc;
+  for (const item of kept) {
+    r -= item.w;
+    if (r <= 0) return item.m;
+  }
+  return kept[0].m;
+}
+
+/**
+ * Analyze a full PGN game in ONE SINGLE batched GPU forward pass.
+ */
+export async function analyzeGame(session, pgnText, targetElo = 1200) {
+  const meta = extractPgnMeta(pgnText);
+  const parser = new Chess();
+  parser.loadPgn(pgnText.trim());
+  const verboseMoves = parser.history({ verbose: true });
+  if (verboseMoves.length === 0) throw new Error('No moves found in PGN.');
+
+  const replay = meta.fen ? new Chess(meta.fen) : new Chess();
+  const positions = [];
+  for (let i = 0; i <= verboseMoves.length; i++) {
+    const turn = replay.turn();
+    const legalMoves = i < verboseMoves.length
+      ? replay.moves({ verbose: true }).map((m) => {
+          const uci = m.from + m.to + (m.promotion || '');
+          const canonical = turn === 'w' ? uci : mirrorMoveUci(uci);
+          return { uci, san: m.san, idx: MOVE_TO_IDX.get(canonical) ?? 0 };
+        })
+      : [];
+
+    positions.push({
+      ply: i,
+      fen: replay.fen(),
+      turn,
+      isCheckmate: replay.isCheckmate(),
+      isDraw: replay.isDraw(),
+      material: computeMaterial(replay),
+      legalMoves,
+    });
+
+    if (i < verboseMoves.length) replay.move(verboseMoves[i]);
+  }
+
+  const P = positions.length;
+  const N = verboseMoves.length;
+  const dualPass = targetElo !== 2600;
+  const batchSize = dualPass ? P + N : P;
+
+  const tokensData = new Float32Array(batchSize * 64 * 12);
+  const eloSelfData = new Float32Array(batchSize);
+  const eloOppoData = new Float32Array(batchSize);
+
+  const replayEncode = meta.fen ? new Chess(meta.fen) : new Chess();
+  for (let i = 0; i < P; i++) {
+    const off = i * 64 * 12;
+    writeBoardTokens(replayEncode, tokensData, off);
+    eloSelfData[i] = 2600;
+    eloOppoData[i] = 2600;
+    if (dualPass && i < N) {
+      const idxH = P + i;
+      tokensData.copyWithin(idxH * 64 * 12, off, off + 64 * 12);
+      eloSelfData[idxH] = targetElo;
+      eloOppoData[idxH] = targetElo;
+    }
+    if (i < N) replayEncode.move(verboseMoves[i]);
+  }
+
+  const outputs = await session.run({
+    tokens: new ort.Tensor('float32', tokensData, [batchSize, 64, 12]),
+    elo_self: new ort.Tensor('float32', eloSelfData, [batchSize]),
+    elo_oppo: new ort.Tensor('float32', eloOppoData, [batchSize]),
+  });
+
+  const logitsMove = outputs.logits_move.data;
+  const logitsValue = outputs.logits_value.data;
+  const whiteWinPct = new Float32Array(P);
+
+  for (let i = 0; i < P; i++) {
+    const pos = positions[i];
+    if (pos.isCheckmate) {
+      whiteWinPct[i] = pos.turn === 'w' ? 0 : 100;
+    } else if (pos.isDraw) {
+      whiteWinPct[i] = 50;
+    } else {
+      const [loss, draw, win] = softmax3(logitsValue[i * 3], logitsValue[i * 3 + 1], logitsValue[i * 3 + 2]);
+      const stm = win + 0.5 * draw;
+      whiteWinPct[i] = (pos.turn === 'w' ? stm : 1 - stm) * 100;
+    }
+  }
+
+  // Precompute per-move Win% drops so Tricky can see if opponent blundered next
+  const winDrops = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const side = verboseMoves[i].color;
+    const before = side === 'w' ? whiteWinPct[i] : 100 - whiteWinPct[i];
+    const after = side === 'w' ? whiteWinPct[i + 1] : 100 - whiteWinPct[i + 1];
+    winDrops[i] = Math.max(0, before - after);
+  }
+
+  const emptyCounts = () => ({
+    brilliant: 0, great: 0, tricky: 0, book: 0, best: 0,
+    excellent: 0, good: 0, inaccuracy: 0, mistake: 0, miss: 0, blunder: 0,
+    totalLoss: 0, n: 0,
+  });
+
+  const counts = { w: emptyCounts(), b: emptyCounts() };
+  const moves = [];
+
+  for (let i = 0; i < N; i++) {
+    const mv = verboseMoves[i];
+    const side = mv.color;
+    const playedUci = mv.from + mv.to + (mv.promotion || '');
+
+    const beforeForMover = side === 'w' ? whiteWinPct[i] : 100 - whiteWinPct[i];
+    const afterForMover = side === 'w' ? whiteWinPct[i + 1] : 100 - whiteWinPct[i + 1];
+    const winDrop = winDrops[i];
+
+    // Check if mover loses material right after opponent's reply (piece sacrifice indicator)
+    const matBefore = side === 'w' ? positions[i].material.diff : -positions[i].material.diff;
+    const matAfterOpp = i + 2 < P
+      ? (side === 'w' ? positions[i + 2].material.diff : -positions[i + 2].material.diff)
+      : matBefore;
+    const isMaterialSacrifice = (matBefore - matAfterOpp) >= 2 && mv.piece !== 'p';
+    const oppBlunderedNext = (i + 1 < N) && winDrops[i + 1] >= 12.0;
+
+    const strongPolicy = maskedTopMoves(logitsMove, i * 4352, positions[i].legalMoves, 3);
+    const humanPolicy = maskedTopMoves(logitsMove, (dualPass ? P + i : i) * 4352, positions[i].legalMoves, 3);
+
+    const isBest = strongPolicy.bestMove?.uci === playedUci;
+    const playedProbStrong = strongPolicy.moveProbMap.get(playedUci) || 0;
+    const playedProbHuman = humanPolicy.moveProbMap.get(playedUci) || 0;
+
+    const cls = classifyChessComStyle({
+      ply: i + 1,
+      winDrop,
+      beforeForMover,
+      afterForMover,
+      isBest,
+      bestProb: strongPolicy.bestProb,
+      secondProb: strongPolicy.secondProb,
+      playedProbStrong,
+      playedProbHuman,
+      isMaterialSacrifice,
+      oppBlunderedNext,
+    });
+
+    counts[side][cls.key]++;
+    counts[side].totalLoss += winDrop;
+    counts[side].n++;
+
+    moves.push({
+      ply: i + 1,
+      moveNumber: Math.floor(i / 2) + 1,
+      side,
+      san: mv.san,
+      uci: playedUci,
+      from: mv.from,
+      to: mv.to,
+      piece: mv.piece,
+      fenBefore: positions[i].fen,
+      fenAfter: positions[i + 1].fen,
+      whiteWinBefore: whiteWinPct[i],
+      whiteWinAfter: whiteWinPct[i + 1],
+      evalText: formatEval(whiteWinPct[i + 1], positions[i + 1].isCheckmate, positions[i + 1].turn),
+      winDrop,
+      classification: cls,
+      bestMoveUci: strongPolicy.bestMove?.uci || '',
+      bestMoveSan: strongPolicy.bestMove?.san || '',
+      bestMoveProb: strongPolicy.bestProb || 0,
+      playedHumanProb: playedProbHuman,
+    });
+  }
+
+  const calcAcc = (c) => {
+    if (!c.n) return 100;
+    const avgDrop = c.totalLoss / c.n;
+    return Math.max(5, Math.min(99.9, 103.1668 * Math.exp(-0.04354 * avgDrop) - 3.1669));
+  };
+
+  return {
+    meta,
+    positions,
+    whiteWinPct,
+    moves,
+    summary: {
+      whiteAccuracy: calcAcc(counts.w),
+      blackAccuracy: calcAcc(counts.b),
+      white: counts.w,
+      black: counts.b,
+    },
+  };
+}
