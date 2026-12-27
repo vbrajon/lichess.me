@@ -180,6 +180,244 @@ export const { idxToMove: IDX_TO_MOVE, moveToIdx: MOVE_TO_IDX } = buildMoveVocab
 const PIECE_TO_CHANNEL = { p: 0, n: 1, b: 2, r: 3, q: 4, k: 5 };
 const PIECE_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
+// ======================================================
+// Local Analysis Cache (IndexedDB LRU + sync Accuracy Index)
+// ~15-20 KB per game, max 200 games (~3.5 MB)
+// ======================================================
+const CACHE_DB_NAME = 'lichess_me_analysis_cache';
+const CACHE_STORE = 'analyses';
+const CACHE_SCHEMA_VERSION = 2;
+const CACHE_MAX_GAMES = 200;
+const ACC_INDEX_KEY = 'lichess_me_acc_index_v2';
+
+function fnv1aHash(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
+}
+
+export function getGameCacheKey(gameRef, pgnText = '') {
+  if (gameRef?.type === 'lichess' && gameRef.id) return `lichess:${gameRef.id}`;
+  if (gameRef?.type === 'chesscom' && gameRef.ref) return `chesscom:${gameRef.ref}`;
+  const movesOnly = (pgnText || '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
+  return movesOnly ? `pgn:${fnv1aHash(movesOnly)}` : null;
+}
+
+function readAccIndex() {
+  try { return JSON.parse(localStorage.getItem(ACC_INDEX_KEY) || '{}'); } catch { return {}; }
+}
+
+function writeAccIndex(idx) {
+  try {
+    const entries = Object.entries(idx);
+    if (entries.length > CACHE_MAX_GAMES) {
+      entries.sort((a, b) => (b[1].ts || 0) - (a[1].ts || 0));
+      idx = Object.fromEntries(entries.slice(0, CACHE_MAX_GAMES));
+    }
+    localStorage.setItem(ACC_INDEX_KEY, JSON.stringify(idx));
+  } catch (_) {}
+}
+
+export function getCachedAccuracy(cacheKey) {
+  if (!cacheKey) return null;
+  const idx = readAccIndex();
+  return idx[cacheKey] || null;
+}
+
+function openCacheDb() {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) return reject(new Error('No IndexedDB'));
+    const req = indexedDB.open(CACHE_DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(CACHE_STORE)) {
+        const store = db.createObjectStore(CACHE_STORE, { keyPath: 'key' });
+        store.createIndex('lastAccessed', 'lastAccessed', { unique: false });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function dehydrateAnalysis(analysis) {
+  return {
+    meta: analysis.meta,
+    positions: analysis.positions.map((p) => ({
+      ply: p.ply,
+      fen: p.fen,
+      turn: p.turn,
+      isCheckmate: p.isCheckmate,
+      isDraw: p.isDraw,
+      material: p.material,
+    })),
+    whiteWinPct: Array.from(analysis.whiteWinPct, (v) => Math.round(v * 100) / 100),
+    moves: analysis.moves.map((m) => ({
+      ply: m.ply,
+      moveNumber: m.moveNumber,
+      side: m.side,
+      san: m.san,
+      uci: m.uci,
+      from: m.from,
+      to: m.to,
+      piece: m.piece,
+      fenBefore: m.fenBefore,
+      fenAfter: m.fenAfter,
+      whiteWinBefore: Math.round(m.whiteWinBefore * 100) / 100,
+      whiteWinAfter: Math.round(m.whiteWinAfter * 100) / 100,
+      evalText: m.evalText,
+      winDrop: Math.round(m.winDrop * 100) / 100,
+      clsKey: m.classification?.key || 'good',
+      bestMoveUci: m.bestMoveUci,
+      bestMoveSan: m.bestMoveSan,
+      bestMoveProb: Math.round((m.bestMoveProb || 0) * 1000) / 1000,
+      playedHumanProb: Math.round((m.playedHumanProb || 0) * 1000) / 1000,
+    })),
+    summary: analysis.summary,
+  };
+}
+
+function hydrateAnalysis(raw) {
+  return {
+    meta: raw.meta,
+    positions: raw.positions,
+    whiteWinPct: Float32Array.from(raw.whiteWinPct || []),
+    moves: (raw.moves || []).map((m) => ({
+      ...m,
+      classification: CLASSIFICATIONS[m.clsKey] || CLASSIFICATIONS.good,
+    })),
+    summary: raw.summary,
+  };
+}
+
+export async function getCachedAnalysis(cacheKey) {
+  if (!cacheKey) return null;
+  try {
+    const db = await openCacheDb();
+    const record = await new Promise((resolve, reject) => {
+      const tx = db.transaction(CACHE_STORE, 'readwrite');
+      const store = tx.objectStore(CACHE_STORE);
+      const req = store.get(cacheKey);
+      req.onsuccess = () => {
+        const rec = req.result;
+        if (rec && rec.schemaVersion === CACHE_SCHEMA_VERSION && rec.data) {
+          rec.lastAccessed = Date.now();
+          try { store.put(rec); } catch (_) {}
+          resolve(rec);
+        } else {
+          resolve(null);
+        }
+      };
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return record ? hydrateAnalysis(record.data) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveCachedAnalysis(cacheKey, analysis) {
+  if (!cacheKey || !analysis) return;
+  const now = Date.now();
+  const compact = dehydrateAnalysis(analysis);
+  const approxBytes = new Blob([JSON.stringify(compact)]).size;
+
+  const idx = readAccIndex();
+  idx[cacheKey] = {
+    wAcc: Math.round(analysis.summary.whiteAccuracy * 10) / 10,
+    bAcc: Math.round(analysis.summary.blackAccuracy * 10) / 10,
+    white: analysis.meta.white || '',
+    black: analysis.meta.black || '',
+    ts: now,
+  };
+  writeAccIndex(idx);
+
+  try {
+    const db = await openCacheDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(CACHE_STORE, 'readwrite');
+      const store = tx.objectStore(CACHE_STORE);
+      store.put({
+        key: cacheKey,
+        schemaVersion: CACHE_SCHEMA_VERSION,
+        savedAt: now,
+        lastAccessed: now,
+        approxBytes,
+        data: compact,
+      });
+
+      const countReq = store.count();
+      countReq.onsuccess = () => {
+        const overflow = countReq.result - CACHE_MAX_GAMES;
+        if (overflow > 0) {
+          let toDelete = overflow;
+          const curReq = store.index('lastAccessed').openCursor();
+          curReq.onsuccess = () => {
+            const cursor = curReq.result;
+            if (cursor && toDelete > 0) {
+              cursor.delete();
+              toDelete--;
+              cursor.continue();
+            }
+          };
+        }
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch (_) {}
+}
+
+export async function getAnalysisCacheStats() {
+  try {
+    const db = await openCacheDb();
+    const stats = await new Promise((resolve, reject) => {
+      const tx = db.transaction(CACHE_STORE, 'readonly');
+      const store = tx.objectStore(CACHE_STORE);
+      let count = 0;
+      let bytes = 0;
+      const curReq = store.openCursor();
+      curReq.onsuccess = () => {
+        const cursor = curReq.result;
+        if (cursor) {
+          if (cursor.value?.schemaVersion === CACHE_SCHEMA_VERSION) {
+            count++;
+            bytes += cursor.value.approxBytes || 18000;
+          }
+          cursor.continue();
+        } else {
+          resolve({ count, approxKB: Math.round(bytes / 1024), maxGames: CACHE_MAX_GAMES });
+        }
+      };
+      curReq.onerror = () => reject(curReq.error);
+    });
+    db.close();
+    return stats;
+  } catch {
+    const idx = readAccIndex();
+    return { count: Object.keys(idx).length, approxKB: 0, maxGames: CACHE_MAX_GAMES };
+  }
+}
+
+export async function clearAnalysisCache() {
+  try { localStorage.removeItem(ACC_INDEX_KEY); } catch (_) {}
+  try {
+    const db = await openCacheDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(CACHE_STORE, 'readwrite');
+      tx.objectStore(CACHE_STORE).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch (_) {}
+}
+
 export function mirrorSquare(sq) {
   return sq[0] + String(9 - Number(sq[1]));
 }
@@ -342,14 +580,17 @@ export function formatEval(winPct, isCheckmate, turn) {
 function computeMaterial(chess) {
   let scoreW = 0;
   let scoreB = 0;
+  let nonPawn = 0;
   for (const row of chess.board()) {
     for (const sq of row) {
       if (!sq || sq.type === 'k') continue;
-      if (sq.color === 'w') scoreW += PIECE_VAL[sq.type];
-      else scoreB += PIECE_VAL[sq.type];
+      const v = PIECE_VAL[sq.type];
+      if (sq.color === 'w') scoreW += v;
+      else scoreB += v;
+      if (sq.type !== 'p') nonPawn += v;
     }
   }
-  return { diff: scoreW - scoreB };
+  return { diff: scoreW - scoreB, nonPawn };
 }
 
 function maskedTopMoves(logits, rowOffset, legalEntries, topK = 5) {
@@ -682,6 +923,12 @@ export async function analyzeGame(session, pgnText, targetElo = 1200) {
   });
 
   const counts = { w: emptyCounts(), b: emptyCounts() };
+  const phaseBuckets = {
+    opening: { w: { totalLoss: 0, n: 0 }, b: { totalLoss: 0, n: 0 } },
+    middlegame: { w: { totalLoss: 0, n: 0 }, b: { totalLoss: 0, n: 0 } },
+    endgame: { w: { totalLoss: 0, n: 0 }, b: { totalLoss: 0, n: 0 } },
+  };
+  let turningPoint = null;
   const moves = [];
 
   for (let i = 0; i < N; i++) {
@@ -724,8 +971,25 @@ export async function analyzeGame(session, pgnText, targetElo = 1200) {
     counts[side].totalLoss += winDrop;
     counts[side].n++;
 
+    const plyNum = i + 1;
+    const nonPawn = positions[i].material.nonPawn ?? 62;
+    const phase = plyNum <= 16 && nonPawn >= 42 ? 'opening' : (nonPawn <= 26 ? 'endgame' : 'middlegame');
+    phaseBuckets[phase][side].totalLoss += winDrop;
+    phaseBuckets[phase][side].n++;
+
+    if (winDrop >= 10 && (!turningPoint || winDrop > turningPoint.winDrop)) {
+      turningPoint = {
+        ply: plyNum,
+        moveNumber: Math.floor(i / 2) + 1,
+        side,
+        san: mv.san,
+        bestMoveSan: strongPolicy.bestMove?.san || '',
+        winDrop: Math.round(winDrop * 10) / 10,
+      };
+    }
+
     moves.push({
-      ply: i + 1,
+      ply: plyNum,
       moveNumber: Math.floor(i / 2) + 1,
       side,
       san: mv.san,
@@ -752,6 +1016,7 @@ export async function analyzeGame(session, pgnText, targetElo = 1200) {
     const avgDrop = c.totalLoss / c.n;
     return Math.max(5, Math.min(99.9, 103.1668 * Math.exp(-0.04354 * avgDrop) - 3.1669));
   };
+  const calcPhaseAcc = (b) => (b.n >= 2 ? Math.round(calcAcc(b) * 10) / 10 : null);
 
   return {
     meta,
@@ -763,6 +1028,12 @@ export async function analyzeGame(session, pgnText, targetElo = 1200) {
       blackAccuracy: calcAcc(counts.b),
       white: counts.w,
       black: counts.b,
+      phases: {
+        opening: { w: calcPhaseAcc(phaseBuckets.opening.w), b: calcPhaseAcc(phaseBuckets.opening.b) },
+        middlegame: { w: calcPhaseAcc(phaseBuckets.middlegame.w), b: calcPhaseAcc(phaseBuckets.middlegame.b) },
+        endgame: { w: calcPhaseAcc(phaseBuckets.endgame.w), b: calcPhaseAcc(phaseBuckets.endgame.b) },
+      },
+      turningPoint,
     },
   };
 }

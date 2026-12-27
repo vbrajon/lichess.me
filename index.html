@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#1d1b18" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="lichess.me" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
@@ -39,6 +39,7 @@
       user-select: none;
       -webkit-user-select: none;
       -webkit-touch-callout: none;
+      touch-action: manipulation;
     }
     input, textarea {
       user-select: text;
@@ -51,7 +52,7 @@
       padding: 0;
       height: 100%;
       width: 100%;
-      background: var(--bg-panel);
+      background: var(--bg-header);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
       -webkit-font-smoothing: antialiased;
@@ -250,7 +251,8 @@
     }
 
     .panel-header {
-      padding: 12px 14px;
+      padding: 10px 14px;
+      height: 56px;
       border-bottom: 1px solid var(--border);
       background: var(--bg-header);
       display: flex;
@@ -258,7 +260,22 @@
       gap: 10px;
       flex-shrink: 0;
     }
-    .brand-icon { width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0; display: block; }
+    .header-slot {
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: block;
+      pointer-events: none;
+      -webkit-user-drag: none;
+      touch-action: none;
+    }
 
     .mode-switch {
       flex: 1;
@@ -279,12 +296,28 @@
     .mode-btn.active { background: #35322e; color: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
 
     .icon-btn {
-      width: 34px; height: 34px; border-radius: 8px; border: none;
+      width: 36px; height: 36px; border-radius: 9px; border: none;
       background: transparent; color: var(--text-muted);
       display: grid; place-items: center; cursor: pointer; flex-shrink: 0;
       transition: background 0.12s, color 0.12s;
+      position: relative;
     }
     .icon-btn:hover { background: var(--bg-hover); color: #fff; }
+    .user-btn {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: var(--bg-card); border: 1px solid var(--border);
+      color: #d6d3ce; font-weight: 800; font-size: 0.82rem;
+    }
+    .user-btn.logged-in {
+      background: rgba(129, 182, 76, 0.16);
+      border-color: rgba(129, 182, 76, 0.45);
+      color: #c5ee88;
+    }
+    .user-online-dot {
+      position: absolute; top: -2px; right: -2px;
+      width: 9px; height: 9px; border-radius: 50%;
+      background: var(--green); border: 2px solid var(--bg-header);
+    }
 
     .panel-body {
       flex: 1;
@@ -315,6 +348,214 @@
     .acc-pill { width: 66px; padding: 5px 0; border-radius: 7px; font-size: 1.02rem; font-weight: 900; font-variant-numeric: tabular-nums; margin: 0 auto; }
     .acc-pill.white { background: #fff; color: #201e1b; }
     .acc-pill.black { background: var(--bg-inset); color: var(--text); border: 1.5px solid rgba(255, 255, 255, 0.24); }
+
+    /* Phase Breakdown & Turning Point */
+    .phase-card {
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .phase-row {
+      display: grid;
+      grid-template-columns: 1fr 72px 72px;
+      align-items: center;
+      padding: 3px 4px;
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .phase-name { color: var(--text-muted); font-weight: 600; }
+    .phase-val { text-align: center; font-weight: 800; color: #e2e0dc; }
+    .phase-val.high { color: #96c459; }
+    .phase-val.low { color: #ffa459; }
+    .phase-val.muted { color: var(--text-muted); opacity: 0.45; font-weight: 600; }
+    .turning-btn {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 10px; border-radius: 8px;
+      background: rgba(250, 65, 45, 0.1); border: 1px solid rgba(250, 65, 45, 0.28);
+      color: #f5f4f0; font: inherit; font-size: 0.79rem; font-weight: 600; cursor: pointer;
+    }
+    .turning-btn:hover { background: rgba(250, 65, 45, 0.18); }
+    .turning-btn b { color: #ff8e80; }
+
+    /* Clean Play Lobby (2 Groups + Big Green Play + Secondary) */
+    .play-lobby-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      padding: 8px 2px 4px;
+    }
+    .play-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .play-sep {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .play-sep::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+    .play-sep-sub {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: none;
+      letter-spacing: 0;
+      color: rgba(154, 150, 143, 0.72);
+    }
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .preset-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      height: 68px;
+      border-radius: 11px;
+      border: 1.5px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      font: inherit;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s, transform 0.06s;
+    }
+    .preset-tile:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+    .preset-tile:active { transform: translateY(1px); }
+    .preset-tile.selected {
+      background: rgba(129, 182, 76, 0.17);
+      border-color: var(--green);
+      box-shadow: inset 0 0 0 1px rgba(129, 182, 76, 0.25);
+    }
+    .preset-main {
+      font-size: 1.12rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
+    }
+    .preset-tile.selected .preset-main { color: #c5ee88; }
+    .preset-sub {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .play-cta-block {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-top: 4px;
+    }
+    .play-big-btn {
+      width: 100%;
+      height: 54px;
+      font-size: 1.08rem;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      border-radius: 12px;
+    }
+    .play-secondary-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .play-sec-btn {
+      height: 40px;
+      border-radius: 9px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: #d6d3ce;
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .play-sec-btn:hover { background: var(--bg-hover); color: #fff; }
+    .seek-status-line {
+      min-height: 18px;
+      font-size: 0.78rem;
+      text-align: center;
+      color: #7dd3fc;
+      font-weight: 600;
+    }
+
+    /* Bottom Sheet / Modal */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.62);
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .sheet-backdrop.hidden { display: none !important; }
+    .sheet {
+      width: 100%;
+      max-width: 400px;
+      max-height: 86dvh;
+      background: #23211e;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-header);
+      font-weight: 800;
+      font-size: 0.94rem;
+    }
+    .sheet-body {
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 2px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: #e4e2de;
+      cursor: pointer;
+    }
+    .toggle-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--green);
+      cursor: pointer;
+    }
 
     /* Breakdown */
     .breakdown { display: flex; flex-direction: column; gap: 1px; }
@@ -439,6 +680,7 @@
     }
     select option { background-color: #201e1b; color: #f5f4f0; }
     input[type="text"] { flex: 1; }
+    input[type="checkbox"] { accent-color: var(--green); cursor: pointer; }
     textarea { width: 100%; min-height: 96px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; resize: vertical; }
 
     .live-turn-banner {
@@ -451,17 +693,159 @@
       border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 0.83rem;
     }
 
-    /* Game List */
-    .game-list { display: flex; flex-direction: column; gap: 6px; }
-    .game-item {
-      display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center;
-      padding: 10px 12px; background: var(--bg-inset); color: var(--text); font: inherit;
-      border: 1px solid var(--border); border-radius: 8px; cursor: pointer; text-align: left;
+    /* Chess.com-style Game History List */
+    .games-list-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 2px 4px;
+      border-bottom: 1px solid var(--border);
     }
-    .game-item:hover { background: var(--bg-hover); border-color: rgba(129, 182, 76, 0.45); }
-    .game-players { font-size: 0.84rem; font-weight: 700; display: flex; flex-direction: column; gap: 2px; }
-    .game-sub { font-size: 0.74rem; color: var(--text-muted); font-weight: 500; }
-    .review-tag { padding: 5px 10px; border-radius: 6px; background: var(--green); color: #fff; font-size: 0.74rem; font-weight: 800; }
+    .games-list-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .games-count-pill {
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .games-acc-head {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding-right: 2px;
+    }
+    .game-list { display: flex; flex-direction: column; }
+    .game-row {
+      display: grid;
+      grid-template-columns: 22px 34px 1fr 22px 46px;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      padding: 9px 2px;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      border: none;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.1s;
+    }
+    .game-row:hover { background: rgba(255, 255, 255, 0.04); }
+    .game-row:active { background: rgba(255, 255, 255, 0.07); }
+    .game-speed {
+      display: grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+    }
+    .game-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      background: #3a3733;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 0.85rem;
+      color: #d6d3ce;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .game-side-dot {
+      position: absolute;
+      right: -3px;
+      bottom: -3px;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 1.5px solid var(--bg-panel);
+    }
+    .game-side-dot.w { background: #f5f5f5; }
+    .game-side-dot.b { background: #2b2926; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.45); }
+    .game-info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .game-opp-line {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      min-width: 0;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: #f5f4f0;
+    }
+    .game-opp-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .game-opp-elo {
+      font-weight: 500;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      flex-shrink: 0;
+    }
+    .game-meta-line {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .game-res-badge {
+      width: 20px;
+      height: 20px;
+      border-radius: 4px;
+      display: grid;
+      place-items: center;
+      font-size: 0.82rem;
+      font-weight: 900;
+      line-height: 1;
+      color: #fff;
+    }
+    .game-res-badge.win { background: #81b64c; }
+    .game-res-badge.loss { background: #fa412d; }
+    .game-res-badge.draw { background: #6e6b66; }
+    .game-acc-col {
+      width: 46px;
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+    }
+    .game-acc-num {
+      font-size: 0.88rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #dedcd6;
+      padding-right: 2px;
+    }
+    .game-star-btn {
+      width: 34px;
+      height: 32px;
+      border-radius: 7px;
+      background: linear-gradient(180deg, #8ec356 0%, #7cb145 100%);
+      box-shadow: 0 2px 0 var(--green-shadow);
+      display: grid;
+      place-items: center;
+      color: #fff;
+    }
 
     .source-tabs {
       display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
@@ -489,6 +873,15 @@
        MOBILE & iOS SAFARI PWA (<= 900px) — Chess.com iOS Layout
        ====================================================== */
     @media (max-width: 900px) {
+      /* Lock root viewport completely so iOS Safari PWA NEVER blurs or fades top status bar */
+      html, body {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg-header);
+      }
       /* Prevent iOS Safari input auto-zoom (must be >= 16px) */
       input[type="text"], select, textarea { font-size: 16px !important; }
 
@@ -496,22 +889,36 @@
         display: flex;
         flex-direction: column;
         width: 100%;
-        height: 100dvh;
+        height: 100%;
         overflow: hidden;
         background: var(--bg-panel);
       }
       .app.no-board .panel { width: 100%; border: none; }
 
-      /* Solid, crisp, non-cropped iOS header */
+      /* Solid, crisp, symmetric iOS header (0px layout shift across all screens!) */
       .mobile-topbar {
         display: flex;
         align-items: center;
         gap: 10px;
-        padding: calc(10px + var(--safe-top)) 12px 10px;
+        padding: calc(8px + var(--safe-top)) 12px 8px;
+        min-height: calc(54px + var(--safe-top));
         background: var(--bg-header);
         border-bottom: 1px solid var(--border);
         flex-shrink: 0;
         z-index: 40;
+      }
+
+      .sheet-backdrop {
+        align-items: flex-end;
+        padding: 0;
+      }
+      .sheet {
+        max-width: 100%;
+        border-radius: 16px 16px 0 0;
+        border-left: none;
+        border-right: none;
+        border-bottom: none;
+        padding-bottom: var(--safe-bottom);
       }
 
       .panel-header { display: none; }
@@ -643,13 +1050,28 @@
       }
       .m-tk-mv.active { background: #3b3834; color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); }
 
-      /* On Mobile Live Play: compact bottom player bar + live ticker */
+      /* On Mobile Live Play: compact bottom player bar + clean non-clipped end game */
       .m-bottom-player {
         display: flex;
         align-items: center;
         justify-content: space-between;
         padding-bottom: 6px;
         border-bottom: 1px solid var(--border);
+        flex-shrink: 0;
+      }
+      #liveMoveList {
+        min-height: 44px;
+      }
+      #mStripEval { display: none; }
+      #playActiveGame.game-finished #liveTurnBanner { display: none; }
+      #playActiveGame.game-finished #liveMoveList {
+        max-height: 76px;
+        min-height: 36px;
+        flex: 0 1 auto;
+      }
+      #liveFinishedBox {
+        margin-top: auto;
+        padding-bottom: var(--safe-bottom);
       }
 
       .panel-footer {
@@ -662,19 +1084,23 @@
 </head>
 <body>
   <div class="app no-board" id="appRoot">
-    <!-- Mobile Top Header (Solid, Never Cropped, Zero Fade) -->
-    <header class="mobile-topbar">
-      <button class="icon-btn hidden" id="mobileBackBtn" title="Back" style="margin-left:-4px;">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-      </button>
-      <img src="/icon.svg" alt="lichess.me" class="brand-icon" id="mobileBrandIcon" />
+    <!-- Mobile Top Header (Solid, Symmetric, Zero Fade, Zero Shift) -->
+    <header class="mobile-topbar" id="mobileTopbar">
+      <div class="header-slot">
+        <button class="icon-btn hidden" id="mobileBackBtn" title="Back">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <img src="/icon.svg" alt="lichess.me" class="brand-icon" id="mobileBrandIcon" draggable="false" />
+      </div>
       <div class="mode-switch">
         <button class="mode-btn active" data-mode="play">Play</button>
         <button class="mode-btn" data-mode="analyse">Analyze</button>
       </div>
-      <button class="icon-btn" id="mobileFlipBtn" title="Flip board">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 16V4m0 0L3 8m4-4l4 4M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>
-      </button>
+      <div class="header-slot">
+        <button class="icon-btn user-btn" id="mobileUserBtn" title="Account & Settings">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        </button>
+      </div>
     </header>
 
     <!-- Board Stage (Hidden when no game/analysis active!) -->
@@ -769,14 +1195,18 @@
     <!-- Right / Bottom Panel -->
     <aside class="panel">
       <div class="panel-header">
-        <img src="/icon.svg" alt="lichess.me" class="brand-icon" />
+        <div class="header-slot">
+          <img src="/icon.svg" alt="lichess.me" class="brand-icon" draggable="false" />
+        </div>
         <div class="mode-switch">
           <button class="mode-btn active" data-mode="play">Play</button>
           <button class="mode-btn" data-mode="analyse">Analyze</button>
         </div>
-        <button class="icon-btn" id="desktopFlipBtn" title="Flip board (F)">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 16V4m0 0L3 8m4-4l4 4M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>
-        </button>
+        <div class="header-slot">
+          <button class="icon-btn user-btn" id="desktopUserBtn" title="Account & Settings">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </button>
+        </div>
       </div>
 
       <!-- Loading -->
@@ -800,6 +1230,10 @@
             <input type="text" id="lichessUserInput" placeholder="Lichess username" />
             <button class="btn green" id="fetchLichessUserBtn">Load</button>
           </div>
+          <div class="games-list-head hidden" id="lichessListHead">
+            <div class="games-list-title">Game History <span class="games-count-pill" id="lichessListCount">0</span></div>
+            <span class="games-acc-head">Accuracy</span>
+          </div>
           <div id="lichessUserStatus" style="font-size:0.78rem;color:var(--text-muted);"></div>
           <div class="game-list" id="lichessGamesList"></div>
         </div>
@@ -808,6 +1242,10 @@
           <div class="input-row">
             <input type="text" id="chesscomUserInput" placeholder="Chess.com username" />
             <button class="btn green" id="fetchChesscomBtn">Load</button>
+          </div>
+          <div class="games-list-head hidden" id="chesscomListHead">
+            <div class="games-list-title">Game History <span class="games-count-pill" id="chesscomListCount">0</span></div>
+            <span class="games-acc-head">Accuracy</span>
           </div>
           <div id="chesscomStatus" style="font-size:0.78rem;color:var(--text-muted);"></div>
           <div class="game-list" id="chesscomGamesList"></div>
@@ -844,6 +1282,29 @@
           <div><div class="acc-pill white" id="sumWhiteAcc">—</div></div>
           <div><div class="acc-pill black" id="sumBlackAcc">—</div></div>
         </div>
+
+        <div class="phase-card" id="phaseCard">
+          <div class="phase-row">
+            <span class="phase-name">Opening</span>
+            <span class="phase-val" id="phaseOpenW">—</span>
+            <span class="phase-val" id="phaseOpenB">—</span>
+          </div>
+          <div class="phase-row">
+            <span class="phase-name">Middlegame</span>
+            <span class="phase-val" id="phaseMidW">—</span>
+            <span class="phase-val" id="phaseMidB">—</span>
+          </div>
+          <div class="phase-row">
+            <span class="phase-name">Endgame</span>
+            <span class="phase-val" id="phaseEndW">—</span>
+            <span class="phase-val" id="phaseEndB">—</span>
+          </div>
+        </div>
+
+        <button class="turning-btn hidden" id="turningPointBtn">
+          <span id="turningPointText">Key moment</span>
+          <span style="color:var(--text-muted);font-size:0.75rem;">Jump →</span>
+        </button>
 
         <div class="breakdown" id="breakdownList"></div>
       </div>
@@ -933,118 +1394,65 @@
           </div>
         </div>
 
-        <div id="playLobby" style="display:flex;flex-direction:column;gap:11px;">
-          <div class="card">
-            <div class="card-head">
-              <span>Play vs Bot</span>
-              <small>Maia-3 · Offline</small>
+        <div id="playLobby" class="play-lobby-wrap">
+          <!-- Group 1: Bot (Offline Maia-3) -->
+          <div class="play-group">
+            <div class="play-sep">
+              <span>Bot</span>
+              <span class="play-sep-sub">Offline · Maia-3</span>
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
-              <select id="botEloSelect">
-                <option value="600">600 Elo</option>
-                <option value="800">800 Elo</option>
-                <option value="1000">1000 Elo</option>
-                <option value="1200">1200 Elo</option>
-                <option value="1500">1500 Elo</option>
-                <option value="1800">1800 Elo</option>
-                <option value="2000">2000 Elo</option>
-                <option value="2300">2300 Elo</option>
-                <option value="2600">2600 Elo</option>
-              </select>
-              <select id="botColorSelect">
-                <option value="w">Play White</option>
-                <option value="random">Random side</option>
-                <option value="b">Play Black</option>
-              </select>
+            <div class="preset-grid">
+              <button class="preset-tile" data-play-kind="bot" data-elo="1000">
+                <span class="preset-main">1000</span>
+                <span class="preset-sub">Casual</span>
+              </button>
+              <button class="preset-tile selected" data-play-kind="bot" data-elo="1400">
+                <span class="preset-main">1400</span>
+                <span class="preset-sub">Club</span>
+              </button>
+              <button class="preset-tile" data-play-kind="bot" data-elo="1800">
+                <span class="preset-main">1800</span>
+                <span class="preset-sub">Strong</span>
+              </button>
             </div>
-            <button class="btn green" id="playLocalBotBtn">Play vs Bot</button>
           </div>
 
-          <div class="card" id="playLoginCard">
-            <div class="card-head">
-              <span>Lichess Online</span>
-              <small>OAuth PKCE</small>
+          <!-- Group 2: Rapid (Lichess Online) -->
+          <div class="play-group">
+            <div class="play-sep">
+              <span>Rapid</span>
+              <span class="play-sep-sub" id="rapidSepSub">Online · Lichess</span>
             </div>
-            <button class="btn" id="playConnectLichessBtn">Sign in with Lichess</button>
+            <div class="preset-grid">
+              <button class="preset-tile" data-play-kind="rapid" data-time="10" data-inc="0">
+                <span class="preset-main">10+0</span>
+                <span class="preset-sub">Rapid</span>
+              </button>
+              <button class="preset-tile" data-play-kind="rapid" data-time="10" data-inc="5">
+                <span class="preset-main">10+5</span>
+                <span class="preset-sub">Rapid</span>
+              </button>
+              <button class="preset-tile" data-play-kind="rapid" data-time="15" data-inc="10">
+                <span class="preset-main">15+10</span>
+                <span class="preset-sub">Rapid</span>
+              </button>
+            </div>
           </div>
 
-          <div id="playLauncherCards" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
-            <div class="card">
-              <div class="card-head">
-                <span>Matchmaking</span>
-                <small>Rapid & Classical</small>
-              </div>
-              <div class="tc-grid" id="seekTcGrid">
-                <button class="tc-btn" data-time="8" data-inc="0">8+0</button>
-                <button class="tc-btn selected" data-time="10" data-inc="0">10+0</button>
-                <button class="tc-btn" data-time="10" data-inc="5">10+5</button>
-                <button class="tc-btn" data-time="15" data-inc="0">15+0</button>
-                <button class="tc-btn" data-time="15" data-inc="10">15+10</button>
-                <button class="tc-btn" data-time="20" data-inc="0">20+0</button>
-                <button class="tc-btn" data-time="30" data-inc="0">30+0</button>
-                <button class="tc-btn" data-time="30" data-inc="20">30+20</button>
-                <button class="tc-btn" data-time="45" data-inc="45">45+45</button>
-              </div>
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                <label style="font-size:0.8rem;color:var(--text-muted);display:flex;align-items:center;gap:6px;cursor:pointer;">
-                  <input type="checkbox" id="seekRatedCheck" checked /> Rated
-                </label>
-                <button class="btn green" id="seekStartBtn">Find opponent</button>
-              </div>
-              <div id="seekStatus" style="font-size:0.78rem;color:#7dd3fc;" class="hidden"></div>
+          <!-- Primary Green CTA + Compact Secondary Row -->
+          <div class="play-cta-block">
+            <button class="btn green play-big-btn" id="mainPlayBtn">Play</button>
+            <div class="play-secondary-row">
+              <button class="play-sec-btn" id="openFriendsBtn">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <span>Friends</span>
+              </button>
+              <button class="play-sec-btn" id="openMorePlayBtn">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                <span>More options</span>
+              </button>
             </div>
-
-            <div class="card">
-              <div class="card-head">
-                <span>Challenge a friend</span>
-                <small>Blitz & Rapid</small>
-              </div>
-              <div class="input-row">
-                <input type="text" id="challengeUserInput" placeholder="Lichess username" />
-                <select id="challengeTcSelect" style="width:124px;">
-                  <option value="180,2">3+2 Blitz</option>
-                  <option value="300,0">5+0 Blitz</option>
-                  <option value="300,3">5+3 Blitz</option>
-                  <option value="600,0">10+0 Rapid</option>
-                </select>
-              </div>
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                <label style="font-size:0.8rem;color:var(--text-muted);display:flex;align-items:center;gap:6px;cursor:pointer;">
-                  <input type="checkbox" id="challengeRatedCheck" /> Rated
-                </label>
-                <button class="btn" id="sendChallengeBtn">Send challenge</button>
-              </div>
-            </div>
-
-            <div class="card">
-              <div class="card-head">
-                <span>Stockfish AI</span>
-                <small>Lichess</small>
-              </div>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
-                <select id="aiLevelSelect">
-                  <option value="1">Lv. 1 (~800)</option>
-                  <option value="2">Lv. 2 (~1100)</option>
-                  <option value="3">Lv. 3 (~1400)</option>
-                  <option value="4">Lv. 4 (~1700)</option>
-                  <option value="5">Lv. 5 (~2000)</option>
-                  <option value="6">Lv. 6 (~2300)</option>
-                  <option value="7">Lv. 7 (~2600)</option>
-                  <option value="8">Lv. 8 (~3000)</option>
-                </select>
-                <select id="aiTcSelect">
-                  <option value="180,2">3+2 Blitz</option>
-                  <option value="300,3">5+3 Blitz</option>
-                  <option value="600,0">10+0 Rapid</option>
-                </select>
-              </div>
-              <button class="btn" id="playAiBtn">Play vs AI</button>
-            </div>
-
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 4px;font-size:0.8rem;color:var(--text-muted);">
-              <span id="playUserLabel">@lichess</span>
-              <button class="btn subtle" id="lichessLogoutBtn" style="padding:4px 9px;font-size:0.74rem;">Sign out</button>
-            </div>
+            <div class="seek-status-line" id="seekStatus"></div>
           </div>
         </div>
 
@@ -1110,6 +1518,188 @@
     </aside>
   </div>
 
+  <!-- Sheet: User & Settings -->
+  <div class="sheet-backdrop hidden" id="userSheet">
+    <div class="sheet" role="dialog" aria-label="Account and settings">
+      <div class="sheet-head">
+        <span>Account & Settings</span>
+        <button class="icon-btn" data-close-sheet="userSheet" title="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="sheet-body">
+        <div class="card">
+          <div class="card-head">
+            <span>Lichess Account</span>
+            <small id="userAuthStatus">Signed out</small>
+          </div>
+          <div id="userSignedOutBox">
+            <button class="btn green" id="sheetLoginBtn" style="width:100%;">Sign in with Lichess</button>
+          </div>
+          <div id="userSignedInBox" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <span id="sheetUserName" style="font-weight:800;font-size:0.9rem;color:#c5ee88;">@lichess</span>
+            <button class="btn subtle" id="sheetLogoutBtn">Sign out</button>
+          </div>
+        </div>
+
+        <div class="card" style="gap:4px;">
+          <div class="card-head" style="margin-bottom:4px;">
+            <span>Board & Review</span>
+            <button class="btn subtle" id="sheetFlipBtn" style="padding:4px 9px;font-size:0.76rem;">Flip board</button>
+          </div>
+          <label class="toggle-row">
+            <span>Show board coordinates</span>
+            <input type="checkbox" id="optShowCoords" checked />
+          </label>
+          <label class="toggle-row">
+            <span>Auto-flip to your color</span>
+            <input type="checkbox" id="optAutoFlip" checked />
+          </label>
+          <label class="toggle-row">
+            <span>Best-move arrow on mistakes</span>
+            <input type="checkbox" id="optAutoArrow" checked />
+          </label>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span>Local Analysis Cache</span>
+            <small id="sheetEngineLabel">Maia-3</small>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span id="sheetCacheStats" style="font-size:0.8rem;color:var(--text-muted);">0 games cached</span>
+            <button class="btn subtle" id="sheetClearCacheBtn" style="padding:5px 10px;font-size:0.76rem;">Clear cache</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sheet: Challenge a Friend -->
+  <div class="sheet-backdrop hidden" id="friendSheet">
+    <div class="sheet" role="dialog" aria-label="Challenge a friend">
+      <div class="sheet-head">
+        <span>Challenge a Friend</span>
+        <button class="icon-btn" data-close-sheet="friendSheet" title="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="sheet-body">
+        <div id="friendNeedLogin" class="card">
+          <div style="font-size:0.84rem;color:var(--text-muted);">Sign in with Lichess to send or receive Blitz & Rapid friend challenges.</div>
+          <button class="btn green" id="friendLoginBtn" style="width:100%;">Sign in with Lichess</button>
+        </div>
+        <div id="friendFormBox" class="card hidden">
+          <div class="card-head">
+            <span>Direct Lichess Challenge</span>
+            <small>Blitz & Rapid</small>
+          </div>
+          <div class="input-row">
+            <input type="text" id="challengeUserInput" placeholder="Lichess username" />
+            <select id="challengeTcSelect" style="width:124px;">
+              <option value="180,2">3+2 Blitz</option>
+              <option value="300,0">5+0 Blitz</option>
+              <option value="300,3">5+3 Blitz</option>
+              <option value="600,0">10+0 Rapid</option>
+            </select>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <label style="font-size:0.82rem;color:var(--text-muted);display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="challengeRatedCheck" /> Rated
+            </label>
+            <button class="btn green" id="sendChallengeBtn">Send challenge</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sheet: More Play Options -->
+  <div class="sheet-backdrop hidden" id="morePlaySheet">
+    <div class="sheet" role="dialog" aria-label="More play options">
+      <div class="sheet-head">
+        <span>More Play Options</span>
+        <button class="icon-btn" data-close-sheet="morePlaySheet" title="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="sheet-body">
+        <div class="card">
+          <div class="card-head">
+            <span>Custom Bot</span>
+            <small>Maia-3 · Offline</small>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+            <select id="botEloSelect">
+              <option value="600">600 Elo</option>
+              <option value="800">800 Elo</option>
+              <option value="1000">1000 Elo</option>
+              <option value="1200">1200 Elo</option>
+              <option value="1400">1400 Elo</option>
+              <option value="1600">1600 Elo</option>
+              <option value="1800">1800 Elo</option>
+              <option value="2000">2000 Elo</option>
+              <option value="2300">2300 Elo</option>
+              <option value="2600">2600 Elo</option>
+            </select>
+            <select id="botColorSelect">
+              <option value="w">Play White</option>
+              <option value="random">Random side</option>
+              <option value="b">Play Black</option>
+            </select>
+          </div>
+          <button class="btn green" id="playLocalBotBtn">Play Custom Bot</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span>Rapid & Classical</span>
+            <small>Lichess Matchmaking</small>
+          </div>
+          <div class="tc-grid" id="seekTcGrid">
+            <button class="tc-btn" data-time="8" data-inc="0">8+0</button>
+            <button class="tc-btn selected" data-time="15" data-inc="0">15+0</button>
+            <button class="tc-btn" data-time="20" data-inc="0">20+0</button>
+            <button class="tc-btn" data-time="30" data-inc="0">30+0</button>
+            <button class="tc-btn" data-time="30" data-inc="20">30+20</button>
+            <button class="tc-btn" data-time="45" data-inc="45">45+45</button>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <label style="font-size:0.82rem;color:var(--text-muted);display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="seekRatedCheck" checked /> Rated
+            </label>
+            <button class="btn" id="seekStartBtn">Find opponent</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span>Stockfish AI</span>
+            <small>Lichess Online</small>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+            <select id="aiLevelSelect">
+              <option value="1">Lv. 1 (~800)</option>
+              <option value="2">Lv. 2 (~1100)</option>
+              <option value="3">Lv. 3 (~1400)</option>
+              <option value="4">Lv. 4 (~1700)</option>
+              <option value="5">Lv. 5 (~2000)</option>
+              <option value="6">Lv. 6 (~2300)</option>
+              <option value="7">Lv. 7 (~2600)</option>
+              <option value="8">Lv. 8 (~3000)</option>
+            </select>
+            <select id="aiTcSelect">
+              <option value="180,2">3+2 Blitz</option>
+              <option value="300,3">5+3 Blitz</option>
+              <option value="600,0">10+0 Rapid</option>
+            </select>
+          </div>
+          <button class="btn" id="playAiBtn">Play vs Stockfish</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script type="module">
@@ -1118,6 +1708,7 @@
     import {
       CLASSIFICATIONS,
       CLASSIFICATION_ORDER,
+      IS_IOS,
       detectWebGPU,
       createSession,
       analyzeGame,
@@ -1125,6 +1716,12 @@
       pickBotMove,
       uciListToPgn,
       isValidFen,
+      getGameCacheKey,
+      getCachedAnalysis,
+      saveCachedAnalysis,
+      getCachedAccuracy,
+      getAnalysisCacheStats,
+      clearAnalysisCache,
     } from './analyzer.js';
     import {
       getSavedLichessAuth,
@@ -1149,9 +1746,27 @@
 
     const $ = (id) => document.getElementById(id);
 
-    // Block pinch-zoom gestures on iOS Safari
+    // Block pinch-zoom & double-tap zoom gestures on iOS Safari (including logo/header!)
     document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
     document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+    document.addEventListener('gestureend', (e) => e.preventDefault(), { passive: false });
+    document.addEventListener('touchstart', (e) => {
+      if (e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
+    document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+
+    let lastNonInteractiveTouchEnd = 0;
+    document.addEventListener('touchend', (e) => {
+      const now = Date.now();
+      const target = e.target;
+      const isInteractive = target && target.closest && target.closest(
+        'button, a, input, select, textarea, label, .sq, .mv-cell, .m-tk-mv, .game-row, .bd-row, .cand-row, .chart-wrap'
+      );
+      if (!isInteractive) {
+        if (now - lastNonInteractiveTouchEnd <= 350) e.preventDefault();
+        lastNonInteractiveTouchEnd = now;
+      }
+    }, { passive: false });
 
     const PREFS_KEY = 'lichess_me_prefs_v1';
     function loadPrefs() {
@@ -1196,6 +1811,10 @@
       cancelSeek: null,
       incomingChallenge: null,
       liveGame: null,
+      showCoords: prefs.showCoords !== undefined ? Boolean(prefs.showCoords) : true,
+      autoFlip: prefs.autoFlip !== undefined ? Boolean(prefs.autoFlip) : true,
+      autoArrow: prefs.autoArrow !== undefined ? Boolean(prefs.autoArrow) : true,
+      playSelection: prefs.playSelection || { kind: 'bot', elo: 1400 },
     };
 
     $('lichessUserInput').value = prefs.lichessUser || '';
@@ -1205,15 +1824,97 @@
     $('challengeRatedCheck').checked = Boolean(prefs.challengeRated);
     $('aiLevelSelect').value = String(prefs.aiLevel || 2);
     $('aiTcSelect').value = prefs.aiTc || '300,3';
-    $('botEloSelect').value = String(prefs.botElo || 1200);
+    $('botEloSelect').value = String(prefs.botElo || 1400);
     $('botColorSelect').value = prefs.botColor || 'w';
     $('seekRatedCheck').checked = prefs.seekRated !== undefined ? Boolean(prefs.seekRated) : true;
+    $('optShowCoords').checked = state.showCoords;
+    $('optAutoFlip').checked = state.autoFlip;
+    $('optAutoArrow').checked = state.autoArrow;
 
-    let selectedSeekTime = Number(prefs.seekTime || 10);
-    let selectedSeekInc = Number(prefs.seekInc || 0);
+    let selectedSeekTime = Number(prefs.moreSeekTime || 15);
+    let selectedSeekInc = Number(prefs.moreSeekInc || 0);
     $('seekTcGrid').querySelectorAll('.tc-btn').forEach((btn) => {
       const match = Number(btn.dataset.time) === selectedSeekTime && Number(btn.dataset.inc) === selectedSeekInc;
       btn.classList.toggle('selected', match);
+    });
+
+    function syncPlayPresetUI() {
+      const sel = state.playSelection || { kind: 'bot', elo: 1400 };
+      document.querySelectorAll('.preset-tile').forEach((tile) => {
+        const isMatch = sel.kind === tile.dataset.playKind && (
+          sel.kind === 'bot'
+            ? Number(tile.dataset.elo) === Number(sel.elo)
+            : Number(tile.dataset.time) === Number(sel.time) && Number(tile.dataset.inc) === Number(sel.inc)
+        );
+        tile.classList.toggle('selected', isMatch);
+      });
+      if (!state.cancelSeek) {
+        $('mainPlayBtn').textContent = sel.kind === 'bot'
+          ? `Play Bot · ${sel.elo}`
+          : `Play Rapid · ${sel.time}+${sel.inc}`;
+      }
+    }
+    syncPlayPresetUI();
+
+    // --- Sheets / Modals ---
+    function openSheet(id) {
+      $(id).classList.remove('hidden');
+      if (id === 'userSheet') refreshUserSheetInfo();
+    }
+    function closeSheet(id) {
+      $(id).classList.add('hidden');
+    }
+    function closeAllSheets() {
+      ['userSheet', 'friendSheet', 'morePlaySheet'].forEach((id) => $(id).classList.add('hidden'));
+    }
+    document.querySelectorAll('[data-close-sheet]').forEach((btn) => {
+      btn.addEventListener('click', () => closeSheet(btn.dataset.closeSheet));
+    });
+    ['userSheet', 'friendSheet', 'morePlaySheet'].forEach((id) => {
+      $(id).addEventListener('click', (e) => { if (e.target === $(id)) closeSheet(id); });
+    });
+
+    async function refreshUserSheetInfo() {
+      const hasBoard = (state.mode === 'play' && !!state.liveGame) ||
+        (state.mode === 'analyse' && (state.analyseSub === 'summary' || state.analyseSub === 'step' || state.analyseSub === 'fen'));
+      $('sheetFlipBtn').disabled = !hasBoard;
+      const engineStr = IS_IOS
+        ? 'WASM · Maia-3 3M'
+        : `${state.webgpuSupported ? 'WebGPU' : 'WASM'} · Maia-3 5M`;
+      $('sheetEngineLabel').textContent = engineStr;
+      const stats = await getAnalysisCacheStats();
+      $('sheetCacheStats').textContent = stats.count
+        ? `${stats.count} / ${stats.maxGames} games cached · ${stats.approxKB} KB`
+        : '0 games cached';
+    }
+
+    $('mobileUserBtn').addEventListener('click', () => openSheet('userSheet'));
+    $('desktopUserBtn').addEventListener('click', () => openSheet('userSheet'));
+    $('openFriendsBtn').addEventListener('click', () => openSheet('friendSheet'));
+    $('openMorePlayBtn').addEventListener('click', () => openSheet('morePlaySheet'));
+
+    $('sheetFlipBtn').addEventListener('click', () => { toggleFlip(); closeSheet('userSheet'); });
+    $('optShowCoords').addEventListener('change', () => {
+      state.showCoords = $('optShowCoords').checked;
+      savePrefs({ showCoords: state.showCoords });
+      if (state.mode === 'play' && state.liveGame) renderPlayBoardAndBars();
+      else if (state.analyseSub === 'fen' && state.fenEval) renderFenBoard();
+      else if (state.analysis) renderBoardAndBars();
+    });
+    $('optAutoFlip').addEventListener('change', () => {
+      state.autoFlip = $('optAutoFlip').checked;
+      savePrefs({ autoFlip: state.autoFlip });
+    });
+    $('optAutoArrow').addEventListener('change', () => {
+      state.autoArrow = $('optAutoArrow').checked;
+      savePrefs({ autoArrow: state.autoArrow });
+      if (state.analysis && state.analyseSub === 'step') renderBoardAndBars();
+    });
+    $('sheetClearCacheBtn').addEventListener('click', async () => {
+      await clearAnalysisCache();
+      await refreshUserSheetInfo();
+      rerenderVisibleGamesList();
+      showToast('Analysis cache cleared');
     });
 
     function showToast(msg, color = '#f5f4f0') {
@@ -1308,11 +2009,10 @@
       $('appRoot').classList.toggle('mobile-hide-board', !showBoardMobile);
 
       // Mobile top header back button (Step -> Summary, Summary -> Games, FEN -> Back)
+      // Right slot ALWAYS keeps User button -> 100% symmetric, 0px layout shift!
       const showMobileBack = isSummary || isStep || isFen;
       $('mobileBackBtn').classList.toggle('hidden', !showMobileBack);
       $('mobileBrandIcon').classList.toggle('hidden', showMobileBack);
-      $('mobileFlipBtn').classList.toggle('hidden', !showBoardMobile);
-      $('desktopFlipBtn').classList.toggle('hidden', !showBoardDesktop);
 
       // Mobile fixed 68px top slot contents (Play opponent bar vs Review/FEN horizontal eval+strip)
       $('mTopPlayer').classList.toggle('hidden', !hasLiveGame);
@@ -1547,7 +2247,7 @@
           const legalHtml = legalTargets.has(sqName)
             ? (captureTargets.has(sqName) ? `<div class="legal-ring"></div>` : `<div class="legal-dot"></div>`) : '';
 
-          html += `<div class="sq ${isLight ? 'light' : 'dark'}${activeSelectedSq === sqName ? ' selected' : ''}${isBoardClickable ? ' interactive' : ''}" data-sq="${sqName}">${tintHtml}${vc === 0 ? `<span class="coord-rank">${8 - r}</span>` : ''}${vr === 7 ? `<span class="coord-file">${files[f]}</span>` : ''}${p ? `<div class="piece">${PIECE_SVG[p]}</div>` : ''}${legalHtml}${badgeHtml}</div>`;
+          html += `<div class="sq ${isLight ? 'light' : 'dark'}${activeSelectedSq === sqName ? ' selected' : ''}${isBoardClickable ? ' interactive' : ''}" data-sq="${sqName}">${tintHtml}${state.showCoords && vc === 0 ? `<span class="coord-rank">${8 - r}</span>` : ''}${state.showCoords && vr === 7 ? `<span class="coord-file">${files[f]}</span>` : ''}${p ? `<div class="piece">${PIECE_SVG[p]}</div>` : ''}${legalHtml}${badgeHtml}</div>`;
         }
       }
 
@@ -1556,7 +2256,7 @@
       let arrows = '';
       if (!state.retryMode && move && state.analyseSub === 'step') {
         const isBad = ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(move.classification.key);
-        if ((state.showBest || isBad) && move.bestMoveUci && move.bestMoveUci !== move.uci) {
+        if ((state.showBest || (state.autoArrow && isBad)) && move.bestMoveUci && move.bestMoveUci !== move.uci) {
           arrows += arrowSvg(move.bestMoveUci.slice(0, 2), move.bestMoveUci.slice(2, 4), '#81b64c');
         }
       }
@@ -1663,7 +2363,7 @@
           const p = grid[r][f];
           const isKingCheck = inCheck && p && p.toLowerCase() === 'k' && ((fe.turn === 'w' && p === 'K') || (fe.turn === 'b' && p === 'k'));
           const legalHtml = targets.has(sqName) ? (capTargets.has(sqName) ? `<div class="legal-ring"></div>` : `<div class="legal-dot"></div>`) : '';
-          html += `<div class="sq ${isLight ? 'light' : 'dark'}${state.fenSelectedSq === sqName ? ' selected' : ''}${isKingCheck ? ' in-check' : ''} interactive" data-sq="${sqName}">${vc === 0 ? `<span class="coord-rank">${8 - r}</span>` : ''}${vr === 7 ? `<span class="coord-file">${files[f]}</span>` : ''}${p ? `<div class="piece">${PIECE_SVG[p]}</div>` : ''}${legalHtml}</div>`;
+          html += `<div class="sq ${isLight ? 'light' : 'dark'}${state.fenSelectedSq === sqName ? ' selected' : ''}${isKingCheck ? ' in-check' : ''} interactive" data-sq="${sqName}">${state.showCoords && vc === 0 ? `<span class="coord-rank">${8 - r}</span>` : ''}${state.showCoords && vr === 7 ? `<span class="coord-file">${files[f]}</span>` : ''}${p ? `<div class="piece">${PIECE_SVG[p]}</div>` : ''}${legalHtml}</div>`;
         }
       }
       $('boardGrid').innerHTML = html;
@@ -1872,6 +2572,39 @@
       $('sumWhiteAvatar').innerHTML = isW && state.playerAvatar ? `<img src="${state.playerAvatar}" alt=""/>` : (meta.white[0]?.toUpperCase() || 'W');
       $('sumBlackAvatar').innerHTML = isB && state.playerAvatar ? `<img src="${state.playerAvatar}" alt=""/>` : (meta.black[0]?.toUpperCase() || 'B');
 
+      // Phase-by-phase accuracy (Opening / Middlegame / Endgame)
+      const setPhaseEl = (elId, val) => {
+        const el = $(elId);
+        if (val === null || val === undefined) {
+          el.textContent = '—';
+          el.className = 'phase-val muted';
+        } else {
+          el.textContent = `${val.toFixed(0)}%`;
+          el.className = `phase-val ${val >= 82 ? 'high' : val < 65 ? 'low' : ''}`;
+        }
+      };
+      const ph = summary.phases || {};
+      setPhaseEl('phaseOpenW', ph.opening?.w);
+      setPhaseEl('phaseOpenB', ph.opening?.b);
+      setPhaseEl('phaseMidW', ph.middlegame?.w);
+      setPhaseEl('phaseMidB', ph.middlegame?.b);
+      setPhaseEl('phaseEndW', ph.endgame?.w);
+      setPhaseEl('phaseEndB', ph.endgame?.b);
+
+      const tp = summary.turningPoint;
+      if (tp) {
+        const mvLabel = `${tp.moveNumber}${tp.side === 'w' ? '.' : '...'} ${tp.san}`;
+        $('turningPointText').innerHTML = `Turning point: <b>${mvLabel}</b> (−${tp.winDrop.toFixed(0)}%)`;
+        $('turningPointBtn').classList.remove('hidden');
+        $('turningPointBtn').onclick = () => {
+          state.analyseSub = 'step';
+          syncViews();
+          selectPly(tp.ply);
+        };
+      } else {
+        $('turningPointBtn').classList.add('hidden');
+      }
+
       let html = '';
       for (const key of CLASSIFICATION_ORDER) {
         const cls = CLASSIFICATIONS[key];
@@ -2014,10 +2747,9 @@
       else if (state.analyseSub === 'fen' && state.fenEval) renderFenBoard();
       else renderBoardAndBars();
     }
-    $('desktopFlipBtn').addEventListener('click', toggleFlip);
-    $('mobileFlipBtn').addEventListener('click', toggleFlip);
 
     window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { closeAllSheets(); return; }
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
       if (e.key === 'f' || e.key === 'F') { toggleFlip(); return; }
       if (state.mode !== 'analyse') return;
@@ -2064,20 +2796,46 @@
       if (state.activeGameRef.type === 'pgn') {
         try { sessionStorage.setItem('lichess_me_last_pgn', pgnText); } catch (_) {}
       }
+
+      const blackName = pgnText.match(/\[Black "([^"]+)"\]/)?.[1] || '';
+      const focusIsBlack = focusUser && blackName.toLowerCase() === focusUser.toLowerCase();
+      if (autoFlip && state.autoFlip) state.flipped = focusIsBlack;
+
+      // Instant 0ms lookup from local IndexedDB analysis cache!
+      const cacheKey = getGameCacheKey(state.activeGameRef, pgnText);
+      const cached = await getCachedAnalysis(cacheKey);
+      if (cached) {
+        state.analysis = cached;
+        renderSummary();
+        renderMoveList();
+        if (exploreFen && isValidFen(exploreFen)) {
+          state.ply = jumpPly !== null ? Math.max(0, Math.min(state.analysis.moves.length, jumpPly)) : 0;
+          await openFenAnalysis(exploreFen, { returnTo: 'step' });
+        } else if (jumpPly !== null && jumpPly > 0) {
+          state.analyseSub = 'step';
+          syncViews();
+          selectPly(jumpPly);
+        } else {
+          state.ply = 0;
+          state.analyseSub = 'summary';
+          syncViews();
+        }
+        return;
+      }
+
       state.analyseSub = 'loading';
       syncViews();
 
       try {
         const session = await ensureSession();
-        const blackName = pgnText.match(/\[Black "([^"]+)"\]/)?.[1] || '';
         const wElo = Number(pgnText.match(/\[WhiteElo "(\d+)"\]/)?.[1] || 1200);
         const bElo = Number(pgnText.match(/\[BlackElo "(\d+)"\]/)?.[1] || 1200);
         const avgElo = Math.max(600, Math.min(2600, Math.round((wElo + bElo) / 2)));
 
-        const focusIsBlack = focusUser && blackName.toLowerCase() === focusUser.toLowerCase();
-        if (autoFlip) state.flipped = focusIsBlack;
-
         state.analysis = await analyzeGame(session, pgnText, avgElo);
+        if (cacheKey) {
+          saveCachedAnalysis(cacheKey, state.analysis).then(() => rerenderVisibleGamesList()).catch(() => {});
+        }
         renderSummary();
         renderMoveList();
 
@@ -2109,16 +2867,33 @@
       return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     }
 
+    const USER_ICON_SVG = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
+
     function updateLichessAuthUI() {
       const auth = state.lichessAuth;
-      if (auth?.user) {
-        $('playLoginCard').classList.add('hidden');
-        $('playLauncherCards').classList.remove('hidden');
-        $('playUserLabel').textContent = `● @${auth.user.username}`;
+      const loggedIn = Boolean(auth?.user);
+      const userInitial = auth?.user?.username?.[0]?.toUpperCase() || '';
+
+      ['mobileUserBtn', 'desktopUserBtn'].forEach((id) => {
+        const btn = $(id);
+        btn.classList.toggle('logged-in', loggedIn);
+        btn.innerHTML = loggedIn
+          ? `${userInitial}<span class="user-online-dot"></span>`
+          : USER_ICON_SVG;
+      });
+
+      $('userAuthStatus').textContent = loggedIn ? 'Connected' : 'Signed out';
+      $('userSignedOutBox').classList.toggle('hidden', loggedIn);
+      $('userSignedInBox').classList.toggle('hidden', !loggedIn);
+      $('friendNeedLogin').classList.toggle('hidden', loggedIn);
+      $('friendFormBox').classList.toggle('hidden', !loggedIn);
+
+      if (loggedIn) {
+        $('sheetUserName').textContent = `@${auth.user.username}`;
+        $('rapidSepSub').textContent = `@${auth.user.username} · Lichess`;
         if (!$('lichessUserInput').value.trim()) $('lichessUserInput').value = auth.user.username;
       } else {
-        $('playLoginCard').classList.remove('hidden');
-        $('playLauncherCards').classList.add('hidden');
+        $('rapidSepSub').textContent = 'Online · Lichess';
       }
     }
 
@@ -2219,7 +2994,7 @@
           const tintHtml = (sqName === lastFrom || sqName === lastTo) ? `<div class="tint" style="background:rgba(247, 212, 64, 0.42)"></div>` : '';
           const legalHtml = legalTargets.has(sqName) ? (captureTargets.has(sqName) ? `<div class="legal-ring"></div>` : `<div class="legal-dot"></div>`) : '';
           const isKingCheck = inCheck && p && p.toLowerCase() === 'k' && ((turn === 'w' && p === 'K') || (turn === 'b' && p === 'k'));
-          html += `<div class="sq ${isLight ? 'light' : 'dark'}${lg.selectedSq === sqName ? ' selected' : ''}${isKingCheck ? ' in-check' : ''}${myTurn ? ' interactive' : ''}" data-sq="${sqName}">${tintHtml}${vc === 0 ? `<span class="coord-rank">${8 - r}</span>` : ''}${vr === 7 ? `<span class="coord-file">${files[f]}</span>` : ''}${p ? `<div class="piece">${PIECE_SVG[p]}</div>` : ''}${legalHtml}</div>`;
+          html += `<div class="sq ${isLight ? 'light' : 'dark'}${lg.selectedSq === sqName ? ' selected' : ''}${isKingCheck ? ' in-check' : ''}${myTurn ? ' interactive' : ''}" data-sq="${sqName}">${tintHtml}${state.showCoords && vc === 0 ? `<span class="coord-rank">${8 - r}</span>` : ''}${state.showCoords && vr === 7 ? `<span class="coord-file">${files[f]}</span>` : ''}${p ? `<div class="piece">${PIECE_SVG[p]}</div>` : ''}${legalHtml}</div>`;
         }
       }
 
@@ -2269,8 +3044,9 @@
       lg.resignConfirm = false;
       $('playFooter').classList.add('hidden');
       $('liveFinishedBox').classList.remove('hidden');
+      $('playActiveGame').classList.add('game-finished');
       const won = (winner === 'white' && lg.myColor === 'w') || (winner === 'black' && lg.myColor === 'b');
-      $('liveResultText').textContent = winner ? (won ? `Victory (${status})` : `Defeat (${status})`) : `Draw (${status})`;
+      $('liveResultText').textContent = winner ? (won ? `Victory · ${status}` : `Defeat · ${status}`) : `Draw · ${status}`;
       renderPlayBoardAndBars();
     }
 
@@ -2306,12 +3082,13 @@
       }
     }
 
-    async function startLocalBotGame() {
-      if (state.cancelSeek) { state.cancelSeek(); state.cancelSeek = null; }
+    async function startLocalBotGame(overrideElo = null, overrideColor = null) {
+      if (state.cancelSeek) { state.cancelSeek(); state.cancelSeek = null; syncPlayPresetUI(); $('seekStatus').textContent = ''; }
       stopLiveGameResources();
+      closeAllSheets();
 
-      const botElo = Number($('botEloSelect').value) || 1200;
-      const colorChoice = $('botColorSelect').value;
+      const botElo = Number(overrideElo || $('botEloSelect').value) || 1400;
+      const colorChoice = overrideColor || $('botColorSelect').value || 'w';
       const myColor = colorChoice === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : colorChoice;
       const myName = state.lichessAuth?.user?.username || 'You';
       const botName = `Maia ${botElo}`;
@@ -2326,6 +3103,7 @@
       state.flipped = myColor === 'b';
       $('playLobby').classList.add('hidden');
       $('playActiveGame').classList.remove('hidden');
+      $('playActiveGame').classList.remove('game-finished');
       $('liveFinishedBox').classList.add('hidden');
       state.mode = 'play';
       syncViews();
@@ -2403,8 +3181,9 @@
       if (lg.status !== 'started') {
         $('playFooter').classList.add('hidden');
         $('liveFinishedBox').classList.remove('hidden');
+        $('playActiveGame').classList.add('game-finished');
         const won = (lg.winner === 'white' && lg.myColor === 'w') || (lg.winner === 'black' && lg.myColor === 'b');
-        $('liveResultText').textContent = lg.winner ? (won ? `Victory (${lg.status})` : `Defeat (${lg.status})`) : `Draw (${lg.status})`;
+        $('liveResultText').textContent = lg.winner ? (won ? `Victory · ${lg.status}` : `Defeat · ${lg.status}`) : `Draw · ${lg.status}`;
         if (lg.clockTimer) { clearInterval(lg.clockTimer); lg.clockTimer = null; }
       }
       renderPlayBoardAndBars();
@@ -2413,7 +3192,8 @@
     function attachLiveBoardGame(gameId) {
       if (!state.lichessAuth?.token) return;
       if (state.liveGame?.id === gameId && state.liveGame.stopStream) return;
-      if (state.cancelSeek) { state.cancelSeek(); state.cancelSeek = null; $('seekStartBtn').textContent = 'Find opponent'; $('seekStatus').classList.add('hidden'); }
+      if (state.cancelSeek) { state.cancelSeek(); state.cancelSeek = null; syncPlayPresetUI(); $('seekStatus').textContent = ''; }
+      closeAllSheets();
       stopLiveGameResources();
 
       const myId = (state.lichessAuth.user?.id || state.lichessAuth.user?.username || '').toLowerCase();
@@ -2424,6 +3204,7 @@
       };
       $('playLobby').classList.add('hidden');
       $('playActiveGame').classList.remove('hidden');
+      $('playActiveGame').classList.remove('game-finished');
       $('liveFinishedBox').classList.add('hidden');
       state.mode = 'play';
       syncViews();
@@ -2445,13 +3226,76 @@
     }
 
     // Play Lobby Events
+    function beginLichessSeek(timeMin, increment, rated) {
+      if (!state.lichessAuth?.token) {
+        showToast('Sign in with Lichess to play online', '#7dd3fc');
+        startLichessLogin();
+        return;
+      }
+      if (state.cancelSeek) {
+        state.cancelSeek(); state.cancelSeek = null;
+        $('seekStartBtn').textContent = 'Find opponent';
+        $('seekStatus').textContent = '';
+        syncPlayPresetUI();
+        return;
+      }
+      closeAllSheets();
+      $('seekStartBtn').textContent = 'Cancel';
+      $('mainPlayBtn').textContent = `Cancel (${timeMin}+${increment})...`;
+      $('seekStatus').style.color = '#7dd3fc';
+      $('seekStatus').textContent = `Searching Lichess ${timeMin}+${increment}...`;
+      state.cancelSeek = startBoardSeek(state.lichessAuth.token, { timeMin, increment, rated }, {
+        onError(err) {
+          state.cancelSeek = null;
+          $('seekStartBtn').textContent = 'Find opponent';
+          syncPlayPresetUI();
+          $('seekStatus').style.color = '#ffa459';
+          $('seekStatus').textContent = `Lichess: ${err.message}`;
+        },
+        onClosed() {
+          state.cancelSeek = null;
+          $('seekStartBtn').textContent = 'Find opponent';
+          syncPlayPresetUI();
+          $('seekStatus').textContent = '';
+        },
+      });
+    }
+
+    document.querySelectorAll('.preset-tile').forEach((tile) => {
+      tile.addEventListener('click', () => {
+        if (tile.dataset.playKind === 'bot') {
+          state.playSelection = { kind: 'bot', elo: Number(tile.dataset.elo) };
+        } else {
+          state.playSelection = { kind: 'rapid', time: Number(tile.dataset.time), inc: Number(tile.dataset.inc) };
+        }
+        savePrefs({ playSelection: state.playSelection });
+        syncPlayPresetUI();
+      });
+    });
+
+    $('mainPlayBtn').addEventListener('click', () => {
+      if (state.cancelSeek) {
+        state.cancelSeek(); state.cancelSeek = null;
+        $('seekStartBtn').textContent = 'Find opponent';
+        $('seekStatus').textContent = '';
+        syncPlayPresetUI();
+        return;
+      }
+      const sel = state.playSelection || { kind: 'bot', elo: 1400 };
+      if (sel.kind === 'bot') {
+        startLocalBotGame(sel.elo, $('botColorSelect').value || 'w');
+      } else {
+        beginLichessSeek(sel.time, sel.inc, $('seekRatedCheck').checked);
+      }
+    });
+
     $('seekTcGrid').querySelectorAll('.tc-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         $('seekTcGrid').querySelectorAll('.tc-btn').forEach((b) => b.classList.remove('selected'));
         btn.classList.add('selected');
         selectedSeekTime = Number(btn.dataset.time);
         selectedSeekInc = Number(btn.dataset.inc);
-        savePrefs({ seekTime: selectedSeekTime, seekInc: selectedSeekInc });
+        savePrefs({ moreSeekTime: selectedSeekTime, moreSeekInc: selectedSeekInc });
       });
     });
     $('seekRatedCheck').addEventListener('change', () => savePrefs({ seekRated: $('seekRatedCheck').checked }));
@@ -2461,43 +3305,21 @@
     $('aiTcSelect').addEventListener('change', () => savePrefs({ aiTc: $('aiTcSelect').value }));
     $('botEloSelect').addEventListener('change', () => savePrefs({ botElo: Number($('botEloSelect').value) }));
     $('botColorSelect').addEventListener('change', () => savePrefs({ botColor: $('botColorSelect').value }));
-    $('playLocalBotBtn').addEventListener('click', startLocalBotGame);
+    $('playLocalBotBtn').addEventListener('click', () => startLocalBotGame());
 
-    $('playConnectLichessBtn').addEventListener('click', () => startLichessLogin());
-    $('lichessLogoutBtn').addEventListener('click', async () => {
+    $('sheetLoginBtn').addEventListener('click', () => startLichessLogin());
+    $('friendLoginBtn').addEventListener('click', () => startLichessLogin());
+    $('sheetLogoutBtn').addEventListener('click', async () => {
       if (state.stopLichessStream) state.stopLichessStream();
       state.stopLichessStream = null;
       await logoutLichess(state.lichessAuth?.token);
       state.lichessAuth = null;
       updateLichessAuthUI();
+      showToast('Signed out of Lichess');
     });
 
     $('seekStartBtn').addEventListener('click', () => {
-      if (!state.lichessAuth?.token) return startLichessLogin();
-      if (state.cancelSeek) {
-        state.cancelSeek(); state.cancelSeek = null;
-        $('seekStartBtn').textContent = 'Find opponent';
-        $('seekStatus').classList.add('hidden');
-        return;
-      }
-      const rated = $('seekRatedCheck').checked;
-      $('seekStartBtn').textContent = 'Cancel';
-      $('seekStatus').style.color = '#7dd3fc';
-      $('seekStatus').textContent = `Searching (${selectedSeekTime}+${selectedSeekInc})...`;
-      $('seekStatus').classList.remove('hidden');
-      state.cancelSeek = startBoardSeek(state.lichessAuth.token, { timeMin: selectedSeekTime, increment: selectedSeekInc, rated }, {
-        onError(err) {
-          state.cancelSeek = null;
-          $('seekStartBtn').textContent = 'Find opponent';
-          $('seekStatus').style.color = '#ffa459';
-          $('seekStatus').textContent = `Lichess: ${err.message}`;
-        },
-        onClosed() {
-          state.cancelSeek = null;
-          $('seekStartBtn').textContent = 'Find opponent';
-          $('seekStatus').classList.add('hidden');
-        },
-      });
+      beginLichessSeek(selectedSeekTime, selectedSeekInc, $('seekRatedCheck').checked);
     });
 
     $('sendChallengeBtn').addEventListener('click', async () => {
@@ -2665,9 +3487,123 @@
       return nums?.length ? (Number(nums[nums.length - 1].replace('.', '')) || 0) : 0;
     }
 
+    function speedIconSvg(speed) {
+      const s = (speed || '').toLowerCase();
+      if (s.includes('bullet') || s.includes('ultra')) {
+        return `<svg width="18" height="18" viewBox="0 0 24 24" fill="#e5a93c"><path d="M5 17l7-11 7 11H5z"/></svg>`;
+      }
+      if (s.includes('blitz')) {
+        return `<svg width="18" height="18" viewBox="0 0 24 24" fill="#f7c631"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12.5L13 2z"/></svg>`;
+      }
+      if (s.includes('rapid')) {
+        return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#81b64c" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 13l3-3M9.5 3h5"/></svg>`;
+      }
+      return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c49a6c" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`;
+    }
+
+    const STAR_BTN_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="12" r="9.5" fill="rgba(255,255,255,0.22)"/><path d="M12 5.4l1.95 4.05 4.45.6-3.25 3.1.8 4.4L12 15.4l-3.95 2.15.8-4.4-3.25-3.1 4.45-.6L12 5.4z"/></svg>`;
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function chesscomRefFromUrl(urlStr) {
+      const m = (urlStr || '').match(/game\/(live|daily)\/(\d+)/i);
+      if (!m) return { type: 'pgn' };
+      const kind = m[1].toLowerCase();
+      return { type: 'chesscom', ref: kind === 'daily' ? `daily/${m[2]}` : m[2] };
+    }
+
+    function renderChessComStyleList(containerEl, headEl, countEl, games, focusUser, source) {
+      if (!games.length) {
+        headEl.classList.add('hidden');
+        containerEl.innerHTML = '';
+        return;
+      }
+      headEl.classList.remove('hidden');
+      countEl.textContent = String(games.length);
+      const focusLower = (focusUser || '').toLowerCase();
+
+      containerEl.innerHTML = games.map((g, idx) => {
+        const playedBlack = focusLower && g.black.username.toLowerCase() === focusLower;
+        const opp = playedBlack ? g.white : g.black;
+        const mySide = playedBlack ? 'b' : 'w';
+        const dt = new Date(g.endTime * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        const mv = g.moves ? `${g.moves} moves · ` : '';
+
+        let outcome = 'draw';
+        if (source === 'chesscom') {
+          const wWin = g.white.result === 'win';
+          const bWin = g.black.result === 'win';
+          if (wWin) outcome = playedBlack ? 'loss' : 'win';
+          else if (bWin) outcome = playedBlack ? 'win' : 'loss';
+        } else {
+          if (g.result === '1–0') outcome = playedBlack ? 'loss' : 'win';
+          else if (g.result === '0–1') outcome = playedBlack ? 'win' : 'loss';
+        }
+        const resSym = outcome === 'win' ? '+' : outcome === 'loss' ? '−' : '=';
+
+        const gameRef = source === 'lichess' ? { type: 'lichess', id: g.id } : chesscomRefFromUrl(g.url);
+        const cacheKey = getGameCacheKey(gameRef, g.pgn);
+        const cachedAcc = getCachedAccuracy(cacheKey);
+        const displayAcc = cachedAcc
+          ? (playedBlack ? cachedAcc.bAcc : cachedAcc.wAcc)
+          : null;
+
+        const rightCol = displayAcc !== null
+          ? `<span class="game-acc-num">${Number(displayAcc).toFixed(1)}</span>`
+          : `<span class="game-star-btn">${STAR_BTN_SVG}</span>`;
+
+        const speed = source === 'lichess' ? g.speed : g.timeClass;
+        const oppInit = (opp.username?.[0] || '?').toUpperCase();
+        const eloStr = opp.rating ? `(${opp.rating})` : '';
+
+        return `
+          <button class="game-row" data-idx="${idx}">
+            <span class="game-speed">${speedIconSvg(speed)}</span>
+            <span class="game-avatar">${escapeHtml(oppInit)}<span class="game-side-dot ${mySide}"></span></span>
+            <span class="game-info">
+              <span class="game-opp-line">
+                <span class="game-opp-name">${escapeHtml(opp.username)}</span>
+                <span class="game-opp-elo">${eloStr}</span>
+              </span>
+              <span class="game-meta-line">${mv}${dt}</span>
+            </span>
+            <span class="game-res-badge ${outcome}">${resSym}</span>
+            <span class="game-acc-col">${rightCol}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function rerenderVisibleGamesList() {
+      if (state.cachedLichessGames.length) {
+        const clean = $('lichessUserInput').value.trim();
+        renderChessComStyleList($('lichessGamesList'), $('lichessListHead'), $('lichessListCount'), state.cachedLichessGames, clean, 'lichess');
+        $('lichessGamesList').querySelectorAll('.game-row').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const g = state.cachedLichessGames[Number(btn.dataset.idx)];
+            state.focusUsername = clean; state.playerAvatar = null;
+            reviewPgn(g.pgn, { focusUser: clean, autoFlip: true, gameRef: { type: 'lichess', id: g.id } });
+          });
+        });
+      }
+      if (state.cachedGames.length) {
+        const raw = $('chesscomUserInput').value.trim();
+        renderChessComStyleList($('chesscomGamesList'), $('chesscomListHead'), $('chesscomListCount'), state.cachedGames, raw, 'chesscom');
+        $('chesscomGamesList').querySelectorAll('.game-row').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const g = state.cachedGames[Number(btn.dataset.idx)];
+            reviewPgn(g.pgn, { focusUser: raw, gameRef: chesscomRefFromUrl(g.url) });
+          });
+        });
+      }
+    }
+
     async function loadLichessUser(username, autoAnalyzeLatest = false) {
       const clean = username.trim();
       if (!clean) {
+        $('lichessListHead').classList.add('hidden');
         $('lichessUserStatus').textContent = 'Enter a Lichess username to load recent games.';
         $('lichessGamesList').innerHTML = '';
         return false;
@@ -2677,20 +3613,14 @@
       try {
         const games = await fetchLichessUserGames(clean, { max: 15, token: state.lichessAuth?.token || null });
         state.cachedLichessGames = games;
-        if (!games.length) { $('lichessUserStatus').textContent = 'No games found.'; $('lichessGamesList').innerHTML = ''; return false; }
-        $('lichessUserStatus').textContent = `${games.length} recent games`;
-        $('lichessGamesList').innerHTML = games.map((g, idx) => {
-          const dt = new Date(g.endTime * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-          const mv = g.moves ? ` · ${g.moves} moves` : '';
-          return `<button class="game-item" data-idx="${idx}"><div class="game-players"><span>${g.white.username} vs ${g.black.username}</span><span class="game-sub">${g.speed} · ${g.result}${mv} · ${dt}</span></div><span class="review-tag">Analyze</span></button>`;
-        }).join('');
-        $('lichessGamesList').querySelectorAll('.game-item').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const g = state.cachedLichessGames[Number(btn.dataset.idx)];
-            state.focusUsername = clean; state.playerAvatar = null;
-            reviewPgn(g.pgn, { focusUser: clean, autoFlip: true, gameRef: { type: 'lichess', id: g.id } });
-          });
-        });
+        if (!games.length) {
+          $('lichessListHead').classList.add('hidden');
+          $('lichessUserStatus').textContent = 'No games found.';
+          $('lichessGamesList').innerHTML = '';
+          return false;
+        }
+        $('lichessUserStatus').textContent = '';
+        rerenderVisibleGamesList();
         if (state.mode === 'analyse' && state.analyseSub === 'picker') syncUrl();
         if (autoAnalyzeLatest && games[0]) {
           state.focusUsername = clean; state.playerAvatar = null;
@@ -2698,6 +3628,7 @@
         }
         return true;
       } catch (err) {
+        $('lichessListHead').classList.add('hidden');
         $('lichessUserStatus').textContent = err.message;
         return false;
       }
@@ -2738,6 +3669,7 @@
     async function loadChessComPlayer(username, autoAnalyzeLatest = false) {
       const raw = username.trim();
       if (!raw) {
+        $('chesscomListHead').classList.add('hidden');
         $('chesscomStatus').textContent = 'Enter a Chess.com username to load recent games.';
         $('chesscomGamesList').innerHTML = '';
         return false;
@@ -2754,34 +3686,23 @@
           data = await res.json();
           if (!res.ok) throw new Error(data.error || `Chess.com HTTP ${res.status}`);
         }
-        if (!data.games?.length) { $('chesscomStatus').textContent = 'No games found.'; $('chesscomGamesList').innerHTML = ''; return false; }
+        if (!data.games?.length) {
+          $('chesscomListHead').classList.add('hidden');
+          $('chesscomStatus').textContent = 'No games found.';
+          $('chesscomGamesList').innerHTML = '';
+          return false;
+        }
         state.playerAvatar = data.player?.avatar || null;
         state.cachedGames = data.games;
-        $('chesscomStatus').textContent = `${data.games.length} recent games`;
-        $('chesscomGamesList').innerHTML = data.games.map((g, idx) => {
-          const dt = new Date(g.endTime * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-          const score = g.white.result === 'win' ? '1–0' : g.black.result === 'win' ? '0–1' : '½–½';
-          const mv = g.moves ? ` · ${g.moves} moves` : '';
-          return `<button class="game-item" data-idx="${idx}"><div class="game-players"><span>${g.white.username} (${g.white.rating}) vs ${g.black.username} (${g.black.rating})</span><span class="game-sub">${g.timeClass} · ${score}${mv} · ${dt}</span></div><span class="review-tag">Analyze</span></button>`;
-        }).join('');
-        const chesscomRefFromUrl = (urlStr) => {
-          const m = (urlStr || '').match(/game\/(live|daily)\/(\d+)/i);
-          if (!m) return { type: 'pgn' };
-          const kind = m[1].toLowerCase();
-          return { type: 'chesscom', ref: kind === 'daily' ? `daily/${m[2]}` : m[2] };
-        };
-        $('chesscomGamesList').querySelectorAll('.game-item').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const g = state.cachedGames[Number(btn.dataset.idx)];
-            reviewPgn(g.pgn, { focusUser: raw, gameRef: chesscomRefFromUrl(g.url) });
-          });
-        });
+        $('chesscomStatus').textContent = '';
+        rerenderVisibleGamesList();
         if (state.mode === 'analyse' && state.analyseSub === 'picker') syncUrl();
         if (autoAnalyzeLatest && data.games[0]) {
           await reviewPgn(data.games[0].pgn, { focusUser: raw, gameRef: chesscomRefFromUrl(data.games[0].url) });
         }
         return true;
       } catch (err) {
+        $('chesscomListHead').classList.add('hidden');
         $('chesscomStatus').textContent = err.message;
         return false;
       }
