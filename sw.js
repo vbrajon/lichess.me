@@ -1,5 +1,5 @@
 // Service Worker for lichess.me PWA
-const CACHE_NAME = 'lichess-me-pwa-v8';
+const CACHE_NAME = 'lichess-me-pwa-v9';
 const APP_SHELL = [
   '/',
   '/index.html',

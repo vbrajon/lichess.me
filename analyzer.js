@@ -188,17 +188,21 @@ const PIECE_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 const CACHE_DB_NAME = 'lichess_me_analysis_cache';
 const CACHE_STORE = 'analyses';
 const INSIGHTS_STORE = 'insights';
+const ACC_INDEX_STORE = 'acc_index';
 const USER_GAMES_STORE = 'user_games';
-const USER_GAMES_MAX_USERS = 12;
+const USER_GAMES_MAX_USERS = 50;
 const CACHE_SCHEMA_VERSION = 7;
-const INSIGHTS_SCHEMA_VERSION = 1;
-const CACHE_MAX_GAMES = IS_IOS ? 400 : 1000;
-const ACC_INDEX_MAX = 5000;
-const INSIGHTS_MAX = 5000;
+const INSIGHTS_SCHEMA_VERSION = 2;
+const CACHE_MAX_GAMES = 5000;
+const ACC_INDEX_MAX = 50000;
+const ACC_LS_MIRROR_MAX = 2500;
+const INSIGHTS_MAX = 50000;
 const ACC_INDEX_KEY = 'lichess_me_acc_index_v7';
 const MEM_CACHE_MAX = 60;
 const MEM_CACHE = new Map();
 let insightsMemMap = null;
+let accDbHydrated = false;
+let accDbHydratePromise = null;
 
 function memCacheGet(key) {
   if (!key || !MEM_CACHE.has(key)) return null;
@@ -254,7 +258,7 @@ function readAccIndex() {
   return accIndexCache;
 }
 
-function writeAccIndex(idx) {
+function writeAccIndex(idx, updatedKey = null) {
   try {
     const entries = Object.entries(idx);
     if (entries.length > ACC_INDEX_MAX) {
@@ -262,8 +266,71 @@ function writeAccIndex(idx) {
       idx = Object.fromEntries(entries.slice(0, ACC_INDEX_MAX));
     }
     accIndexCache = idx;
-    localStorage.setItem(ACC_INDEX_KEY, JSON.stringify(idx));
+    // Mirror the newest ACC_LS_MIRROR_MAX entries in localStorage for instant 0ms cold-boot reads (well under 5MB quota)
+    const mirror = entries.length > ACC_LS_MIRROR_MAX
+      ? Object.fromEntries([...entries].sort((a, b) => (b[1].ts || 0) - (a[1].ts || 0)).slice(0, ACC_LS_MIRROR_MAX))
+      : idx;
+    localStorage.setItem(ACC_INDEX_KEY, JSON.stringify(mirror));
   } catch (_) {}
+  if (updatedKey && idx[updatedKey]) {
+    persistAccIndexEntry(updatedKey, idx[updatedKey]).catch(() => {});
+  }
+}
+
+async function persistAccIndexEntry(key, val) {
+  const db = await openCacheDb();
+  if (!db.objectStoreNames.contains(ACC_INDEX_STORE)) return;
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(ACC_INDEX_STORE, 'readwrite');
+    const store = tx.objectStore(ACC_INDEX_STORE);
+    store.put({ key, ts: val.ts || Date.now(), val });
+    const countReq = store.count();
+    countReq.onsuccess = () => {
+      const overflow = countReq.result - ACC_INDEX_MAX;
+      if (overflow > 0) {
+        let toDelete = overflow;
+        const curReq = store.index('ts').openCursor();
+        curReq.onsuccess = () => {
+          const cursor = curReq.result;
+          if (cursor && toDelete > 0) {
+            cursor.delete();
+            toDelete--;
+            cursor.continue();
+          }
+        };
+      }
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function hydrateAccIndexFromDb() {
+  if (accDbHydrated) return readAccIndex();
+  if (accDbHydratePromise) return accDbHydratePromise;
+  accDbHydratePromise = (async () => {
+    const idx = readAccIndex();
+    try {
+      const db = await openCacheDb();
+      if (!db.objectStoreNames.contains(ACC_INDEX_STORE)) { accDbHydrated = true; return idx; }
+      const all = await new Promise((resolve, reject) => {
+        const tx = db.transaction(ACC_INDEX_STORE, 'readonly');
+        const req = tx.objectStore(ACC_INDEX_STORE).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+      for (const rec of all) {
+        if (rec?.key && rec.val) {
+          const cur = idx[rec.key];
+          if (!cur || (rec.val.ts || 0) > (cur.ts || 0)) idx[rec.key] = rec.val;
+        }
+      }
+      accIndexCache = idx;
+    } catch (_) {}
+    accDbHydrated = true;
+    return idx;
+  })();
+  return accDbHydratePromise;
 }
 
 export function getCachedAccuracy(cacheKey) {
@@ -281,16 +348,62 @@ export function getRecentCachedIndex(limit = 30) {
     .slice(0, limit);
 }
 
+function computeEvalSwings(analysis) {
+  const arr = analysis?.whiteWinPct;
+  const res = analysis?.meta?.result;
+  if (!arr || arr.length < 4 || !res) return {};
+  let maxW = 50, minW = 50;
+  for (let i = 0; i < arr.length; i++) {
+    if (arr[i] > maxW) maxW = arr[i];
+    if (arr[i] < minW) minW = arr[i];
+  }
+  // Impulse blunder: blunder (winDrop >= 18) played in <= 3s while having >= 60s left on the clock
+  let impW = false, impB = false;
+  const moves = analysis?.moves;
+  const positions = analysis?.positions;
+  if (Array.isArray(moves) && Array.isArray(positions)) {
+    for (let i = 0; i < moves.length; i++) {
+      const m = moves[i];
+      if (!m || m.winDrop < 18) continue;
+      const clkBefore = positions[i]?.clocks?.[m.side];
+      const clkAfter = positions[i + 1]?.clocks?.[m.side];
+      if (Number.isFinite(clkBefore) && Number.isFinite(clkAfter) && clkBefore >= 60) {
+        const spent = clkBefore - clkAfter;
+        if (spent >= 0 && spent <= 3.2) {
+          if (m.side === 'w') impW = true; else impB = true;
+        }
+      }
+    }
+  }
+  return {
+    hadWinW: maxW >= 82,
+    hadWinB: minW <= 18,
+    evColW: res === '0-1' && maxW >= 82,
+    evColB: res === '1-0' && minW <= 18,
+    evComW: res === '1-0' && minW <= 18,
+    evComB: res === '0-1' && maxW >= 82,
+    impW,
+    impB,
+  };
+}
+
 export function markAnalysisOpened(cacheKey, analysis = null) {
   if (!cacheKey) return;
   const idx = readAccIndex();
   const prev = idx[cacheKey] || {};
   const now = Date.now();
+  const ph = analysis?.summary?.phases;
+  const phW = ph ? [ph.opening?.w ?? null, ph.middlegame?.w ?? null, ph.endgame?.w ?? null] : null;
+  const phB = ph ? [ph.opening?.b ?? null, ph.middlegame?.b ?? null, ph.endgame?.b ?? null] : null;
+  const sw = analysis ? computeEvalSwings(analysis) : {};
   idx[cacheKey] = {
     ...prev,
     ...(analysis ? {
       wAcc: Math.round(analysis.summary.whiteAccuracy * 10) / 10,
       bAcc: Math.round(analysis.summary.blackAccuracy * 10) / 10,
+      ...(phW ? { phW } : {}),
+      ...(phB ? { phB } : {}),
+      ...sw,
       white: analysis.meta.white || 'White',
       black: analysis.meta.black || 'Black',
       whiteElo: analysis.meta.whiteElo || 0,
@@ -302,7 +415,7 @@ export function markAnalysisOpened(cacheKey, analysis = null) {
     openedAt: now,
     ts: prev.ts || now,
   };
-  writeAccIndex(idx);
+  writeAccIndex(idx, cacheKey);
 }
 
 let sharedDbPromise = null;
@@ -310,7 +423,7 @@ function openCacheDb() {
   if (sharedDbPromise) return sharedDbPromise;
   sharedDbPromise = new Promise((resolve, reject) => {
     if (!('indexedDB' in window)) return reject(new Error('No IndexedDB'));
-    const req = indexedDB.open(CACHE_DB_NAME, 3);
+    const req = indexedDB.open(CACHE_DB_NAME, 4);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(CACHE_STORE)) {
@@ -320,6 +433,10 @@ function openCacheDb() {
       if (!db.objectStoreNames.contains(INSIGHTS_STORE)) {
         const iStore = db.createObjectStore(INSIGHTS_STORE, { keyPath: 'key' });
         iStore.createIndex('ts', 'ts', { unique: false });
+      }
+      if (!db.objectStoreNames.contains(ACC_INDEX_STORE)) {
+        const aStore = db.createObjectStore(ACC_INDEX_STORE, { keyPath: 'key' });
+        aStore.createIndex('ts', 'ts', { unique: false });
       }
       if (!db.objectStoreNames.contains(USER_GAMES_STORE)) {
         const uStore = db.createObjectStore(USER_GAMES_STORE, { keyPath: 'key' });
@@ -435,9 +552,16 @@ export async function saveCachedAnalysis(cacheKey, analysis, { opened = false } 
   const idx = readAccIndex();
   const prev = idx[cacheKey] || {};
   const wasOpened = Boolean(prev.opened || opened);
+  const ph = analysis.summary.phases;
+  const phW = ph ? [ph.opening?.w ?? null, ph.middlegame?.w ?? null, ph.endgame?.w ?? null] : null;
+  const phB = ph ? [ph.opening?.b ?? null, ph.middlegame?.b ?? null, ph.endgame?.b ?? null] : null;
+  const sw = computeEvalSwings(analysis);
   idx[cacheKey] = {
     wAcc: Math.round(analysis.summary.whiteAccuracy * 10) / 10,
     bAcc: Math.round(analysis.summary.blackAccuracy * 10) / 10,
+    ...(phW ? { phW } : {}),
+    ...(phB ? { phB } : {}),
+    ...sw,
     white: analysis.meta.white || 'White',
     black: analysis.meta.black || 'Black',
     whiteElo: analysis.meta.whiteElo || 0,
@@ -448,7 +572,7 @@ export async function saveCachedAnalysis(cacheKey, analysis, { opened = false } 
     openedAt: opened ? now : (prev.openedAt || 0),
     ts: now,
   };
-  writeAccIndex(idx);
+  writeAccIndex(idx, cacheKey);
 
   try {
     const db = await openCacheDb();
@@ -642,6 +766,8 @@ export async function saveCachedUserGames(source, username, { games = [], exhaus
 export async function clearAnalysisCache() {
   MEM_CACHE.clear();
   accIndexCache = {};
+  accDbHydrated = false;
+  accDbHydratePromise = null;
   if (insightsMemMap) insightsMemMap.clear();
   try {
     localStorage.removeItem(ACC_INDEX_KEY);
@@ -651,6 +777,7 @@ export async function clearAnalysisCache() {
     const db = await openCacheDb();
     const stores = [CACHE_STORE];
     if (db.objectStoreNames.contains(INSIGHTS_STORE)) stores.push(INSIGHTS_STORE);
+    if (db.objectStoreNames.contains(ACC_INDEX_STORE)) stores.push(ACC_INDEX_STORE);
     if (db.objectStoreNames.contains(USER_GAMES_STORE)) stores.push(USER_GAMES_STORE);
     await new Promise((resolve, reject) => {
       const tx = db.transaction(stores, 'readwrite');
@@ -1503,11 +1630,14 @@ export function extractGameInsights(pgnText, mySide = 'w', outcome = 'draw') {
   const isW = mySide === 'w';
   const replay = new Chess();
   const bookPositions = [{ fen: replay.fen() }];
-  let myCastled = false;
+  let myCastled = null;
+  let oppCastled = null;
   let queensOffPly = null;
   let endgameStartPly = null;
+  let endgameKind = null;
   let maxMyLead = 0;
   let maxOppLead = 0;
+  let lastDiff = 0;
   let structure = 'semi-open';
   let plies = 0;
 
@@ -1517,12 +1647,21 @@ export function extractGameInsights(pgnText, mySide = 'w', outcome = 'draw') {
     if (!mv) break;
     plies++;
     if (plies <= 20) bookPositions.push({ fen: replay.fen() });
-    if (mv.color === mySide && (mv.san === 'O-O' || mv.san === 'O-O-O')) myCastled = true;
+    if (mv.san === 'O-O' || mv.san === 'O-O-O') {
+      if (mv.color === mySide && !myCastled) myCastled = mv.san;
+      if (mv.color !== mySide && !oppCastled) oppCastled = mv.san;
+    }
+
+    // Record persistent material lead only when the previous move was NOT mid-exchange (i.e., current move is quiet)
+    if (!mv.captured && plies >= 6) {
+      if (lastDiff > maxMyLead) maxMyLead = lastDiff;
+      if (-lastDiff > maxOppLead) maxOppLead = -lastDiff;
+    }
 
     const sampleStruct = plies === 24;
-    if (mv.captured || sampleStruct || i === tokens.length - 1) {
+    if (mv.captured || mv.promotion || sampleStruct || i === tokens.length - 1) {
       const b = replay.board();
-      let wMat = 0, bMat = 0, nonPawn = 0, wQ = 0, bQ = 0;
+      let wMat = 0, bMat = 0, nonPawn = 0, qCnt = 0, rCnt = 0, mCnt = 0;
       let fpW, fpB, pGrid;
       if (sampleStruct) {
         fpW = new Uint8Array(8);
@@ -1536,18 +1675,25 @@ export function extractGameInsights(pgnText, mySide = 'w', outcome = 'draw') {
           const v = PIECE_VAL[sq.type];
           if (sq.color === 'w') wMat += v; else bMat += v;
           if (sq.type !== 'p') nonPawn += v;
-          if (sq.type === 'q') { if (sq.color === 'w') wQ++; else bQ++; }
+          if (sq.type === 'q') qCnt++;
+          else if (sq.type === 'r') rCnt++;
+          else if (sq.type === 'b' || sq.type === 'n') mCnt++;
           if (sampleStruct && sq.type === 'p') {
             if (sq.color === 'w') fpW[f]++; else fpB[f]++;
             pGrid.set(`${f},${7 - r}`, sq.color);
           }
         }
       }
-      const myDiff = isW ? (wMat - bMat) : (bMat - wMat);
-      if (myDiff > maxMyLead) maxMyLead = myDiff;
-      if (-myDiff > maxOppLead) maxOppLead = -myDiff;
-      if (queensOffPly === null && wQ === 0 && bQ === 0) queensOffPly = plies;
-      if (endgameStartPly === null && nonPawn <= 26) endgameStartPly = plies;
+      lastDiff = isW ? (wMat - bMat) : (bMat - wMat);
+      if (queensOffPly === null && qCnt === 0) queensOffPly = plies;
+      if (endgameStartPly === null && nonPawn <= 26) {
+        endgameStartPly = plies;
+        if (nonPawn === 0) endgameKind = 'pawn';
+        else if (qCnt > 0) endgameKind = 'queen';
+        else if (rCnt > 0 && mCnt === 0) endgameKind = 'rook';
+        else if (rCnt === 0 && mCnt > 0) endgameKind = 'minor';
+        else endgameKind = 'rook';
+      }
 
       if (sampleStruct) {
         let locked = 0;
@@ -1572,9 +1718,11 @@ export function extractGameInsights(pgnText, mySide = 'w', outcome = 'draw') {
   const fullMoves = Math.ceil(plies / 2);
   const endgamePlies = endgameStartPly ? (plies - endgameStartPly) : 0;
   const decidedIn = fullMoves < 20 ? 'early' : (endgamePlies >= 12 || fullMoves >= 44) ? 'endgame' : 'mid';
+  if (endgamePlies < 8) endgameKind = null;
 
-  // Clocks -> Zeitnot (<30s on mySide for >=2min base time controls)
+  // Clocks -> Zeitnot (<30s) & Opening clock pace (% of base clock spent by move 10) for >=2min base time controls
   let zeitnot = false;
+  let earlyClockPct = null;
   const tcMatch = pgnText.match(/\[TimeControl "(\d+)/);
   const baseSec = tcMatch ? Number(tcMatch[1]) : null;
   if (baseSec && baseSec >= 120) {
@@ -1585,7 +1733,12 @@ export function extractGameInsights(pgnText, mySide = 'w', outcome = 'draw') {
       const side = idx % 2 === 0 ? 'w' : 'b';
       if (side === mySide) {
         const sec = parseClkSeconds(m[1]);
-        if (sec !== null && sec < 30) { zeitnot = true; break; }
+        if (sec !== null) {
+          if (sec < 30) zeitnot = true;
+          if (Math.floor(idx / 2) === 9 && earlyClockPct === null && sec <= baseSec) {
+            earlyClockPct = Math.round(((baseSec - sec) / baseSec) * 100);
+          }
+        }
       }
       idx++;
     }
@@ -1602,7 +1755,11 @@ export function extractGameInsights(pgnText, mySide = 'w', outcome = 'draw') {
     fullMoves,
     decidedIn,
     structure,
+    endgameKind,
+    earlyClockPct,
     zeitnot,
+    oppCastle: Boolean(myCastled && oppCastled && myCastled !== oppCastled),
+    castledQSide: myCastled === 'O-O-O',
     uncastled: !myCastled && fullMoves >= 16,
     earlyQueenTrade: queensOffPly !== null && queensOffPly <= 24,
     collapse: outcome === 'loss' && maxMyLead >= 5,

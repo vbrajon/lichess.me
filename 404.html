@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>lichess.me</title>
+  <script>
+    (function () {
+      try {
+        var full = window.location.pathname + window.location.search + window.location.hash;
+        sessionStorage.setItem('lichess_me_spa_redirect', full);
+      } catch (_) {}
+      window.location.replace('/');
+    })();
+  </script>
+</head>
+<body style="background:#1d1b18"></body>
+</html>

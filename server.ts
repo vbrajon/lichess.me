@@ -275,6 +275,13 @@ Bun.serve({
       return new Response(file, { headers });
     }
 
+    // SPA pretty URL fallback (/@user, /c/user, /XJMBux0m, /c/174514605752, /local, /analyze, /fen, /pgn)
+    if (!/\.[a-z0-9]{2,5}$/i.test(pathname)) {
+      return new Response(Bun.file(join(ROOT, 'index.html')), {
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      });
+    }
+
     return new Response('Not found', { status: 404 });
   },
 });

@@ -29,7 +29,7 @@ async function sha256Base64Url(input) {
 }
 
 export function getRedirectUri() {
-  return `${window.location.origin}${window.location.pathname}`;
+  return `${window.location.origin}/`;
 }
 
 export function getSavedLichessAuth() {
