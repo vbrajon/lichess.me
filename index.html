@@ -887,8 +887,34 @@
       font-size: 0.75rem;
       font-weight: 700;
     }
-    .ins-score-line { color: var(--text); }
+    .ins-score-line { color: var(--text); display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .ins-score-sub { color: var(--text-muted); font-weight: 600; font-size: 0.71rem; }
+    .ins-acc-pill {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 1px 6px; border-radius: 99px;
+      background: rgba(129, 182, 76, 0.16); border: 1px solid rgba(129, 182, 76, 0.35);
+      color: #b7e486; font-size: 0.68rem; font-weight: 800;
+    }
+    .ins-acc-row {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 0.69rem; font-weight: 700; color: var(--text-muted);
+    }
+    .ins-acc-bar {
+      flex: 1; height: 4px; border-radius: 99px;
+      background: rgba(255, 255, 255, 0.08); overflow: hidden; min-width: 48px;
+    }
+    .ins-acc-fill {
+      height: 100%; background: var(--green); border-radius: 99px;
+      transition: width 0.2s ease-out;
+    }
+    .ins-pause-btn {
+      padding: 2px 7px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--bg-card); color: var(--text); font: inherit;
+      font-size: 0.66rem; font-weight: 700; cursor: pointer; flex-shrink: 0;
+    }
+    .ins-pause-btn:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+    .ins-op-main { display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; }
+    .ins-op-sub { font-size: 0.62rem; font-weight: 700; color: var(--text-muted); }
     .ins-chips {
       display: flex;
       flex-wrap: wrap;
@@ -941,9 +967,9 @@
       position: relative;
       overflow: hidden;
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 4px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 2px;
       padding: 5px 7px;
       border-radius: 6px;
       border: 1px solid var(--border);
@@ -2523,6 +2549,8 @@
       lichessPager: { user: '', loading: false, exhausted: false },
       chesscomPager: { user: '', archives: [], archiveIdx: -1, buffer: [], loading: false, exhausted: false },
       bgQueueToken: 0,
+      bgAccPaused: false,
+      bgAccRunning: false,
       lichessFriends: [],
       needFollowReauth: false,
       lichessAuth: null,
@@ -4055,6 +4083,7 @@
 
     function cancelBgAccuracyQueue() {
       state.bgQueueToken++;
+      state.bgAccRunning = false;
     }
 
     // --- Engine (deduped single in-flight promise, non-blocking GPU detection) ---
@@ -5001,22 +5030,36 @@
       containerEl.innerHTML = html;
     }
 
-    // Background Auto-Accuracy Queue: scores visible/near-visible games cleanly without flooding GPU on fast scroll
-    const BG_ACC_BATCH = IS_IOS ? 15 : 40;
-    async function queueBackgroundAccuracies(games, focusUser, source, startIdx = 0, maxToScore = BG_ACC_BATCH) {
+    // Background Auto-Accuracy Queue: scores all games in the active selection (visible rows first!), works on Desktop & Mobile with Pause/Resume
+    async function queueBackgroundAccuracies(games, focusUser, source, startIdx = 0) {
+      if (state.bgAccPaused) return;
       const myToken = ++state.bgQueueToken;
       const listEl = source === 'lichess' ? $('lichessGamesList') : $('chesscomGamesList');
       const focusLower = (focusUser || '').toLowerCase();
 
       const pending = [];
-      for (let i = startIdx; i < games.length && pending.length < maxToScore; i++) {
+      const seenIdx = new Set();
+      const pushIfMissing = (i) => {
+        if (i < 0 || i >= games.length || seenIdx.has(i)) return;
+        seenIdx.add(i);
         const g = games[i];
         const gameRef = source === 'lichess' ? { type: 'lichess', id: g.id } : chesscomRefFromUrl(g.url);
         const cacheKey = getGameCacheKey(gameRef, g.pgn);
-        if (!cacheKey || getCachedAccuracy(cacheKey)) continue;
+        if (!cacheKey || getCachedAccuracy(cacheKey)) return;
         pending.push({ idx: i, g, gameRef, cacheKey });
+      };
+      // Prioritize visible viewport rows first, then wrap around so every game in the selection gets scored
+      for (let i = startIdx; i < games.length; i++) pushIfMissing(i);
+      for (let i = 0; i < startIdx; i++) pushIfMissing(i);
+
+      if (!pending.length) {
+        state.bgAccRunning = false;
+        if (state.filters[source]?.open) renderInsightsDrawer(source);
+        return;
       }
-      if (!pending.length) return;
+
+      state.bgAccRunning = true;
+      if (state.filters[source]?.open) renderInsightsDrawer(source);
 
       // Show immediate spinner on first pending row while model warms up
       const firstAccCol = listEl.querySelector(`.game-row[data-idx="${pending[0].idx}"] .game-acc-col`);
@@ -5026,39 +5069,54 @@
       try {
         session = await ensureSession();
       } catch {
+        state.bgAccRunning = false;
         if (firstAccCol) firstAccCol.innerHTML = `<span class="game-star-btn">${STAR_BTN_SVG}</span>`;
+        if (state.filters[source]?.open) renderInsightsDrawer(source);
         return;
       }
 
-      for (const item of pending) {
-        if (state.bgQueueToken !== myToken) return;
-        if (state.mode !== 'analyse' || state.analyseSub !== 'picker' || state.sourceTab !== source) return;
+      let lastInsDrawAt = performance.now();
+      try {
+        for (const item of pending) {
+          if (state.bgQueueToken !== myToken || state.bgAccPaused) return;
+          if (state.mode !== 'analyse' || state.analyseSub !== 'picker' || state.sourceTab !== source) return;
 
-        const row = listEl.querySelector(`.game-row[data-idx="${item.idx}"]`);
-        const accCol = row?.querySelector('.game-acc-col');
-        if (accCol) accCol.innerHTML = `<span class="acc-spin"></span>`;
+          const row = listEl.querySelector(`.game-row[data-idx="${item.idx}"]`);
+          const accCol = row?.querySelector('.game-acc-col');
+          if (accCol) accCol.innerHTML = `<span class="acc-spin"></span>`;
 
-        try {
-          const wElo = item.g.white?.rating || 1200;
-          const bElo = item.g.black?.rating || 1200;
-          const avgElo = Math.max(600, Math.min(2600, Math.round((wElo + bElo) / 2)));
-          const analysis = await analyzeGame(session, item.g.pgn, avgElo, {
-            shouldAbort: () => state.bgQueueToken !== myToken,
-          });
-          if (state.bgQueueToken !== myToken) {
+          try {
+            const wElo = item.g.white?.rating || 1200;
+            const bElo = item.g.black?.rating || 1200;
+            const avgElo = Math.max(600, Math.min(2600, Math.round((wElo + bElo) / 2)));
+            const analysis = await analyzeGame(session, item.g.pgn, avgElo, {
+              shouldAbort: () => state.bgQueueToken !== myToken || state.bgAccPaused,
+            });
             await saveCachedAnalysis(item.cacheKey, analysis);
-            return;
-          }
-          await saveCachedAnalysis(item.cacheKey, analysis);
-          const playedBlack = focusLower && item.g.black.username.toLowerCase() === focusLower;
-          const accVal = playedBlack ? analysis.summary.blackAccuracy : analysis.summary.whiteAccuracy;
-          if (accCol) accCol.innerHTML = `<span class="game-acc-num">${accVal.toFixed(1)}</span>`;
-        } catch (err) {
-          if (accCol) accCol.innerHTML = `<span class="game-star-btn">${STAR_BTN_SVG}</span>`;
-          if (err?.name === 'AbortError') return;
-        }
+            if (state.bgQueueToken !== myToken || state.bgAccPaused) return;
+            const playedBlack = focusLower && item.g.black.username.toLowerCase() === focusLower;
+            const accVal = playedBlack ? analysis.summary.blackAccuracy : analysis.summary.whiteAccuracy;
+            if (accCol) accCol.innerHTML = `<span class="game-acc-num">${accVal.toFixed(1)}</span>`;
 
-        await new Promise((r) => setTimeout(r, IS_IOS ? 90 : 35));
+            if (state.filters[source]?.open) {
+              const now = performance.now();
+              if (now - lastInsDrawAt >= 420) {
+                lastInsDrawAt = now;
+                renderInsightsDrawer(source);
+              }
+            }
+          } catch (err) {
+            if (accCol) accCol.innerHTML = `<span class="game-star-btn">${STAR_BTN_SVG}</span>`;
+            if (err?.name === 'AbortError') return;
+          }
+
+          await new Promise((r) => setTimeout(r, IS_IOS ? 45 : 15));
+        }
+      } finally {
+        if (state.bgQueueToken === myToken) {
+          state.bgAccRunning = false;
+          if (state.filters[source]?.open) renderInsightsDrawer(source);
+        }
       }
     }
 
@@ -5244,6 +5302,7 @@
       }
 
       let wins = 0, losses = 0, draws = 0;
+      let accSum = 0, accCount = 0;
       const opW = new Map(), opB = new Map();
       const phases = { early: { n: 0, pts: 0 }, mid: { n: 0, pts: 0 }, endgame: { n: 0, pts: 0 } };
       const sig = {
@@ -5257,14 +5316,21 @@
         const pts = outcome === 'win' ? 1 : outcome === 'draw' ? 0.5 : 0;
         if (outcome === 'win') wins++; else if (outcome === 'loss') losses++; else draws++;
 
+        const gameRef = source === 'lichess' ? { type: 'lichess', id: g.id } : chesscomRefFromUrl(g.url);
+        const ck = getGameCacheKey(gameRef, g.pgn);
+        const cachedAcc = ck ? getCachedAccuracy(ck) : null;
+        const myAcc = cachedAcc ? (mySide === 'b' ? cachedAcc.bAcc : cachedAcc.wAcc) : null;
+        if (Number.isFinite(myAcc)) { accSum += myAcc; accCount++; }
+
         const ins = g._ins;
         if (!ins) continue;
 
         const map = mySide === 'w' ? opW : opB;
         const fam = ins.openingFamily || 'Other';
-        if (!map.has(fam)) map.set(fam, { family: fam, n: 0, pts: 0 });
+        if (!map.has(fam)) map.set(fam, { family: fam, n: 0, pts: 0, accSum: 0, accN: 0 });
         const rec = map.get(fam);
         rec.n++; rec.pts += pts;
+        if (Number.isFinite(myAcc)) { rec.accSum += myAcc; rec.accN++; }
 
         if (phases[ins.decidedIn]) { phases[ins.decidedIn].n++; phases[ins.decidedIn].pts += pts; }
         if (ins.zeitnot) { sig.zeitnot.n++; sig.zeitnot.pts += pts; }
@@ -5276,6 +5342,7 @@
       }
 
       const overallPct = Math.round(((wins + 0.5 * draws) / base.length) * 1000) / 10;
+      const avgAcc = accCount ? (accSum / accCount) : null;
       const scoreColor = (pct) => pct >= 54 ? '#81b64c' : pct >= 48 ? '#f7c631' : '#fa412d';
 
       const topOps = (map, side) => [...map.values()]
@@ -5286,10 +5353,14 @@
           const pct = Math.round((r.pts / r.n) * 100);
           const col = scoreColor(pct);
           const isAct = f.opening && f.opening.side === side && f.opening.family === r.family;
+          const opAccStr = r.accN ? `Acc ${(r.accSum / r.accN).toFixed(1)}` : '';
           return `
-            <button type="button" class="ins-op-btn ${isAct ? 'active' : ''}" data-ins-op-side="${side}" data-ins-op-fam="${escapeHtml(r.family)}" title="${escapeHtml(r.family)} · ${pct}% (${r.n} games)">
-              <span class="ins-op-name">${escapeHtml(r.family)}</span>
-              <span class="ins-op-stat" style="color:${col}">${pct}% · ${r.n}</span>
+            <button type="button" class="ins-op-btn ${isAct ? 'active' : ''}" data-ins-op-side="${side}" data-ins-op-fam="${escapeHtml(r.family)}" title="${escapeHtml(r.family)} · ${pct}% (${r.n} games)${opAccStr ? ` · ${opAccStr}` : ''}">
+              <span class="ins-op-main">
+                <span class="ins-op-name">${escapeHtml(r.family)}</span>
+                <span class="ins-op-stat" style="color:${col}">${pct}% · ${r.n}</span>
+              </span>
+              ${opAccStr ? `<span class="ins-op-sub">${opAccStr}</span>` : ''}
               <span class="ins-op-bar" style="width:${Math.max(8, pct)}%;background:${col}"></span>
             </button>
           `;
@@ -5313,12 +5384,23 @@
       }
 
       const tcLabel = f.tcs.size ? [...f.tcs].map((t) => t[0].toUpperCase() + t.slice(1)).join('+') : 'All';
+      const accPctDone = base.length ? Math.round((accCount / base.length) * 100) : 100;
 
       drawer.innerHTML = `
         <div class="ins-head">
-          <span class="ins-score-line">${base.length} ${tcLabel} · <b style="color:${scoreColor(overallPct)}">${overallPct.toFixed(1)}%</b></span>
+          <span class="ins-score-line">
+            <span>${base.length} ${tcLabel} · <b style="color:${scoreColor(overallPct)}">${overallPct.toFixed(1)}%</b></span>
+            ${avgAcc !== null ? `<span class="ins-acc-pill">Acc ${avgAcc.toFixed(1)}</span>` : ''}
+          </span>
           <span class="ins-score-sub">${wins}W · ${losses}L · ${draws}D</span>
         </div>
+        ${accCount < base.length ? `
+          <div class="ins-acc-row">
+            <span>${state.bgAccPaused ? 'Paused' : 'Scoring'} ${accCount}/${base.length}</span>
+            <div class="ins-acc-bar"><div class="ins-acc-fill" style="width:${accPctDone}%"></div></div>
+            <button type="button" class="ins-pause-btn" data-ins-acc-toggle="1">${state.bgAccPaused ? 'Resume' : 'Pause'}</button>
+          </div>
+        ` : ''}
         ${chips.length ? `
           <div class="ins-chips">
             ${chips.map((c) => `<button type="button" class="ins-chip ${c.tone} ${f.tag === c.key ? 'active' : ''}" data-ins-tag="${c.key}">${c.label}</button>`).join('')}
@@ -5346,6 +5428,16 @@
           }).join('')}
         </div>
       `;
+
+      const accToggleBtn = drawer.querySelector('[data-ins-acc-toggle]');
+      if (accToggleBtn) {
+        accToggleBtn.addEventListener('click', () => {
+          state.bgAccPaused = !state.bgAccPaused;
+          if (state.bgAccPaused) cancelBgAccuracyQueue();
+          else scheduleVisibleAccuracyQueue(source);
+          renderInsightsDrawer(source);
+        });
+      }
 
       drawer.querySelectorAll('[data-ins-op-fam]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -5462,7 +5554,10 @@
         const f = state.filters[source];
         f.open = !f.open;
         syncFilterToolbarUI(source);
-        if (f.open) ensureInsightsScanned(source);
+        if (f.open) {
+          ensureInsightsScanned(source);
+          if (!state.bgAccPaused && !state.bgAccRunning) scheduleVisibleAccuracyQueue(source);
+        }
       });
       $(`${source}ActiveFilterBtn`).addEventListener('click', () => {
         const f = state.filters[source];
@@ -5636,7 +5731,7 @@
           state.focusUsername = clean; state.playerAvatar = null;
           await reviewPgn(games[0].pgn, { focusUser: clean, autoFlip: true, gameRef: { type: 'lichess', id: games[0].id } });
         } else {
-          queueBackgroundAccuracies(state.displayedLichessGames, clean, 'lichess', 0, BG_ACC_BATCH);
+          queueBackgroundAccuracies(state.displayedLichessGames, clean, 'lichess', 0);
         }
         return true;
       } catch (err) {
@@ -5774,7 +5869,7 @@
         if (autoAnalyzeLatest && data.games[0]) {
           await reviewPgn(data.games[0].pgn, { focusUser: raw, gameRef: chesscomRefFromUrl(data.games[0].url) });
         } else {
-          queueBackgroundAccuracies(state.displayedGames, raw, 'chesscom', 0, BG_ACC_BATCH);
+          queueBackgroundAccuracies(state.displayedGames, raw, 'chesscom', 0);
         }
         return true;
       } catch (err) {
@@ -5966,7 +6061,7 @@
             break;
           }
         }
-        queueBackgroundAccuracies(games, user, source, firstVisIdx, BG_ACC_BATCH);
+        queueBackgroundAccuracies(games, user, source, firstVisIdx);
       }, 280);
     }
 

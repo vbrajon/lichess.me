@@ -1235,8 +1235,7 @@ export async function analyzeGame(session, pgnText, targetElo = 1200, { shouldAb
 
   const P = positions.length;
   const N = verboseMoves.length;
-  // Single pass on mobile/iOS keeps peak memory & latency minimal
-  const dualPass = !IS_MOBILE && targetElo !== 2600;
+  // Single pass at 2600 Elo (~2x faster everywhere, zero wasted GPU pass)
   // Smaller chunks for abortable background queue so foreground clicks preempt in <30ms
   const chunkSize = IS_IOS ? 8 : IS_MOBILE ? 16 : (shouldAbort ? 32 : 64);
 
@@ -1250,9 +1249,8 @@ export async function analyzeGame(session, pgnText, targetElo = 1200, { shouldAb
 
   const whiteWinPct = new Float32Array(P);
   const strongPolicies = new Array(P);
-  const humanPolicies = new Array(N);
 
-  // Pass A: Strong evaluation (2600 Elo) in memory-safe chunks
+  // Single Pass: Strong evaluation (2600 Elo) in memory-safe chunks
   for (let start = 0; start < P; start += chunkSize) {
     checkAbort();
     const len = Math.min(chunkSize, P - start);
@@ -1290,29 +1288,6 @@ export async function analyzeGame(session, pgnText, targetElo = 1200, { shouldAb
     disposeTensors(feeds);
     disposeTensors(out);
     if (IS_MOBILE || shouldAbort) await new Promise((r) => setTimeout(r, 0));
-  }
-
-  // Pass B (Desktop only): Human probability at player's Elo
-  if (dualPass) {
-    for (let start = 0; start < N; start += chunkSize) {
-      checkAbort();
-      const len = Math.min(chunkSize, N - start);
-      const slice = boardTokens.subarray(start * 64 * 12, (start + len) * 64 * 12);
-      const elos = new Float32Array(len).fill(targetElo);
-      const feeds = {
-        tokens: new ort.Tensor('float32', new Float32Array(slice), [len, 64, 12]),
-        elo_self: new ort.Tensor('float32', elos, [len]),
-        elo_oppo: new ort.Tensor('float32', new Float32Array(elos), [len]),
-      };
-      const out = await runSessionLocked(session, feeds);
-      const lm = out.logits_move.data;
-      for (let j = 0; j < len; j++) {
-        humanPolicies[start + j] = maskedTopMoves(lm, j * 4352, positions[start + j].legalMoves, 3);
-      }
-      disposeTensors(feeds);
-      disposeTensors(out);
-      if (shouldAbort) await new Promise((r) => setTimeout(r, 0));
-    }
   }
 
   const winDrops = new Float32Array(N);
@@ -1355,10 +1330,9 @@ export async function analyzeGame(session, pgnText, targetElo = 1200, { shouldAb
     const oppBlunderedNext = (i + 1 < N) && winDrops[i + 1] >= 12.0;
 
     const strongPolicy = strongPolicies[i];
-    const humanPolicy = humanPolicies[i] || strongPolicy;
     const isBest = strongPolicy.bestMove?.uci === playedUci;
     const playedProbStrong = strongPolicy.moveProbMap.get(playedUci) || 0;
-    const playedProbHuman = humanPolicy.moveProbMap.get(playedUci) || 0;
+    const playedProbHuman = playedProbStrong;
 
     const plyNum = i + 1;
     const isBook = plyNum <= bookInfo.bookPlies;
