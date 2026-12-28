@@ -2454,6 +2454,8 @@
       extractGameInsights,
       loadAllCachedInsights,
       saveCachedInsightsBatch,
+      loadCachedUserGames,
+      saveCachedUserGames,
     } from './analyzer.js';
     import {
       getSavedLichessAuth,
@@ -5495,6 +5497,7 @@
             const fresh = more.filter((g) => !ids.has(g.id));
             state.cachedLichessGames = state.cachedLichessGames.concat(fresh);
             pg.exhausted = fresh.length < needed;
+            saveCachedUserGames('lichess', pg.user, { games: state.cachedLichessGames, exhausted: pg.exhausted }).catch(() => {});
           } catch (_) {} finally {
             pg.loading = false;
             $('lichessUserStatus').textContent = '';
@@ -5513,6 +5516,26 @@
               if (res.ok && data.games?.length) {
                 state.cachedGames = data.games;
                 pg.exhausted = !data.hasMore;
+                saveCachedUserGames('chesscom', pg.user, { games: state.cachedGames, exhausted: pg.exhausted, avatar: state.playerAvatar }).catch(() => {});
+              }
+            } else if (!pg.archives?.length) {
+              // Restored from cache without pager archives: fetch up to targetCount cleanly
+              try {
+                const data = await fetchChessComPlayerDirect(pg.user, targetCount);
+                state.cachedGames = data.games;
+                state.chesscomPager = data.pager;
+                saveCachedUserGames('chesscom', pg.user, { games: state.cachedGames, exhausted: data.pager.exhausted, avatar: data.player?.avatar || state.playerAvatar }).catch(() => {});
+              } catch (directErr) {
+                if (isLocalDevHost()) {
+                  const res = await fetch(`/chesscom/player/${encodeURIComponent(pg.user.toLowerCase())}?max=${targetCount}`);
+                  const data = await res.json();
+                  if (res.ok && data.games?.length) {
+                    state.cachedGames = data.games;
+                    pg.exhausted = !data.hasMore;
+                    pg.viaLocalProxy = true;
+                    saveCachedUserGames('chesscom', pg.user, { games: state.cachedGames, exhausted: pg.exhausted, avatar: state.playerAvatar }).catch(() => {});
+                  }
+                }
               }
             } else {
               const needed = targetCount - state.cachedGames.length;
@@ -5522,6 +5545,7 @@
               const ids = new Set(state.cachedGames.map((g) => g.id));
               const fresh = more.filter((g) => !ids.has(g.id));
               state.cachedGames = state.cachedGames.concat(fresh);
+              saveCachedUserGames('chesscom', pg.user, { games: state.cachedGames, exhausted: pg.exhausted, avatar: state.playerAvatar }).catch(() => {});
             }
           } catch (_) {} finally {
             pg.loading = false;
@@ -5692,8 +5716,10 @@
       if (!e.target.closest?.('.combo-wrap')) closeComboMenus();
     });
 
+    let lichessLoadSeq = 0;
     async function loadLichessUser(username, autoAnalyzeLatest = false) {
       const clean = username.trim();
+      const mySeq = ++lichessLoadSeq;
       closeComboMenus();
       cancelBgAccuracyQueue();
       if (!clean) {
@@ -5707,11 +5733,88 @@
       recordRecentList('recentLichessUsers', clean, 10);
       state.lichessPager = { user: clean, loading: true, exhausted: false };
       state.filters.lichess.opening = null; state.filters.lichess.phase = null; state.filters.lichess.tag = null;
-      const targetMax = state.filters.lichess.count || 100;
-      $('lichessUserStatus').textContent = `Loading ${targetMax} games...`;
+      const targetMax = state.filters.lichess.count || 50;
+      const countLbl = targetMax >= 5000 ? 'all' : String(targetMax);
       $('lichessLoadMore').classList.add('hidden');
+
+      // 1. Instant render from IndexedDB user_games cache (< 30ms on refresh!)
+      const cached = await loadCachedUserGames('lichess', clean);
+      if (mySeq !== lichessLoadSeq) return false;
+      if (cached?.games?.length) {
+        state.cachedLichessGames = cached.games;
+        state.lichessPager = { user: clean, loading: false, exhausted: Boolean(cached.exhausted) };
+        $('lichessUserStatus').textContent = '';
+        rerenderVisibleGamesList({ source: 'lichess' });
+        if (state.filters.lichess.open) ensureInsightsScanned('lichess');
+        if (state.mode === 'analyse' && state.analyseSub === 'picker') syncUrl();
+        if (autoAnalyzeLatest && cached.games[0]) {
+          state.focusUsername = clean; state.playerAvatar = null;
+          await reviewPgn(cached.games[0].pgn, { focusUser: clean, autoFlip: true, gameRef: { type: 'lichess', id: cached.games[0].id } });
+        } else {
+          queueBackgroundAccuracies(state.displayedLichessGames, clean, 'lichess', 0);
+        }
+
+        // 2. Silent delta sync in background: fetch ONLY newly played games since newestEndTime (+ backfill if targetMax > cached)
+        (async () => {
+          try {
+            let changed = false;
+            const newest = state.cachedLichessGames[0];
+            if (newest?.endTime) {
+              const newer = await fetchLichessUserGames(clean, {
+                max: 100,
+                since: (newest.endTime * 1000) + 1000,
+                token: state.lichessAuth?.token || null,
+              });
+              if (mySeq !== lichessLoadSeq) return;
+              const existingIds = new Set(state.cachedLichessGames.map((g) => g.id));
+              const freshNew = newer.filter((g) => !existingIds.has(g.id));
+              if (freshNew.length) {
+                state.cachedLichessGames = freshNew.concat(state.cachedLichessGames);
+                changed = true;
+              }
+            }
+            if (state.cachedLichessGames.length < targetMax && !state.lichessPager.exhausted) {
+              const needed = targetMax - state.cachedLichessGames.length;
+              const oldest = state.cachedLichessGames[state.cachedLichessGames.length - 1];
+              const untilMs = oldest ? (oldest.endTime * 1000) - 1000 : null;
+              const older = await fetchLichessUserGames(clean, {
+                max: needed,
+                until: untilMs,
+                token: state.lichessAuth?.token || null,
+              });
+              if (mySeq !== lichessLoadSeq) return;
+              const existingIds = new Set(state.cachedLichessGames.map((g) => g.id));
+              const freshOld = older.filter((g) => !existingIds.has(g.id));
+              if (freshOld.length) {
+                state.cachedLichessGames = state.cachedLichessGames.concat(freshOld);
+                changed = true;
+              }
+              if (freshOld.length < needed) {
+                state.lichessPager.exhausted = true;
+                changed = true;
+              }
+            }
+            if (changed) {
+              saveCachedUserGames('lichess', clean, {
+                games: state.cachedLichessGames,
+                exhausted: state.lichessPager.exhausted,
+              }).catch(() => {});
+              rerenderVisibleGamesList({ source: 'lichess' });
+              if (state.filters.lichess.open) ensureInsightsScanned('lichess');
+              if (state.mode === 'analyse' && state.analyseSub === 'picker' && state.sourceTab === 'lichess') {
+                scheduleVisibleAccuracyQueue('lichess');
+              }
+            }
+          } catch (_) {}
+        })();
+        return true;
+      }
+
+      // Cold fetch (first time seeing this username)
+      $('lichessUserStatus').textContent = `Loading ${countLbl} games...`;
       try {
         const games = await fetchLichessUserGames(clean, { max: targetMax, token: state.lichessAuth?.token || null });
+        if (mySeq !== lichessLoadSeq) return false;
         state.cachedLichessGames = games;
         state.lichessPager = { user: clean, loading: false, exhausted: games.length < targetMax };
         if (!games.length) {
@@ -5721,6 +5824,7 @@
           $('lichessGamesList').innerHTML = '';
           return false;
         }
+        saveCachedUserGames('lichess', clean, { games, exhausted: state.lichessPager.exhausted }).catch(() => {});
         $('lichessUserStatus').textContent = '';
         rerenderVisibleGamesList();
         if (state.filters.lichess.open) ensureInsightsScanned('lichess');
@@ -5820,8 +5924,10 @@
       return { player: { username: profile.username || username, avatar: profile.avatar || null }, games, pager };
     }
 
+    let chesscomLoadSeq = 0;
     async function loadChessComPlayer(username, autoAnalyzeLatest = false) {
       const raw = username.trim();
+      const mySeq = ++chesscomLoadSeq;
       closeComboMenus();
       cancelBgAccuracyQueue();
       if (!raw) {
@@ -5836,9 +5942,74 @@
       recordRecentList('recentChesscomUsers', raw, 10);
       state.focusUsername = raw;
       state.filters.chesscom.opening = null; state.filters.chesscom.phase = null; state.filters.chesscom.tag = null;
-      const targetMax = state.filters.chesscom.count || 100;
-      $('chesscomStatus').textContent = `Loading ${targetMax} games...`;
+      const targetMax = state.filters.chesscom.count || 50;
+      const countLbl = targetMax >= 5000 ? 'all' : String(targetMax);
       $('chesscomLoadMore').classList.add('hidden');
+
+      // 1. Instant render from IndexedDB user_games cache (< 40ms on refresh!)
+      const cached = await loadCachedUserGames('chesscom', raw);
+      if (mySeq !== chesscomLoadSeq) return false;
+      if (cached?.games?.length) {
+        state.playerAvatar = cached.avatar || null;
+        state.cachedGames = cached.games;
+        state.chesscomPager = { user: raw, archives: [], archiveIdx: -1, buffer: [], loading: false, exhausted: Boolean(cached.exhausted), viaLocalProxy: false };
+        $('chesscomStatus').textContent = '';
+        rerenderVisibleGamesList({ source: 'chesscom' });
+        if (state.filters.chesscom.open) ensureInsightsScanned('chesscom');
+        if (state.mode === 'analyse' && state.analyseSub === 'picker') syncUrl();
+        if (autoAnalyzeLatest && cached.games[0]) {
+          await reviewPgn(cached.games[0].pgn, { focusUser: raw, gameRef: chesscomRefFromUrl(cached.games[0].url) });
+        } else {
+          queueBackgroundAccuracies(state.displayedGames, raw, 'chesscom', 0);
+        }
+
+        // 2. Silent delta sync in background: check ONLY latest 30 games (+ backfill if targetMax > cached)
+        (async () => {
+          try {
+            let changed = false;
+            const fetchMax = (state.cachedGames.length < targetMax && !state.chesscomPager.exhausted) ? targetMax : 30;
+            let data;
+            try { data = await fetchChessComPlayerDirect(raw, fetchMax); }
+            catch (directErr) {
+              if (!isLocalDevHost()) return;
+              const res = await fetch(`/chesscom/player/${encodeURIComponent(raw.toLowerCase())}?max=${fetchMax}`);
+              data = await res.json();
+              if (!res.ok) return;
+              state.chesscomPager.viaLocalProxy = true;
+            }
+            if (mySeq !== chesscomLoadSeq || !data?.games?.length) return;
+            if (data.player?.avatar) state.playerAvatar = data.player.avatar;
+            if (fetchMax > 30) {
+              state.cachedGames = data.games;
+              state.chesscomPager = data.pager || { ...state.chesscomPager, exhausted: !data.hasMore };
+              changed = true;
+            } else {
+              const existingIds = new Set(state.cachedGames.map((g) => g.id));
+              const freshNew = data.games.filter((g) => !existingIds.has(g.id));
+              if (freshNew.length) {
+                state.cachedGames = freshNew.concat(state.cachedGames);
+                changed = true;
+              }
+            }
+            if (changed) {
+              saveCachedUserGames('chesscom', raw, {
+                games: state.cachedGames,
+                exhausted: state.chesscomPager.exhausted,
+                avatar: state.playerAvatar,
+              }).catch(() => {});
+              rerenderVisibleGamesList({ source: 'chesscom' });
+              if (state.filters.chesscom.open) ensureInsightsScanned('chesscom');
+              if (state.mode === 'analyse' && state.analyseSub === 'picker' && state.sourceTab === 'chesscom') {
+                scheduleVisibleAccuracyQueue('chesscom');
+              }
+            }
+          } catch (_) {}
+        })();
+        return true;
+      }
+
+      // Cold fetch (first time seeing this username)
+      $('chesscomStatus').textContent = `Loading ${countLbl} games...`;
       try {
         let data;
         let viaLocalProxy = false;
@@ -5850,6 +6021,7 @@
           data = await res.json();
           if (!res.ok) throw new Error(data.error || `Chess.com HTTP ${res.status}`);
         }
+        if (mySeq !== chesscomLoadSeq) return false;
         if (!data.games?.length) {
           $('chesscomListHead').classList.add('hidden');
           $('chesscomFilterBar').classList.add('hidden');
@@ -5860,6 +6032,11 @@
         state.playerAvatar = data.player?.avatar || null;
         state.cachedGames = data.games;
         state.chesscomPager = data.pager || { user: raw, archives: [], archiveIdx: -1, buffer: [], loading: false, exhausted: !data.hasMore, viaLocalProxy };
+        saveCachedUserGames('chesscom', raw, {
+          games: state.cachedGames,
+          exhausted: state.chesscomPager.exhausted,
+          avatar: state.playerAvatar,
+        }).catch(() => {});
         $('chesscomStatus').textContent = '';
         rerenderVisibleGamesList();
         if (state.filters.chesscom.open) ensureInsightsScanned('chesscom');

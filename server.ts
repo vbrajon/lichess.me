@@ -235,14 +235,16 @@ Bun.serve({
     // Lichess user games fallback proxy
     if (pathname.startsWith('/lichess/user/')) {
       const username = decodeURIComponent(pathname.slice('/lichess/user/'.length)).replace(/[^a-zA-Z0-9_-]/g, '');
-      const max = Math.min(30, Math.max(1, Number(url.searchParams.get('max') || 15)));
+      const max = Math.min(5000, Math.max(1, Number(url.searchParams.get('max') || 50)));
       const until = url.searchParams.get('until');
+      const since = url.searchParams.get('since');
       const untilQs = until ? `&until=${encodeURIComponent(until)}` : '';
+      const sinceQs = since ? `&since=${encodeURIComponent(since)}` : '';
       const auth = req.headers.get('authorization');
       const headers: Record<string, string> = { Accept: 'application/x-ndjson', 'User-Agent': UA };
       if (auth) headers.Authorization = auth;
       const upstream = await fetch(
-        `https://lichess.org/api/games/user/${encodeURIComponent(username)}?max=${max}${untilQs}&pgnInJson=true&opening=true&clocks=true&evals=false`,
+        `https://lichess.org/api/games/user/${encodeURIComponent(username)}?max=${max}${untilQs}${sinceQs}&pgnInJson=true&opening=true&clocks=true&evals=false`,
         { headers }
       );
       return new Response(await upstream.text(), {

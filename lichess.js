@@ -184,7 +184,7 @@ export async function fetchLichessFollowing(token) {
   }
 }
 
-export async function fetchLichessUserGames(username, { max = 15, until = null, token = null } = {}) {
+export async function fetchLichessUserGames(username, { max = 15, until = null, since = null, token = null } = {}) {
   const clean = username.trim().replace(/[^a-zA-Z0-9_-]/g, '');
   if (!clean) throw new Error('Enter a Lichess username');
 
@@ -192,12 +192,13 @@ export async function fetchLichessUserGames(username, { max = 15, until = null, 
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const untilQs = until ? `&until=${Math.floor(until)}` : '';
-  const url = `https://lichess.org/api/games/user/${encodeURIComponent(clean)}?max=${max}${untilQs}&pgnInJson=true&opening=true&clocks=true&evals=false`;
+  const sinceQs = since ? `&since=${Math.floor(since)}` : '';
+  const url = `https://lichess.org/api/games/user/${encodeURIComponent(clean)}?max=${max}${untilQs}${sinceQs}&pgnInJson=true&opening=true&clocks=true&evals=false`;
   let res = await fetch(url, { headers });
   const h = window.location.hostname;
   if (!res.ok && (h === 'localhost' || h === '127.0.0.1' || h.startsWith('192.168.'))) {
     try {
-      const localRes = await fetch(`/lichess/user/${encodeURIComponent(clean)}?max=${max}${untilQs}`, { headers });
+      const localRes = await fetch(`/lichess/user/${encodeURIComponent(clean)}?max=${max}${untilQs}${sinceQs}`, { headers });
       if (localRes.ok) res = localRes;
     } catch (_) {}
   }

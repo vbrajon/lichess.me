@@ -188,6 +188,8 @@ const PIECE_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 const CACHE_DB_NAME = 'lichess_me_analysis_cache';
 const CACHE_STORE = 'analyses';
 const INSIGHTS_STORE = 'insights';
+const USER_GAMES_STORE = 'user_games';
+const USER_GAMES_MAX_USERS = 12;
 const CACHE_SCHEMA_VERSION = 7;
 const INSIGHTS_SCHEMA_VERSION = 1;
 const CACHE_MAX_GAMES = IS_IOS ? 400 : 1000;
@@ -308,7 +310,7 @@ function openCacheDb() {
   if (sharedDbPromise) return sharedDbPromise;
   sharedDbPromise = new Promise((resolve, reject) => {
     if (!('indexedDB' in window)) return reject(new Error('No IndexedDB'));
-    const req = indexedDB.open(CACHE_DB_NAME, 2);
+    const req = indexedDB.open(CACHE_DB_NAME, 3);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(CACHE_STORE)) {
@@ -318,6 +320,10 @@ function openCacheDb() {
       if (!db.objectStoreNames.contains(INSIGHTS_STORE)) {
         const iStore = db.createObjectStore(INSIGHTS_STORE, { keyPath: 'key' });
         iStore.createIndex('ts', 'ts', { unique: false });
+      }
+      if (!db.objectStoreNames.contains(USER_GAMES_STORE)) {
+        const uStore = db.createObjectStore(USER_GAMES_STORE, { keyPath: 'key' });
+        uStore.createIndex('ts', 'ts', { unique: false });
       }
     };
     req.onsuccess = () => {
@@ -577,6 +583,62 @@ export async function saveCachedInsightsBatch(entries) {
   } catch (_) {}
 }
 
+export async function loadCachedUserGames(source, username) {
+  const clean = String(username || '').trim().toLowerCase();
+  if (!source || !clean) return null;
+  const key = `${source}:${clean}`;
+  try {
+    const db = await openCacheDb();
+    if (!db.objectStoreNames.contains(USER_GAMES_STORE)) return null;
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(USER_GAMES_STORE, 'readonly');
+      const req = tx.objectStore(USER_GAMES_STORE).get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function saveCachedUserGames(source, username, { games = [], exhausted = false, avatar = null } = {}) {
+  const clean = String(username || '').trim().toLowerCase();
+  if (!source || !clean || !Array.isArray(games) || !games.length) return;
+  const key = `${source}:${clean}`;
+  const cleanGames = games.slice(0, 5000).map((g) => {
+    if (!g || (!('_ins' in g) && !('_insUser' in g))) return g;
+    const { _ins, _insUser, ...rest } = g;
+    return rest;
+  });
+  try {
+    const db = await openCacheDb();
+    if (!db.objectStoreNames.contains(USER_GAMES_STORE)) return;
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(USER_GAMES_STORE, 'readwrite');
+      const store = tx.objectStore(USER_GAMES_STORE);
+      store.put({ key, ts: Date.now(), exhausted: Boolean(exhausted), avatar: avatar || null, games: cleanGames });
+      const countReq = store.count();
+      countReq.onsuccess = () => {
+        const overflow = countReq.result - USER_GAMES_MAX_USERS;
+        if (overflow > 0) {
+          let toDelete = overflow;
+          const curReq = store.index('ts').openCursor();
+          curReq.onsuccess = () => {
+            const cursor = curReq.result;
+            if (cursor && toDelete > 0) {
+              cursor.delete();
+              toDelete--;
+              cursor.continue();
+            }
+          };
+        }
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch (_) {}
+}
+
 export async function clearAnalysisCache() {
   MEM_CACHE.clear();
   accIndexCache = {};
@@ -589,6 +651,7 @@ export async function clearAnalysisCache() {
     const db = await openCacheDb();
     const stores = [CACHE_STORE];
     if (db.objectStoreNames.contains(INSIGHTS_STORE)) stores.push(INSIGHTS_STORE);
+    if (db.objectStoreNames.contains(USER_GAMES_STORE)) stores.push(USER_GAMES_STORE);
     await new Promise((resolve, reject) => {
       const tx = db.transaction(stores, 'readwrite');
       for (const s of stores) tx.objectStore(s).clear();
