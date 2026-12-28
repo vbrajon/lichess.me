@@ -1,5 +1,6 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.1.0/+esm';
 import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.mjs';
+import { lookupOpeningBook } from './openings.js';
 
 ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
 ort.env.wasm.numThreads = 1;
@@ -186,10 +187,38 @@ const PIECE_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 // ======================================================
 const CACHE_DB_NAME = 'lichess_me_analysis_cache';
 const CACHE_STORE = 'analyses';
-const CACHE_SCHEMA_VERSION = 3;
+const CACHE_SCHEMA_VERSION = 7;
 const CACHE_MAX_GAMES = 250;
 const ACC_INDEX_MAX = 2000;
-const ACC_INDEX_KEY = 'lichess_me_acc_index_v2';
+const ACC_INDEX_KEY = 'lichess_me_acc_index_v7';
+const MEM_CACHE_MAX = 60;
+const MEM_CACHE = new Map();
+
+function memCacheGet(key) {
+  if (!key || !MEM_CACHE.has(key)) return null;
+  const val = MEM_CACHE.get(key);
+  MEM_CACHE.delete(key);
+  MEM_CACHE.set(key, val);
+  return val;
+}
+
+function memCacheSet(key, val) {
+  if (!key || !val) return;
+  if (MEM_CACHE.has(key)) MEM_CACHE.delete(key);
+  MEM_CACHE.set(key, val);
+  if (MEM_CACHE.size > MEM_CACHE_MAX) {
+    const oldest = MEM_CACHE.keys().next().value;
+    MEM_CACHE.delete(oldest);
+  }
+}
+
+// Serialize all ONNX session.run() calls so foreground clicks never collide with background pre-scoring
+let sessionRunChain = Promise.resolve();
+function runSessionLocked(session, feeds) {
+  const run = sessionRunChain.then(() => session.run(feeds));
+  sessionRunChain = run.catch(() => {});
+  return run;
+}
 
 function fnv1aHash(str) {
   let h = 0x811c9dc5;
@@ -207,8 +236,16 @@ export function getGameCacheKey(gameRef, pgnText = '') {
   return movesOnly ? `pgn:${fnv1aHash(movesOnly)}` : null;
 }
 
+let accIndexCache = null;
+
 function readAccIndex() {
-  try { return JSON.parse(localStorage.getItem(ACC_INDEX_KEY) || '{}'); } catch { return {}; }
+  if (accIndexCache) return accIndexCache;
+  try {
+    accIndexCache = JSON.parse(localStorage.getItem(ACC_INDEX_KEY) || '{}');
+  } catch {
+    accIndexCache = {};
+  }
+  return accIndexCache;
 }
 
 function writeAccIndex(idx) {
@@ -218,6 +255,7 @@ function writeAccIndex(idx) {
       entries.sort((a, b) => (b[1].ts || 0) - (a[1].ts || 0));
       idx = Object.fromEntries(entries.slice(0, ACC_INDEX_MAX));
     }
+    accIndexCache = idx;
     localStorage.setItem(ACC_INDEX_KEY, JSON.stringify(idx));
   } catch (_) {}
 }
@@ -231,13 +269,40 @@ export function getCachedAccuracy(cacheKey) {
 export function getRecentCachedIndex(limit = 30) {
   const idx = readAccIndex();
   return Object.entries(idx)
+    .filter(([, v]) => Boolean(v && v.opened))
     .map(([key, v]) => ({ key, ...v }))
-    .sort((a, b) => (b.ts || 0) - (a.ts || 0))
+    .sort((a, b) => (b.openedAt || b.ts || 0) - (a.openedAt || a.ts || 0))
     .slice(0, limit);
 }
 
+export function markAnalysisOpened(cacheKey, analysis = null) {
+  if (!cacheKey) return;
+  const idx = readAccIndex();
+  const prev = idx[cacheKey] || {};
+  const now = Date.now();
+  idx[cacheKey] = {
+    ...prev,
+    ...(analysis ? {
+      wAcc: Math.round(analysis.summary.whiteAccuracy * 10) / 10,
+      bAcc: Math.round(analysis.summary.blackAccuracy * 10) / 10,
+      white: analysis.meta.white || 'White',
+      black: analysis.meta.black || 'Black',
+      whiteElo: analysis.meta.whiteElo || 0,
+      blackElo: analysis.meta.blackElo || 0,
+      result: analysis.meta.result || '*',
+      moves: Math.ceil((analysis.moves?.length || 0) / 2),
+    } : {}),
+    opened: true,
+    openedAt: now,
+    ts: prev.ts || now,
+  };
+  writeAccIndex(idx);
+}
+
+let sharedDbPromise = null;
 function openCacheDb() {
-  return new Promise((resolve, reject) => {
+  if (sharedDbPromise) return sharedDbPromise;
+  sharedDbPromise = new Promise((resolve, reject) => {
     if (!('indexedDB' in window)) return reject(new Error('No IndexedDB'));
     const req = indexedDB.open(CACHE_DB_NAME, 1);
     req.onupgradeneeded = () => {
@@ -247,9 +312,18 @@ function openCacheDb() {
         store.createIndex('lastAccessed', 'lastAccessed', { unique: false });
       }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onclose = () => { sharedDbPromise = null; };
+      db.onversionchange = () => { db.close(); sharedDbPromise = null; };
+      resolve(db);
+    };
+    req.onerror = () => {
+      sharedDbPromise = null;
+      reject(req.error);
+    };
   });
+  return sharedDbPromise;
 }
 
 function dehydrateAnalysis(analysis) {
@@ -262,6 +336,7 @@ function dehydrateAnalysis(analysis) {
       isCheckmate: p.isCheckmate,
       isDraw: p.isDraw,
       material: p.material,
+      clocks: p.clocks || null,
       topMoves: (p.topMoves || []).map((t) => ({
         san: t.san,
         uci: t.uci,
@@ -309,17 +384,17 @@ function hydrateAnalysis(raw) {
 
 export async function getCachedAnalysis(cacheKey) {
   if (!cacheKey) return null;
+  const memHit = memCacheGet(cacheKey);
+  if (memHit) return memHit;
   try {
     const db = await openCacheDb();
     const record = await new Promise((resolve, reject) => {
-      const tx = db.transaction(CACHE_STORE, 'readwrite');
+      const tx = db.transaction(CACHE_STORE, 'readonly');
       const store = tx.objectStore(CACHE_STORE);
       const req = store.get(cacheKey);
       req.onsuccess = () => {
         const rec = req.result;
         if (rec && rec.schemaVersion === CACHE_SCHEMA_VERSION && rec.data) {
-          rec.lastAccessed = Date.now();
-          try { store.put(rec); } catch (_) {}
           resolve(rec);
         } else {
           resolve(null);
@@ -327,20 +402,25 @@ export async function getCachedAnalysis(cacheKey) {
       };
       req.onerror = () => reject(req.error);
     });
-    db.close();
-    return record ? hydrateAnalysis(record.data) : null;
+    if (!record) return null;
+    const hydrated = hydrateAnalysis(record.data);
+    memCacheSet(cacheKey, hydrated);
+    return hydrated;
   } catch {
     return null;
   }
 }
 
-export async function saveCachedAnalysis(cacheKey, analysis) {
+export async function saveCachedAnalysis(cacheKey, analysis, { opened = false } = {}) {
   if (!cacheKey || !analysis) return;
+  memCacheSet(cacheKey, analysis);
   const now = Date.now();
   const compact = dehydrateAnalysis(analysis);
   const approxBytes = new Blob([JSON.stringify(compact)]).size;
 
   const idx = readAccIndex();
+  const prev = idx[cacheKey] || {};
+  const wasOpened = Boolean(prev.opened || opened);
   idx[cacheKey] = {
     wAcc: Math.round(analysis.summary.whiteAccuracy * 10) / 10,
     bAcc: Math.round(analysis.summary.blackAccuracy * 10) / 10,
@@ -350,6 +430,8 @@ export async function saveCachedAnalysis(cacheKey, analysis) {
     blackElo: analysis.meta.blackElo || 0,
     result: analysis.meta.result || '*',
     moves: Math.ceil((analysis.moves?.length || 0) / 2),
+    opened: wasOpened,
+    openedAt: opened ? now : (prev.openedAt || 0),
     ts: now,
   };
   writeAccIndex(idx);
@@ -387,7 +469,6 @@ export async function saveCachedAnalysis(cacheKey, analysis) {
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
-    db.close();
   } catch (_) {}
 }
 
@@ -414,7 +495,6 @@ export async function getAnalysisCacheStats() {
       };
       curReq.onerror = () => reject(curReq.error);
     });
-    db.close();
     return stats;
   } catch {
     const idx = readAccIndex();
@@ -423,7 +503,12 @@ export async function getAnalysisCacheStats() {
 }
 
 export async function clearAnalysisCache() {
-  try { localStorage.removeItem(ACC_INDEX_KEY); } catch (_) {}
+  MEM_CACHE.clear();
+  accIndexCache = {};
+  try {
+    localStorage.removeItem(ACC_INDEX_KEY);
+    localStorage.removeItem('lichess_me_acc_index_v2');
+  } catch (_) {}
   try {
     const db = await openCacheDb();
     await new Promise((resolve, reject) => {
@@ -432,7 +517,6 @@ export async function clearAnalysisCache() {
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
-    db.close();
   } catch (_) {}
 }
 
@@ -644,15 +728,64 @@ function maskedTopMoves(logits, rowOffset, legalEntries, topK = 5) {
   };
 }
 
-export function uciListToPgn(headers = {}, uciMoves = [], initialFen = '') {
+function formatPgnClk(decis) {
+  const totalSec = Math.max(0, decis / 10);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = (totalSec % 60).toFixed(1).replace(/\.0$/, '');
+  return `${h}:${String(m).padStart(2, '0')}:${s.padStart(s.includes('.') ? 4 : 2, '0')}`;
+}
+
+export function uciListToPgn(headers = {}, uciMoves = [], initialFen = '', moveTimestamps = null) {
   const chess = initialFen ? new Chess(initialFen) : new Chess();
   for (const [k, v] of Object.entries(headers)) {
     if (v !== undefined && v !== null && v !== '') chess.header(k, String(v));
   }
-  for (const m of uciMoves) {
-    try { chess.move(m); } catch { break; }
+  const hasTs = Array.isArray(moveTimestamps) && moveTimestamps.length > 0;
+  for (let i = 0; i < uciMoves.length; i++) {
+    try {
+      chess.move(uciMoves[i]);
+      if (hasTs && Number.isFinite(moveTimestamps[i])) {
+        chess.setComment(`[%clk ${formatPgnClk(moveTimestamps[i])}]`);
+      }
+    } catch { break; }
   }
   return chess.pgn();
+}
+
+function parseClkSeconds(str) {
+  const parts = String(str || '').trim().split(':').map(Number);
+  if (parts.some((n) => !Number.isFinite(n))) return null;
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  return parts[0] ?? null;
+}
+
+function extractPgnClocks(pgnText, moveCount) {
+  const tcMatch = pgnText.match(/\[TimeControl "(\d+)/);
+  const baseSec = tcMatch ? Number(tcMatch[1]) : null;
+  const rawClks = [];
+  const re = /\[%clk\s+([0-9:.]+)\]/g;
+  let m;
+  while ((m = re.exec(pgnText)) !== null) {
+    rawClks.push(parseClkSeconds(m[1]));
+  }
+  if (!rawClks.length) return null;
+
+  const initW = baseSec ?? rawClks[0] ?? null;
+  const initB = baseSec ?? rawClks[1] ?? rawClks[0] ?? null;
+  const out = new Array(moveCount + 1);
+  let curW = initW;
+  let curB = initB;
+  out[0] = { w: curW, b: curB };
+  for (let i = 0; i < moveCount; i++) {
+    if (i < rawClks.length && rawClks[i] !== null) {
+      if (i % 2 === 0) curW = rawClks[i];
+      else curB = rawClks[i];
+    }
+    out[i + 1] = { w: curW, b: curB };
+  }
+  return out;
 }
 
 export function isValidFen(text) {
@@ -681,26 +814,25 @@ export function extractPgnMeta(pgnText) {
 }
 
 function classifyChessComStyle({
-  ply,
+  isBook,
   winDrop,
   beforeForMover,
   afterForMover,
   isBest,
   bestProb,
   secondProb,
-  playedProbStrong,
   playedProbHuman,
   isMaterialSacrifice,
   oppBlunderedNext,
 }) {
-  if (ply <= 8 && winDrop <= 2.8 && playedProbStrong >= 0.08) return CLASSIFICATIONS.book;
-  if (isMaterialSacrifice && (isBest || winDrop <= 1.8) && afterForMover >= 52 && playedProbHuman < 0.28 && ply > 8) {
+  if (isBook) return CLASSIFICATIONS.book;
+  if (isMaterialSacrifice && (isBest || winDrop <= 1.8) && afterForMover >= 52 && playedProbHuman < 0.28) {
     return CLASSIFICATIONS.brilliant;
   }
-  if (isBest && bestProb >= 0.60 && bestProb - Math.max(0, secondProb) >= 0.40 && beforeForMover >= 24 && beforeForMover <= 82 && ply > 8) {
+  if (isBest && bestProb >= 0.60 && bestProb - Math.max(0, secondProb) >= 0.40 && beforeForMover >= 24 && beforeForMover <= 82) {
     return CLASSIFICATIONS.great;
   }
-  if (!isBest && winDrop > 1.2 && winDrop <= 7.5 && playedProbHuman < 0.14 && oppBlunderedNext && ply > 8) {
+  if (!isBest && winDrop > 1.2 && winDrop <= 7.5 && playedProbHuman < 0.14 && oppBlunderedNext) {
     return CLASSIFICATIONS.tricky;
   }
   if (isBest || winDrop <= 1.2) return CLASSIFICATIONS.best;
@@ -712,15 +844,32 @@ function classifyChessComStyle({
   return CLASSIFICATIONS.blunder;
 }
 
+function valueLogitsToWhiteWin(logitsValue, rowOffset, turn) {
+  const [loss, draw, win] = softmax3(
+    logitsValue[rowOffset],
+    logitsValue[rowOffset + 1],
+    logitsValue[rowOffset + 2]
+  );
+  const stm = win + 0.5 * draw;
+  return (turn === 'w' ? stm : 1 - stm) * 100;
+}
+
+function getLegalMoveEntries(chess) {
+  const turn = chess.turn();
+  return chess.moves({ verbose: true }).map((m) => {
+    const uci = m.from + m.to + (m.promotion || '');
+    const canonical = turn === 'w' ? uci : mirrorMoveUci(uci);
+    return { uci, san: m.san, from: m.from, to: m.to, promotion: m.promotion || '', idx: MOVE_TO_IDX.get(canonical) ?? 0 };
+  });
+}
+
 export async function analyzeFen(session, fenText) {
   const fen = fenText.trim();
   const chess = new Chess(fen);
   const turn = chess.turn();
-  const legalMoves = chess.moves({ verbose: true }).map((m) => {
-    const uci = m.from + m.to + (m.promotion || '');
-    const canonical = turn === 'w' ? uci : mirrorMoveUci(uci);
-    return { uci, san: m.san, from: m.from, to: m.to, idx: MOVE_TO_IDX.get(canonical) ?? 0 };
-  });
+  const isMate = chess.isCheckmate();
+  const isDraw = chess.isDraw();
+  const legalMoves = getLegalMoveEntries(chess);
 
   const tokensData = new Float32Array(64 * 12);
   writeBoardTokens(chess, tokensData, 0);
@@ -730,33 +879,163 @@ export async function analyzeFen(session, fenText) {
     elo_self: new ort.Tensor('float32', new Float32Array([2600]), [1]),
     elo_oppo: new ort.Tensor('float32', new Float32Array([2600]), [1]),
   };
-  const outputs = await session.run(feeds);
+  const outputs = await runSessionLocked(session, feeds);
   const logitsMove = new Float32Array(outputs.logits_move.data);
   const logitsValue = new Float32Array(outputs.logits_value.data);
   disposeTensors(feeds);
   disposeTensors(outputs);
 
   let whiteWinPct = 50;
-  if (chess.isCheckmate()) whiteWinPct = turn === 'w' ? 0 : 100;
-  else if (chess.isDraw()) whiteWinPct = 50;
-  else {
-    const [loss, draw, win] = softmax3(logitsValue[0], logitsValue[1], logitsValue[2]);
-    const stm = win + 0.5 * draw;
-    whiteWinPct = (turn === 'w' ? stm : 1 - stm) * 100;
+  if (isMate) whiteWinPct = turn === 'w' ? 0 : 100;
+  else if (isDraw) whiteWinPct = 50;
+  else whiteWinPct = valueLogitsToWhiteWin(logitsValue, 0, turn);
+
+  const candLimit = IS_IOS ? 4 : 6;
+  const policy = legalMoves.length
+    ? maskedTopMoves(logitsMove, 0, legalMoves, candLimit)
+    : { bestMove: null, topMoves: [] };
+
+  let rankedMoves = policy.topMoves.map((m) => ({
+    ...m,
+    whiteWinPct,
+    moverWinPct: turn === 'w' ? whiteWinPct : 100 - whiteWinPct,
+    isMate: false,
+    evalText: formatEval(whiteWinPct, false, turn),
+  }));
+
+  // Batched 1-ply (iOS) / 2-ply minimax (Desktop & Android) over top policy candidates
+  // Catches hanging pieces & blunders in ~10-15ms WebGPU and eliminates half-move eval oscillation!
+  if (rankedMoves.length > 0 && !isMate && !isDraw) {
+    const pass2Items = [];
+    for (const cand of rankedMoves) {
+      const c1 = new Chess(fen);
+      c1.move({ from: cand.from, to: cand.to, promotion: cand.promotion || undefined });
+      if (c1.isCheckmate()) {
+        cand.whiteWinPct = turn === 'w' ? 100 : 0;
+        cand.moverWinPct = 100;
+        cand.isMate = true;
+        cand.evalText = turn === 'w' ? '+M1' : '-M1';
+      } else if (c1.isDraw()) {
+        cand.whiteWinPct = 50;
+        cand.moverWinPct = 50;
+        cand.evalText = '0.00';
+      } else {
+        pass2Items.push({ cand, chess: c1, turn: c1.turn(), legal: getLegalMoveEntries(c1) });
+      }
+    }
+
+    if (pass2Items.length > 0) {
+      const M = pass2Items.length;
+      const tok2 = new Float32Array(M * 64 * 12);
+      for (let i = 0; i < M; i++) writeBoardTokens(pass2Items[i].chess, tok2, i * 64 * 12);
+      const elos2 = new Float32Array(M).fill(2600);
+      const feeds2 = {
+        tokens: new ort.Tensor('float32', tok2, [M, 64, 12]),
+        elo_self: new ort.Tensor('float32', elos2, [M]),
+        elo_oppo: new ort.Tensor('float32', new Float32Array(elos2), [M]),
+      };
+      const out2 = await runSessionLocked(session, feeds2);
+      const lv2 = new Float32Array(out2.logits_value.data);
+      const lm2 = new Float32Array(out2.logits_move.data);
+      disposeTensors(feeds2);
+      disposeTensors(out2);
+
+      const pass3Items = [];
+      const doTwoPly = !IS_IOS;
+
+      for (let i = 0; i < M; i++) {
+        const item = pass2Items[i];
+        const wWin1 = valueLogitsToWhiteWin(lv2, i * 3, item.turn);
+        item.cand.whiteWinPct = wWin1;
+        item.cand.moverWinPct = turn === 'w' ? wWin1 : 100 - wWin1;
+        item.cand.evalText = formatEval(wWin1, false, item.turn);
+
+        if (doTwoPly && item.legal.length > 0) {
+          const oppPolicy = maskedTopMoves(lm2, i * 4352, item.legal, 2);
+          item.replyWorstMoverWin = Infinity;
+          item.replyWorstWhiteWin = wWin1;
+          item.replyWorstMate = false;
+          for (const oppMv of oppPolicy.topMoves) {
+            const c2 = new Chess(item.chess.fen());
+            c2.move({ from: oppMv.from, to: oppMv.to, promotion: oppMv.promotion || undefined });
+            if (c2.isCheckmate()) {
+              item.replyWorstMoverWin = 0;
+              item.replyWorstWhiteWin = turn === 'w' ? 0 : 100;
+              item.replyWorstMate = true;
+            } else if (c2.isDraw()) {
+              if (50 < item.replyWorstMoverWin) {
+                item.replyWorstMoverWin = 50;
+                item.replyWorstWhiteWin = 50;
+                item.replyWorstMate = false;
+              }
+            } else {
+              pass3Items.push({ parent: item, chess: c2, turn: c2.turn() });
+            }
+          }
+        }
+      }
+
+      if (pass3Items.length > 0) {
+        const G = pass3Items.length;
+        const tok3 = new Float32Array(G * 64 * 12);
+        for (let i = 0; i < G; i++) writeBoardTokens(pass3Items[i].chess, tok3, i * 64 * 12);
+        const elos3 = new Float32Array(G).fill(2600);
+        const feeds3 = {
+          tokens: new ort.Tensor('float32', tok3, [G, 64, 12]),
+          elo_self: new ort.Tensor('float32', elos3, [G]),
+          elo_oppo: new ort.Tensor('float32', new Float32Array(elos3), [G]),
+        };
+        const out3 = await runSessionLocked(session, feeds3);
+        const lv3 = new Float32Array(out3.logits_value.data);
+        disposeTensors(feeds3);
+        disposeTensors(out3);
+
+        for (let i = 0; i < G; i++) {
+          const g = pass3Items[i];
+          const wWin2 = valueLogitsToWhiteWin(lv3, i * 3, g.turn);
+          const mWin2 = turn === 'w' ? wWin2 : 100 - wWin2;
+          if (mWin2 < g.parent.replyWorstMoverWin) {
+            g.parent.replyWorstMoverWin = mWin2;
+            g.parent.replyWorstWhiteWin = wWin2;
+            g.parent.replyWorstMate = false;
+          }
+        }
+
+        for (const item of pass2Items) {
+          if (item.replyWorstMoverWin < Infinity) {
+            item.cand.whiteWinPct = item.replyWorstWhiteWin;
+            item.cand.moverWinPct = item.replyWorstMoverWin;
+            item.cand.isMate = item.replyWorstMate;
+            item.cand.evalText = item.replyWorstMate
+              ? (turn === 'w' ? '-M' : '+M')
+              : formatEval(item.replyWorstWhiteWin, false, turn);
+          }
+        }
+      }
+    }
+
+    // Sort by minimax strength (tiny policy prior only as tie-breaker for near-equal moves)
+    rankedMoves.sort((a, b) => (b.moverWinPct + b.prob * 1.5) - (a.moverWinPct + a.prob * 1.5));
+
+    // Use the best candidate's minimax eval for the position (eliminates half-move tempo oscillation)
+    whiteWinPct = rankedMoves[0].whiteWinPct;
   }
 
-  const policy = legalMoves.length ? maskedTopMoves(logitsMove, 0, legalMoves, 5) : { bestMove: null, topMoves: [] };
+  const bestMove = rankedMoves[0] || null;
+  const evalText = isMate
+    ? formatEval(whiteWinPct, true, turn)
+    : (bestMove?.isMate ? bestMove.evalText : formatEval(whiteWinPct, false, turn));
 
   return {
     fen,
     turn,
-    isCheckmate: chess.isCheckmate(),
-    isDraw: chess.isDraw(),
+    isCheckmate: isMate,
+    isDraw,
     material: computeMaterial(chess),
     whiteWinPct,
-    evalText: formatEval(whiteWinPct, chess.isCheckmate(), turn),
-    topMoves: policy.topMoves,
-    bestMove: policy.bestMove,
+    evalText,
+    topMoves: rankedMoves.slice(0, 5),
+    bestMove,
   };
 }
 
@@ -778,7 +1057,7 @@ export async function pickBotMove(session, fenText, elo = 1200) {
     elo_self: new ort.Tensor('float32', new Float32Array([elo]), [1]),
     elo_oppo: new ort.Tensor('float32', new Float32Array([elo]), [1]),
   };
-  const outputs = await session.run(feeds);
+  const outputs = await runSessionLocked(session, feeds);
   const logits = new Float32Array(outputs.logits_move.data);
   disposeTensors(feeds);
   disposeTensors(outputs);
@@ -820,16 +1099,30 @@ export async function pickBotMove(session, fenText, elo = 1200) {
  * - Desktop WebGPU: chunks of 64 (super fast, ~80-120ms)
  * - iOS Safari WASM: chunks of 8 single-pass with yields (low RAM < 40 MB, zero tab crashes!)
  */
-export async function analyzeGame(session, pgnText, targetElo = 1200) {
+export async function analyzeGame(session, pgnText, targetElo = 1200, { shouldAbort = null } = {}) {
+  const checkAbort = () => {
+    if (shouldAbort && shouldAbort()) {
+      const err = new Error('Analysis aborted');
+      err.name = 'AbortError';
+      throw err;
+    }
+  };
+  checkAbort();
+
   const meta = extractPgnMeta(pgnText);
   const parser = new Chess();
   parser.loadPgn(pgnText.trim());
   const verboseMoves = parser.history({ verbose: true });
   if (verboseMoves.length === 0) throw new Error('No moves found in PGN.');
+  const plyClocks = extractPgnClocks(pgnText, verboseMoves.length);
 
   const replay = meta.fen ? new Chess(meta.fen) : new Chess();
   const positions = [];
   for (let i = 0; i <= verboseMoves.length; i++) {
+    if (shouldAbort && i > 0 && i % 12 === 0) {
+      await new Promise((r) => setTimeout(r, 0));
+      checkAbort();
+    }
     const turn = replay.turn();
     const legalMoves = replay.moves({ verbose: true }).map((m) => {
       const uci = m.from + m.to + (m.promotion || '');
@@ -844,6 +1137,7 @@ export async function analyzeGame(session, pgnText, targetElo = 1200) {
       isCheckmate: replay.isCheckmate(),
       isDraw: replay.isDraw(),
       material: computeMaterial(replay),
+      clocks: plyClocks ? plyClocks[i] : null,
       legalMoves,
       topMoves: [],
     });
@@ -851,11 +1145,22 @@ export async function analyzeGame(session, pgnText, targetElo = 1200) {
     if (i < verboseMoves.length) replay.move(verboseMoves[i]);
   }
 
+  // Official Lichess ECO Opening Book lookup (3,865 openings, transposition-aware)
+  const isStdStart = !meta.fen || meta.fen.startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -');
+  const bookInfo = isStdStart ? lookupOpeningBook(positions) : { bookPlies: 0, opening: null };
+  if (bookInfo.opening) {
+    meta.eco = bookInfo.opening.eco;
+    meta.openingName = bookInfo.opening.name;
+    meta.opening = `${bookInfo.opening.eco} · ${bookInfo.opening.name}`;
+  }
+  meta.bookPlies = bookInfo.bookPlies;
+
   const P = positions.length;
   const N = verboseMoves.length;
   // Single pass on mobile/iOS keeps peak memory & latency minimal
   const dualPass = !IS_MOBILE && targetElo !== 2600;
-  const chunkSize = IS_IOS ? 8 : IS_MOBILE ? 16 : 64;
+  // Smaller chunks for abortable background queue so foreground clicks preempt in <30ms
+  const chunkSize = IS_IOS ? 8 : IS_MOBILE ? 16 : (shouldAbort ? 32 : 64);
 
   // Pre-encode board tokens once (small: P * 768 * 4 bytes ≈ 250 KB)
   const boardTokens = new Float32Array(P * 64 * 12);
@@ -871,6 +1176,7 @@ export async function analyzeGame(session, pgnText, targetElo = 1200) {
 
   // Pass A: Strong evaluation (2600 Elo) in memory-safe chunks
   for (let start = 0; start < P; start += chunkSize) {
+    checkAbort();
     const len = Math.min(chunkSize, P - start);
     const slice = boardTokens.subarray(start * 64 * 12, (start + len) * 64 * 12);
     const elos = new Float32Array(len).fill(2600);
@@ -880,7 +1186,7 @@ export async function analyzeGame(session, pgnText, targetElo = 1200) {
       elo_oppo: new ort.Tensor('float32', new Float32Array(elos), [len]),
     };
 
-    const out = await session.run(feeds);
+    const out = await runSessionLocked(session, feeds);
     const lv = out.logits_value.data;
     const lm = out.logits_move.data;
 
@@ -905,12 +1211,13 @@ export async function analyzeGame(session, pgnText, targetElo = 1200) {
 
     disposeTensors(feeds);
     disposeTensors(out);
-    if (IS_MOBILE) await new Promise((r) => setTimeout(r, 0));
+    if (IS_MOBILE || shouldAbort) await new Promise((r) => setTimeout(r, 0));
   }
 
   // Pass B (Desktop only): Human probability at player's Elo
   if (dualPass) {
     for (let start = 0; start < N; start += chunkSize) {
+      checkAbort();
       const len = Math.min(chunkSize, N - start);
       const slice = boardTokens.subarray(start * 64 * 12, (start + len) * 64 * 12);
       const elos = new Float32Array(len).fill(targetElo);
@@ -919,13 +1226,14 @@ export async function analyzeGame(session, pgnText, targetElo = 1200) {
         elo_self: new ort.Tensor('float32', elos, [len]),
         elo_oppo: new ort.Tensor('float32', new Float32Array(elos), [len]),
       };
-      const out = await session.run(feeds);
+      const out = await runSessionLocked(session, feeds);
       const lm = out.logits_move.data;
       for (let j = 0; j < len; j++) {
         humanPolicies[start + j] = maskedTopMoves(lm, j * 4352, positions[start + j].legalMoves, 3);
       }
       disposeTensors(feeds);
       disposeTensors(out);
+      if (shouldAbort) await new Promise((r) => setTimeout(r, 0));
     }
   }
 
@@ -974,15 +1282,16 @@ export async function analyzeGame(session, pgnText, targetElo = 1200) {
     const playedProbStrong = strongPolicy.moveProbMap.get(playedUci) || 0;
     const playedProbHuman = humanPolicy.moveProbMap.get(playedUci) || 0;
 
+    const plyNum = i + 1;
+    const isBook = plyNum <= bookInfo.bookPlies;
     const cls = classifyChessComStyle({
-      ply: i + 1,
+      isBook,
       winDrop,
       beforeForMover,
       afterForMover,
       isBest,
       bestProb: strongPolicy.bestProb,
       secondProb: strongPolicy.secondProb,
-      playedProbStrong,
       playedProbHuman,
       isMaterialSacrifice,
       oppBlunderedNext,
@@ -992,7 +1301,6 @@ export async function analyzeGame(session, pgnText, targetElo = 1200) {
     counts[side].totalLoss += winDrop;
     counts[side].n++;
 
-    const plyNum = i + 1;
     const nonPawn = positions[i].material.nonPawn ?? 62;
     const phase = plyNum <= 16 && nonPawn >= 42 ? 'opening' : (nonPawn <= 26 ? 'endgame' : 'middlegame');
     phaseBuckets[phase][side].totalLoss += winDrop;

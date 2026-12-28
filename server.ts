@@ -132,10 +132,23 @@ async function fetchChessComSingleGame(type: string, gameId: string) {
 
   const headers = game.pgnHeaders || {};
   const uciMoves = decodeChessComTcn(game.moveList);
+  const moveTimestamps = typeof game.moveTimestamps === 'string' && game.moveTimestamps.length
+    ? game.moveTimestamps.split(',').map((v: string) => Number(v)).filter((n: number) => Number.isFinite(n))
+    : [];
+  const pTop = data?.players?.top;
+  const pBot = data?.players?.bottom;
+  const avatarMap: Record<string, string> = {};
+  if (pTop?.username && pTop?.avatarUrl) avatarMap[String(pTop.username).toLowerCase()] = pTop.avatarUrl;
+  if (pBot?.username && pBot?.avatarUrl) avatarMap[String(pBot.username).toLowerCase()] = pBot.avatarUrl;
   return {
     headers,
     initialFen: game.initialSetup || '',
     uciMoves,
+    moveTimestamps,
+    avatars: {
+      white: avatarMap[String(headers.White || '').toLowerCase()] || null,
+      black: avatarMap[String(headers.Black || '').toLowerCase()] || null,
+    },
   };
 }
 
@@ -191,7 +204,7 @@ Bun.serve({
       const [type, gameId] = parts.length >= 2 ? parts : ['live', parts[0]];
       try {
         const payload = await fetchChessComSingleGame(type, gameId);
-        return Response.json(payload, { headers: { 'cache-control': 'public, max-age=3600' } });
+        return Response.json(payload, { headers: { 'cache-control': 'no-cache' } });
       } catch (err: any) {
         return Response.json({ error: err.message }, { status: 502 });
       }
@@ -218,7 +231,7 @@ Bun.serve({
       const headers: Record<string, string> = { Accept: 'application/x-ndjson', 'User-Agent': UA };
       if (auth) headers.Authorization = auth;
       const upstream = await fetch(
-        `https://lichess.org/api/games/user/${encodeURIComponent(username)}?max=${max}${untilQs}&pgnInJson=true&opening=true&clocks=false&evals=false`,
+        `https://lichess.org/api/games/user/${encodeURIComponent(username)}?max=${max}${untilQs}&pgnInJson=true&opening=true&clocks=true&evals=false`,
         { headers }
       );
       return new Response(await upstream.text(), {
@@ -231,7 +244,7 @@ Bun.serve({
     if (pathname.startsWith('/lichess/')) {
       const gameId = pathname.slice('/lichess/'.length).replace(/[^a-zA-Z0-9]/g, '').slice(0, 12);
       if (gameId.length < 8) return new Response('Invalid Lichess game ID', { status: 400 });
-      const upstream = await fetch(`https://lichess.org/game/export/${gameId}?evals=0&clocks=0`, {
+      const upstream = await fetch(`https://lichess.org/game/export/${gameId}?evals=0&clocks=1`, {
         headers: { Accept: 'application/x-chess-pgn', 'User-Agent': UA },
       });
       if (!upstream.ok) return new Response(`Lichess HTTP ${upstream.status}`, { status: upstream.status });

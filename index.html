@@ -55,6 +55,7 @@
       background: var(--bg-header);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
       -webkit-font-smoothing: antialiased;
       touch-action: manipulation;
       overscroll-behavior: none;
@@ -62,39 +63,36 @@
     }
 
     /* ======================================================
-       DESKTOP SHELL (> 900px)
+       DESKTOP SHELL (> 900px) — Chess.com Exact Proportions
        ====================================================== */
     .app {
       display: grid;
-      grid-template-columns: 1fr 392px;
+      grid-template-columns: 1fr clamp(392px, 31vw, 460px);
       height: 100dvh;
       overflow: hidden;
       background: var(--bg-app);
     }
-    /* When no game or analysis is open, hide board & center clean single panel */
-    .app.no-board {
-      display: flex;
-      justify-content: center;
-      background:
-        radial-gradient(ellipse 60% 50% at 50% 35%, rgba(129, 182, 76, 0.07), transparent 65%),
-        var(--bg-app);
-    }
-    .app.no-board .stage { display: none; }
-    .app.no-board .panel {
-      width: min(440px, 100%);
-      border-left: 1px solid var(--border);
-      border-right: 1px solid var(--border);
+    /* Desktop ALWAYS shows board; hide idle bars cleanly without shifting board position */
+    .stage.idle-board .player-bar,
+    .stage.idle-board .eval-bar {
+      visibility: hidden;
     }
 
-    .mobile-topbar, .mobile-top-slot, .mobile-ticker-bar { display: none; }
+    .mobile-topbar, .mobile-top-slot, .mobile-ticker-bar, .mobile-chart-bar { display: none; }
+    .desktop-chart-bar {
+      padding: 10px 14px 4px;
+      background: var(--bg-panel);
+      flex-shrink: 0;
+    }
+    .desktop-chart-bar .chart-wrap { height: 62px; }
 
-    /* Board Stage */
+    /* Board Stage (Chess.com desktop proportions: 40px bars, 30px eval, 10px gaps) */
     .stage {
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 18px 28px;
+      padding: 14px 24px;
       overflow: hidden;
       position: relative;
       background:
@@ -105,7 +103,7 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
-      width: min(calc(100dvh - 134px), calc(100vw - 460px), 680px);
+      width: min(calc(100dvh - 88px), calc(100vw - 472px));
       min-width: 320px;
     }
 
@@ -113,36 +111,57 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding-left: 34px;
-      height: 38px;
+      padding-left: 40px;
+      height: 40px;
     }
     .player-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .avatar {
-      width: 34px; height: 34px; border-radius: 7px; background: #3d3a36;
-      display: grid; place-items: center; font-weight: 800; font-size: 0.9rem;
-      color: #d6d3ce; overflow: hidden; flex-shrink: 0; border: 1px solid var(--border);
+      width: 40px; height: 40px; border-radius: 3px; background: #3d3a36;
+      display: grid; place-items: center; font-weight: 800; font-size: 0.96rem;
+      color: #d6d3ce; overflow: hidden; flex-shrink: 0; border: 1px solid rgba(255, 255, 255, 0.06);
     }
     .avatar img { width: 100%; height: 100%; object-fit: cover; }
-    .player-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-    .player-name-row { display: flex; align-items: center; gap: 6px; font-size: 0.92rem; font-weight: 700; }
+    .player-meta { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; height: 40px; }
+    .player-name-row { display: flex; align-items: center; gap: 5px; font-size: 0.88rem; font-weight: 700; line-height: 1.15; }
     .player-elo { font-weight: 500; color: var(--text-muted); font-size: 0.84rem; }
-    .material-row { font-size: 0.76rem; color: var(--text-muted); font-weight: 600; min-height: 14px; }
-    .player-right { display: flex; align-items: center; gap: 6px; }
+    .material-row {
+      display: flex; align-items: center; min-height: 17px; height: 17px;
+      font-size: 0.76rem; color: var(--text-muted); font-weight: 600;
+    }
+    .cap-group { display: inline-flex; align-items: center; margin-right: 4px; }
+    .cap-piece {
+      width: 17px; height: 17px; display: inline-flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .cap-piece + .cap-piece { margin-left: -7px; }
+    .cap-piece svg { width: 100%; height: 100%; display: block; }
+    .cap-plus { font-size: 0.76rem; font-weight: 600; color: #a39f97; margin-left: 2px; font-variant-numeric: tabular-nums; }
+    .player-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     .result-pill {
-      padding: 4px 10px; border-radius: 6px; background: var(--bg-inset);
-      font-weight: 700; font-size: 0.84rem; color: var(--text-muted);
+      padding: 4px 10px; border-radius: 4px; background: var(--bg-inset);
+      font-weight: 700; font-size: 0.86rem; color: var(--text-muted);
       font-variant-numeric: tabular-nums; border: 1px solid var(--border);
     }
     .result-pill.win { background: rgba(129, 182, 76, 0.18); color: #a8da67; border-color: rgba(129, 182, 76, 0.4); }
-    .result-pill.clock { font-size: 1.02rem; padding: 5px 12px; min-width: 72px; text-align: center; background: var(--bg-inset); color: var(--text-muted); }
-    .result-pill.clock.active { background: #f5f5f5; color: #1f1e1c; border-color: #fff; }
-    .result-pill.clock.low { background: #fa412d; color: #fff; border-color: #ff6b5b; }
+    .result-pill.clock {
+      min-width: 126px; height: 40px; padding: 0 12px; border-radius: 3px;
+      font-size: 1.25rem; font-weight: 700; letter-spacing: 0.01em;
+      display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px;
+      background: #262421; color: rgba(255, 255, 255, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .result-pill.clock.active {
+      background: #ffffff; color: #262421; border-color: #ffffff;
+      justify-content: space-between;
+    }
+    .result-pill.clock.low { background: #fa412d; color: #ffffff; border-color: #fa412d; }
+    .result-pill.clock .clk-ico { width: 19px; height: 19px; flex-shrink: 0; display: block; opacity: 0.85; }
 
     .board-arena { display: flex; gap: 10px; align-items: stretch; }
 
-    /* Desktop Vertical Eval Bar */
+    /* Desktop Vertical Eval Bar (Chess.com 30px width) */
     .eval-bar {
-      width: 24px; border-radius: 5px; background: #3d3a36;
+      width: 30px; border-radius: 3px; background: #3d3a36;
       position: relative; overflow: hidden; flex-shrink: 0;
       box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
     }
@@ -153,7 +172,7 @@
     .eval-bar.flipped .eval-fill { bottom: auto; top: 0; }
     .eval-score {
       position: absolute; left: 0; right: 0; text-align: center;
-      font-size: 0.62rem; font-weight: 800; font-variant-numeric: tabular-nums; pointer-events: none;
+      font-size: 0.68rem; font-weight: 800; font-variant-numeric: tabular-nums; pointer-events: none;
     }
     .eval-score.top { top: 5px; color: #eceae6; }
     .eval-score.bottom { bottom: 5px; color: #262421; }
@@ -179,7 +198,7 @@
     /* Chessboard */
     .board-shell {
       position: relative; width: 100%; aspect-ratio: 1 / 1;
-      border-radius: 8px; overflow: hidden;
+      border-radius: 4px; overflow: hidden;
       box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08);
       touch-action: manipulation;
     }
@@ -373,6 +392,23 @@
     .phase-val.high { color: #96c459; }
     .phase-val.low { color: #ffa459; }
     .phase-val.muted { color: var(--text-muted); opacity: 0.45; font-weight: 600; }
+    .opening-bar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 2px 4px 7px;
+      margin-bottom: 3px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #d8c3aa;
+      min-width: 0;
+    }
+    .opening-bar-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .turning-btn {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
       padding: 7px 10px; border-radius: 8px;
@@ -398,12 +434,20 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      font-size: 0.75rem;
+      width: 100%;
+      padding: 2px 0;
+      border: none;
+      background: transparent;
+      font: inherit;
+      font-size: 0.74rem;
       font-weight: 800;
       letter-spacing: 0.06em;
       text-transform: uppercase;
       color: var(--text-muted);
+      cursor: pointer;
+      text-align: left;
     }
+    .play-sep:hover { color: #d6d3ce; }
     .play-sep-line {
       flex: 1;
       height: 1px;
@@ -416,24 +460,88 @@
       letter-spacing: 0;
       color: rgba(154, 150, 143, 0.72);
     }
-    .play-sep-more {
-      width: 24px;
-      height: 24px;
+    .play-sep-chev {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
       border-radius: 6px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      transition: transform 0.16s ease, color 0.12s, background 0.12s;
+    }
+    .play-sep:hover .play-sep-chev { color: #fff; background: rgba(255, 255, 255, 0.06); }
+    .play-sep.open .play-sep-chev { transform: rotate(180deg); color: var(--green); }
+    .play-inline-drawer {
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .play-inline-drawer.hidden { display: none !important; }
+    .mini-seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--bg-card);
+      padding: 2px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .mini-seg-btn {
+      border: none;
+      border-radius: 6px;
+      padding: 6px 8px;
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: transparent;
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s;
+    }
+    .mini-seg-btn.active {
+      background: #35322e;
+      color: #fff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    }
+    .inline-sub-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .friend-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .friend-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 9px;
+      border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--bg-card);
-      color: var(--text-muted);
-      display: grid;
-      place-items: center;
+      color: #e4e2de;
+      font: inherit;
+      font-size: 0.76rem;
+      font-weight: 700;
       cursor: pointer;
-      flex-shrink: 0;
-      transition: background 0.12s, color 0.12s, border-color 0.12s;
     }
-    .play-sep-more:hover { background: var(--bg-hover); color: #fff; border-color: var(--border-strong); }
+    .friend-chip:hover { background: var(--bg-hover); border-color: rgba(129, 182, 76, 0.45); }
     .preset-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
+      min-height: 64px;
     }
     .preset-tile {
       display: flex;
@@ -583,15 +691,15 @@
     }
     .online-pip { width: 7px; height: 7px; border-radius: 50%; background: var(--green); display: inline-block; }
 
-    /* Inline Explore / Top Moves Strip inside Review */
+    /* Inline Explore / Top Moves Strip inside Review (fixed height -> 0px shift on click!) */
     .inline-explore {
       background: var(--bg-inset);
       border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 7px 9px;
+      border-radius: 10px;
+      padding: 10px 11px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 9px;
       flex-shrink: 0;
     }
     .inline-explore-head {
@@ -599,7 +707,9 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      font-size: 0.73rem;
+      height: 28px;
+      min-height: 28px;
+      font-size: 0.76rem;
       font-weight: 700;
       color: var(--text-muted);
     }
@@ -623,16 +733,20 @@
       font: inherit;
       font-size: 0.72rem;
       font-weight: 700;
-      padding: 3px 8px;
+      height: 26px;
+      padding: 0 9px;
       border-radius: 6px;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
     }
     .mini-pill-btn:hover { background: var(--bg-hover); }
     .mini-pill-btn.green { border-color: rgba(129, 182, 76, 0.45); color: #c5ee88; }
     .top3-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
+      gap: 7px;
+      min-height: 40px;
     }
     .top3-chip {
       position: relative;
@@ -641,32 +755,35 @@
       align-items: center;
       justify-content: space-between;
       gap: 4px;
-      padding: 7px 8px;
-      border-radius: 7px;
+      height: 40px;
+      padding: 0 10px;
+      border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--bg-card);
       color: var(--text);
       font: inherit;
-      font-size: 0.8rem;
+      font-size: 0.84rem;
       font-weight: 800;
       cursor: pointer;
     }
     .top3-chip:hover { border-color: rgba(129, 182, 76, 0.5); background: var(--bg-hover); }
-    .top3-chip-pct { font-size: 0.7rem; font-weight: 700; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    .top3-chip-pct { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); font-variant-numeric: tabular-nums; }
     .top3-chip-bar {
       position: absolute;
       left: 0;
       bottom: 0;
       height: 2.5px;
       background: var(--green);
-      opacity: 0.85;
+      opacity: 0.75;
     }
     .top3-empty {
       grid-column: 1 / -1;
-      text-align: center;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       font-size: 0.78rem;
       color: var(--text-muted);
-      padding: 5px 0;
     }
 
     /* Background Accuracy Spinner & Infinite Scroll Footer */
@@ -1159,7 +1276,16 @@
         padding-bottom: var(--safe-bottom);
       }
 
-      .panel-header { display: none; }
+      .panel-header, .desktop-chart-bar { display: none !important; }
+
+      /* Pinned Mobile Analyze Chart Bar — exact same DOM node & Y position in Summary AND Review! */
+      .mobile-chart-bar {
+        display: block;
+        padding: 8px 12px 6px;
+        background: var(--bg-panel);
+        flex-shrink: 0;
+      }
+      .mobile-chart-bar .chart-wrap { height: 48px; }
 
       /* Mobile: Hide board on Summary screen too (full-screen Summary like Chess.com iOS!) */
       .app.mobile-hide-board .stage { display: none !important; }
@@ -1185,23 +1311,36 @@
       .eval-bar { display: none !important; }
       .board-arena { gap: 0; display: block; width: 100%; }
 
-      /* Fixed 68px Top Slot right above board — identical height in Play & Review! */
+      /* Fixed Top Slot so board ALWAYS sits at y = 151px (Play/FEN: 96px slot; Review: 62px chart + 34px slot = 96px!) */
       .mobile-top-slot {
         display: flex;
         flex-direction: column;
         justify-content: center;
-        height: 68px;
-        padding: 6px 12px;
+        height: 96px;
+        padding: 8px 12px;
         gap: 6px;
         background: var(--bg-panel);
         flex-shrink: 0;
       }
+      .mobile-top-slot.has-chart-above {
+        height: 34px;
+        padding: 0 12px 6px;
+        justify-content: center;
+      }
+      .mobile-top-slot.has-chart-above #mEvalBar { display: none; }
       .m-top-player {
         display: flex;
         align-items: center;
         justify-content: space-between;
         width: 100%;
       }
+      .result-pill.clock {
+        min-width: 82px;
+        height: 30px;
+        padding: 0 9px;
+        font-size: 0.94rem;
+      }
+      .result-pill.clock .clk-ico { width: 14px; height: 14px; }
       .m-top-review {
         display: flex;
         flex-direction: column;
@@ -1314,7 +1453,7 @@
   </style>
 </head>
 <body>
-  <div class="app no-board" id="appRoot">
+  <div class="app mobile-hide-board" id="appRoot">
     <!-- Mobile Top Header (Solid, Symmetric, Zero Fade, Zero Shift) -->
     <header class="mobile-topbar" id="mobileTopbar">
       <div class="header-slot">
@@ -1334,8 +1473,15 @@
       </div>
     </header>
 
-    <!-- Board Stage (Hidden when no game/analysis active!) -->
-    <main class="stage">
+    <!-- Mobile Pinned Analyze Eval Graph (Same exact position in Summary & Move Review; drag far-left -> Summary!) -->
+    <div class="mobile-chart-bar hidden" id="mobileChartBar">
+      <div class="chart-wrap" id="mobileChartWrap" title="Slide to scrub game (far left for Summary)">
+        <svg id="mobileChart" viewBox="0 0 360 48" preserveAspectRatio="none"></svg>
+      </div>
+    </div>
+
+    <!-- Board Stage (Always visible on desktop; hidden on mobile when idle) -->
+    <main class="stage idle-board" id="boardStage">
       <div class="board-column">
         <!-- Mobile Fixed-Height Top Slot (Same 68px height in Play & Review -> board NEVER jumps!) -->
         <div class="mobile-top-slot" id="mobileTopSlot">
@@ -1366,7 +1512,10 @@
                 <span class="move-strip-san" id="mStripSan" style="font-size:0.88rem;">Start</span>
                 <span class="move-strip-best" id="mStripBest" style="font-size:0.78rem;"></span>
               </div>
-              <span id="mStripCounter" style="font-size:0.72rem;font-weight:700;color:var(--text-muted);font-variant-numeric:tabular-nums;flex-shrink:0;"></span>
+              <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                <span class="eval-pill" id="mStripEvalPill" style="padding:2px 6px;font-size:0.72rem;">0.00</span>
+                <span id="mStripCounter" style="font-size:0.72rem;font-weight:700;color:var(--text-muted);font-variant-numeric:tabular-nums;"></span>
+              </div>
             </div>
           </div>
         </div>
@@ -1437,6 +1586,13 @@
           <button class="icon-btn user-btn" id="desktopUserBtn" title="Account & Settings">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           </button>
+        </div>
+      </div>
+
+      <!-- Desktop Pinned Analyze Eval Graph (Same exact top position in Summary & Step Review!) -->
+      <div class="desktop-chart-bar hidden" id="desktopChartBar">
+        <div class="chart-wrap" id="desktopChartWrap" title="Slide to scrub game (far left for Summary)">
+          <svg id="desktopChart" viewBox="0 0 360 62" preserveAspectRatio="none"></svg>
         </div>
       </div>
 
@@ -1514,10 +1670,6 @@
           <button class="btn subtle" id="backToListBtn" style="padding:5px 10px;">← Back</button>
         </div>
 
-        <div class="chart-wrap" id="summaryChartWrap" title="Click to jump to move">
-          <svg id="summaryChart" viewBox="0 0 360 70" preserveAspectRatio="none"></svg>
-        </div>
-
         <div class="acc-grid">
           <div class="acc-label">Players</div>
           <div class="acc-player">
@@ -1535,6 +1687,10 @@
         </div>
 
         <div class="phase-card" id="phaseCard">
+          <div class="opening-bar hidden" id="sumOpeningBar">
+            <span class="cls-dot sm" id="sumOpeningDot" style="background:#c49a6c"></span>
+            <span class="opening-bar-text" id="sumOpeningText"></span>
+          </div>
           <div class="phase-row">
             <span class="phase-name">Opening</span>
             <span class="phase-val" id="phaseOpenW">—</span>
@@ -1566,7 +1722,7 @@
         <div class="desktop-only-step" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
           <button class="btn subtle" id="backToSummaryBtn" style="padding:5px 10px;">← Summary</button>
           <div style="display:flex;gap:6px;">
-            <button class="btn green" id="desktopNextKeyBtn" style="padding:5px 11px;font-size:0.78rem;">Next key →</button>
+            <button class="btn green" id="desktopNextKeyBtn" style="padding:5px 12px;font-size:0.78rem;">Next</button>
             <button class="btn subtle" id="stepBackToListBtn" style="padding:5px 10px;">Games</button>
           </div>
         </div>
@@ -1581,11 +1737,6 @@
         </div>
 
         <div class="move-list desktop-only-step" id="moveList"></div>
-
-        <!-- Scrubbable Eval Graph (Touch & Drag!) -->
-        <div class="chart-wrap mini" id="miniChartWrap" title="Drag or tap to scrub game">
-          <svg id="miniChart" viewBox="0 0 360 52" preserveAspectRatio="none"></svg>
-        </div>
 
         <!-- Mobile Chess.com-style Horizontal Move Ticker -->
         <div class="mobile-ticker-bar">
@@ -1611,10 +1762,10 @@
           <div class="top3-grid" id="inlineTopMoves"></div>
         </div>
 
-        <!-- Mobile Key-Move Navigation Row (< > on ticker step 1 move; buttons jump to key moments!) -->
+        <!-- Mobile Navigation Row (< > on ticker step 1 move; Prev / Next chain smoothly to key moments!) -->
         <div class="mobile-ticker-bar" style="gap:8px;">
-          <button class="btn" id="mPrevBtn" style="flex:1;padding:11px 8px;font-size:0.84rem;">← Prev key</button>
-          <button class="btn green" id="mNextBtn" style="flex:1.5;padding:11px 8px;font-size:0.88rem;">Next key →</button>
+          <button class="btn" id="mPrevBtn" style="flex:1;padding:11px 8px;font-size:0.86rem;">Prev</button>
+          <button class="btn green" id="mNextBtn" style="flex:1.5;padding:11px 8px;font-size:0.9rem;">Next</button>
         </div>
       </div>
 
@@ -1652,16 +1803,16 @@
         </div>
 
         <div id="playLobby" class="play-lobby-wrap">
-          <!-- Group 1: Bot (Offline Maia-3) -->
+          <!-- Group 1: Bot (Offline Maia-3 / Online Stockfish toggle) -->
           <div class="play-group">
-            <div class="play-sep">
+            <button type="button" class="play-sep" id="moreBotBtn" data-inline-drawer="botMoreInline" aria-expanded="false">
               <span>Bot</span>
-              <span class="play-sep-sub">Offline · Maia-3</span>
+              <span class="play-sep-sub" id="botSepSub">Maia-3 · Offline</span>
               <span class="play-sep-line"></span>
-              <button class="play-sep-more" id="moreBotBtn" title="Custom Bot & Stockfish AI">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-              </button>
-            </div>
+              <span class="play-sep-chev">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              </span>
+            </button>
             <div class="preset-grid">
               <button class="preset-tile" data-play-kind="bot" data-elo="1000">
                 <span class="preset-main">1000</span>
@@ -1676,31 +1827,109 @@
                 <span class="preset-sub">Strong</span>
               </button>
             </div>
+            <div class="play-inline-drawer hidden" id="botMoreInline">
+              <div class="mini-seg" id="botModeToggle">
+                <button type="button" class="mini-seg-btn active" data-bot-mode="offline">Offline · Maia</button>
+                <button type="button" class="mini-seg-btn" data-bot-mode="online">Online · Stockfish</button>
+              </div>
+              <div id="botOfflineFields" style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+                <select id="botEloSelect">
+                  <option value="600">600 Elo</option>
+                  <option value="800">800 Elo</option>
+                  <option value="1000">1000 Elo</option>
+                  <option value="1200">1200 Elo</option>
+                  <option value="1400">1400 Elo</option>
+                  <option value="1600">1600 Elo</option>
+                  <option value="1800">1800 Elo</option>
+                  <option value="2000">2000 Elo</option>
+                  <option value="2300">2300 Elo</option>
+                  <option value="2600">2600 Elo</option>
+                </select>
+                <select id="botColorSelect">
+                  <option value="w">Play White</option>
+                  <option value="random">Random side</option>
+                  <option value="b">Play Black</option>
+                </select>
+              </div>
+              <div id="botOnlineFields" class="hidden" style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+                <select id="aiLevelSelect">
+                  <option value="1">Lv. 1 (~800)</option>
+                  <option value="2">Lv. 2 (~1100)</option>
+                  <option value="3">Lv. 3 (~1400)</option>
+                  <option value="4">Lv. 4 (~1700)</option>
+                  <option value="5">Lv. 5 (~2000)</option>
+                  <option value="6">Lv. 6 (~2300)</option>
+                  <option value="7">Lv. 7 (~2600)</option>
+                  <option value="8">Lv. 8 (~3000)</option>
+                </select>
+                <select id="aiTcSelect">
+                  <option value="180,2">3+2 Blitz</option>
+                  <option value="300,3">5+3 Blitz</option>
+                  <option value="600,0">10+0 Rapid</option>
+                </select>
+              </div>
+            </div>
           </div>
 
           <!-- Group 2: Friends (3 last challenged / recently added) -->
           <div class="play-group">
-            <div class="play-sep">
+            <button type="button" class="play-sep" id="moreFriendsBtn" data-inline-drawer="friendsMoreInline" aria-expanded="false">
               <span>Friends</span>
-              <span class="play-sep-sub" id="friendsSepSub">Blitz & Rapid</span>
+              <span class="play-sep-sub" id="friendsSepSub">Lichess · 3+2</span>
               <span class="play-sep-line"></span>
-              <button class="play-sep-more" id="moreFriendsBtn" title="Challenge or add friend">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-              </button>
+              <span class="play-sep-chev">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              </span>
+            </button>
+            <div class="preset-grid" id="friendsPresetGrid">
+              <button class="preset-tile dashed" data-add-friend="1"><span class="preset-main" style="font-size:1rem;">+</span><span class="preset-sub">Add friend</span></button>
+              <button class="preset-tile dashed" data-add-friend="1"><span class="preset-main" style="font-size:1rem;">+</span><span class="preset-sub">Add friend</span></button>
+              <button class="preset-tile dashed" data-add-friend="1"><span class="preset-main" style="font-size:1rem;">+</span><span class="preset-sub">Add friend</span></button>
             </div>
-            <div class="preset-grid" id="friendsPresetGrid"></div>
+            <div class="play-inline-drawer hidden" id="friendsMoreInline">
+              <div class="input-row">
+                <input type="text" id="challengeUserInput" placeholder="Lichess username" autocomplete="off" />
+                <select id="challengeTcSelect" style="width:108px;">
+                  <option value="180,2">3+2</option>
+                  <option value="300,0">5+0</option>
+                  <option value="300,3">5+3</option>
+                  <option value="600,0">10+0</option>
+                </select>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <label style="font-size:0.8rem;color:var(--text-muted);display:flex;align-items:center;gap:7px;cursor:pointer;">
+                  <input type="checkbox" class="ios-switch" id="challengeRatedCheck" /> Rated
+                </label>
+                <div style="display:flex;gap:6px;">
+                  <button class="btn subtle" id="pinFriendBtn" style="padding:6px 10px;">Pin</button>
+                  <button class="btn green" id="sendChallengeBtn" style="padding:7px 12px;">Challenge</button>
+                </div>
+              </div>
+              <div id="friendListCard" class="hidden" style="display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--border);padding-top:7px;">
+                <div class="inline-sub-row"><span>All friends</span><span id="friendListCount">0</span></div>
+                <div class="friend-chips" id="friendSheetList"></div>
+              </div>
+              <div id="friendNeedLogin" style="display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--border);padding-top:7px;">
+                <span style="font-size:0.75rem;color:var(--text-muted);">Sign in to sync Lichess friends</span>
+                <button class="btn subtle" id="friendLoginBtn" style="padding:5px 10px;font-size:0.74rem;">Sign in</button>
+              </div>
+              <div id="friendSyncHint" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--border);padding-top:7px;">
+                <span style="font-size:0.75rem;color:var(--text-muted);">Reconnect to sync following list</span>
+                <button class="btn subtle" id="friendResyncBtn" style="padding:5px 10px;font-size:0.74rem;">Reconnect</button>
+              </div>
+            </div>
           </div>
 
           <!-- Group 3: Rapid (Lichess Online) -->
           <div class="play-group">
-            <div class="play-sep">
+            <button type="button" class="play-sep" id="moreRapidBtn" data-inline-drawer="rapidMoreInline" aria-expanded="false">
               <span>Rapid</span>
-              <span class="play-sep-sub" id="rapidSepSub">Online · Lichess</span>
+              <span class="play-sep-sub" id="rapidSepSub">Lichess · Online</span>
               <span class="play-sep-line"></span>
-              <button class="play-sep-more" id="moreRapidBtn" title="More time controls">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-              </button>
-            </div>
+              <span class="play-sep-chev">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              </span>
+            </button>
             <div class="preset-grid">
               <button class="preset-tile" data-play-kind="rapid" data-time="10" data-inc="0">
                 <span class="preset-main">10+0</span>
@@ -1714,6 +1943,22 @@
                 <span class="preset-main">15+10</span>
                 <span class="preset-sub">Rapid</span>
               </button>
+            </div>
+            <div class="play-inline-drawer hidden" id="rapidMoreInline">
+              <div class="tc-grid" id="seekTcGrid">
+                <button class="tc-btn" data-time="8" data-inc="0">8+0</button>
+                <button class="tc-btn" data-time="15" data-inc="0">15+0</button>
+                <button class="tc-btn" data-time="20" data-inc="0">20+0</button>
+                <button class="tc-btn" data-time="30" data-inc="0">30+0</button>
+                <button class="tc-btn" data-time="30" data-inc="20">30+20</button>
+                <button class="tc-btn" data-time="45" data-inc="45">45+45</button>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <label style="font-size:0.8rem;color:var(--text-muted);display:flex;align-items:center;gap:7px;cursor:pointer;">
+                  <input type="checkbox" class="ios-switch" id="seekRatedCheck" checked /> Rated
+                </label>
+                <span style="font-size:0.73rem;color:var(--text-muted);">Tap a time, then Play</span>
+              </div>
             </div>
           </div>
 
@@ -1851,159 +2096,40 @@
     </div>
   </div>
 
-  <!-- Sheet: Challenge & Manage Friends -->
-  <div class="sheet-backdrop hidden" id="friendSheet">
-    <div class="sheet" role="dialog" aria-label="Friends">
-      <div class="sheet-head">
-        <span>Friends</span>
-        <button class="icon-btn" data-close-sheet="friendSheet" title="Close">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-        </button>
-      </div>
-      <div class="sheet-body">
-        <div class="card">
-          <div class="card-head">
-            <span>Challenge or Pin Friend</span>
-            <small>Blitz & Rapid</small>
-          </div>
-          <div class="input-row">
-            <input type="text" id="challengeUserInput" placeholder="Lichess username" autocomplete="off" />
-            <select id="challengeTcSelect" style="width:124px;">
-              <option value="180,2">3+2 Blitz</option>
-              <option value="300,0">5+0 Blitz</option>
-              <option value="300,3">5+3 Blitz</option>
-              <option value="600,0">10+0 Rapid</option>
-            </select>
-          </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <label style="font-size:0.82rem;color:var(--text-muted);display:flex;align-items:center;gap:8px;cursor:pointer;">
-              <input type="checkbox" class="ios-switch" id="challengeRatedCheck" /> Rated
-            </label>
-            <div style="display:flex;gap:6px;">
-              <button class="btn subtle" id="pinFriendBtn">Pin</button>
-              <button class="btn green" id="sendChallengeBtn">Challenge</button>
-            </div>
-          </div>
-        </div>
-        <div id="friendNeedLogin" class="card">
-          <div style="font-size:0.82rem;color:var(--text-muted);">Sign in with Lichess to auto-sync your friends list and send live challenges.</div>
-          <button class="btn green" id="friendLoginBtn" style="width:100%;">Sign in with Lichess</button>
-        </div>
-        <div id="friendSyncHint" class="card hidden">
-          <div style="font-size:0.8rem;color:var(--text-muted);">Reconnect Lichess once to grant <code>follow:read</code> and sync your Lichess friends list.</div>
-          <button class="btn subtle" id="friendResyncBtn" style="width:100%;">Reconnect Lichess</button>
-        </div>
-        <div id="friendListCard" class="card hidden">
-          <div class="card-head">
-            <span>Your Friends</span>
-            <small id="friendListCount">0</small>
-          </div>
-          <div id="friendSheetList" style="display:flex;flex-direction:column;gap:4px;"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Sheet: More Bot Options (Custom Maia + Stockfish AI) -->
-  <div class="sheet-backdrop hidden" id="moreBotSheet">
-    <div class="sheet" role="dialog" aria-label="More bot options">
-      <div class="sheet-head">
-        <span>Bot Options</span>
-        <button class="icon-btn" data-close-sheet="moreBotSheet" title="Close">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-        </button>
-      </div>
-      <div class="sheet-body">
-        <div class="card">
-          <div class="card-head">
-            <span>Custom Bot</span>
-            <small>Maia-3 · Offline</small>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
-            <select id="botEloSelect">
-              <option value="600">600 Elo</option>
-              <option value="800">800 Elo</option>
-              <option value="1000">1000 Elo</option>
-              <option value="1200">1200 Elo</option>
-              <option value="1400">1400 Elo</option>
-              <option value="1600">1600 Elo</option>
-              <option value="1800">1800 Elo</option>
-              <option value="2000">2000 Elo</option>
-              <option value="2300">2300 Elo</option>
-              <option value="2600">2600 Elo</option>
-            </select>
-            <select id="botColorSelect">
-              <option value="w">Play White</option>
-              <option value="random">Random side</option>
-              <option value="b">Play Black</option>
-            </select>
-          </div>
-          <button class="btn green" id="playLocalBotBtn">Play Custom Bot</button>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <span>Stockfish AI</span>
-            <small>Lichess Online</small>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
-            <select id="aiLevelSelect">
-              <option value="1">Lv. 1 (~800)</option>
-              <option value="2">Lv. 2 (~1100)</option>
-              <option value="3">Lv. 3 (~1400)</option>
-              <option value="4">Lv. 4 (~1700)</option>
-              <option value="5">Lv. 5 (~2000)</option>
-              <option value="6">Lv. 6 (~2300)</option>
-              <option value="7">Lv. 7 (~2600)</option>
-              <option value="8">Lv. 8 (~3000)</option>
-            </select>
-            <select id="aiTcSelect">
-              <option value="180,2">3+2 Blitz</option>
-              <option value="300,3">5+3 Blitz</option>
-              <option value="600,0">10+0 Rapid</option>
-            </select>
-          </div>
-          <button class="btn" id="playAiBtn">Play vs Stockfish</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Sheet: More Rapid & Classical Options -->
-  <div class="sheet-backdrop hidden" id="moreRapidSheet">
-    <div class="sheet" role="dialog" aria-label="More time controls">
-      <div class="sheet-head">
-        <span>Rapid & Classical</span>
-        <button class="icon-btn" data-close-sheet="moreRapidSheet" title="Close">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-        </button>
-      </div>
-      <div class="sheet-body">
-        <div class="card">
-          <div class="card-head">
-            <span>Lichess Matchmaking</span>
-            <small>Board API</small>
-          </div>
-          <div class="tc-grid" id="seekTcGrid">
-            <button class="tc-btn" data-time="8" data-inc="0">8+0</button>
-            <button class="tc-btn selected" data-time="15" data-inc="0">15+0</button>
-            <button class="tc-btn" data-time="20" data-inc="0">20+0</button>
-            <button class="tc-btn" data-time="30" data-inc="0">30+0</button>
-            <button class="tc-btn" data-time="30" data-inc="20">30+20</button>
-            <button class="tc-btn" data-time="45" data-inc="45">45+45</button>
-          </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <label style="font-size:0.82rem;color:var(--text-muted);display:flex;align-items:center;gap:8px;cursor:pointer;">
-              <input type="checkbox" class="ios-switch" id="seekRatedCheck" checked /> Rated
-            </label>
-            <button class="btn green" id="seekStartBtn">Find opponent</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <div class="toast" id="toast"></div>
+
+  <!-- Zero-CLS synchronous pre-paint initializer (runs before CDN module imports & first paint!) -->
+  <script>
+    (function () {
+      var p = new URLSearchParams(window.location.search);
+      var isAnalyzeRoute = p.get('tab') === 'analyze' || p.get('lichess') || p.get('chesscom') || p.get('chesscomGame') || p.get('lichessUser') || p.get('fen') || p.get('pgn');
+      if (isAnalyzeRoute) {
+        var pv = document.getElementById('playView');
+        if (pv) pv.classList.add('hidden');
+        document.querySelectorAll('.mode-btn').forEach(function (b) {
+          b.classList.toggle('active', b.dataset.mode === 'analyse');
+        });
+        var isDirectItem = p.get('lichess') || p.get('chesscomGame') || p.get('fen') || p.get('pgn') === 'session' || (p.get('chesscom') && /^(?:(live|daily)\/)?\d+$/i.test(p.get('chesscom')));
+        var targetView = document.getElementById(isDirectItem ? 'loadingView' : 'pickerView');
+        if (targetView) targetView.classList.remove('hidden');
+        if (isDirectItem && p.get('ply')) {
+          var app = document.getElementById('appRoot');
+          if (app) app.classList.remove('mobile-hide-board');
+        }
+      }
+      // Pre-paint desktop checkerboard squares synchronously so board never flashes empty
+      var bg = document.getElementById('boardGrid');
+      if (bg && !bg.children.length) {
+        var html = '';
+        for (var r = 0; r < 8; r++) {
+          for (var c = 0; c < 8; c++) {
+            html += '<div class="sq ' + ((r + c) % 2 === 0 ? 'light' : 'dark') + '"></div>';
+          }
+        }
+        bg.innerHTML = html;
+      }
+    })();
+  </script>
 
   <script type="module">
     import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.1.0/+esm';
@@ -2024,6 +2150,7 @@
       saveCachedAnalysis,
       getCachedAccuracy,
       getRecentCachedIndex,
+      markAnalysisOpened,
       getAnalysisCacheStats,
       clearAnalysisCache,
     } from './analyzer.js';
@@ -2109,6 +2236,7 @@
       autoPlayTimer: null,
       focusUsername: '',
       playerAvatar: null,
+      gameAvatars: null,
       cachedGames: [],
       cachedLichessGames: [],
       lichessPager: { user: '', loading: false, exhausted: false },
@@ -2125,6 +2253,7 @@
       autoFlip: prefs.autoFlip !== undefined ? Boolean(prefs.autoFlip) : true,
       autoArrow: prefs.autoArrow !== undefined ? Boolean(prefs.autoArrow) : true,
       soundEnabled: prefs.soundEnabled !== undefined ? Boolean(prefs.soundEnabled) : true,
+      botOnline: Boolean(prefs.botOnline),
       playSelection: prefs.playSelection || { kind: 'bot', elo: 1400 },
     };
 
@@ -2139,8 +2268,12 @@
       return audioCtx;
     }
 
+    let lastSoundAt = 0;
     function playChessSound(type = 'move') {
       if (!state.soundEnabled) return;
+      const nowMs = performance.now();
+      if (nowMs - lastSoundAt < 45) return;
+      lastSoundAt = nowMs;
       try {
         const ctx = getAudioCtx();
         if (!ctx) return;
@@ -2162,15 +2295,6 @@
         if (type === 'capture') {
           tap(320, 110, 0.055, 0.16, 0, 'triangle');
           tap(680, 240, 0.035, 0.09, 0.012, 'sine');
-        } else if (type === 'check') {
-          tap(540, 420, 0.06, 0.12, 0, 'sine');
-          tap(820, 620, 0.08, 0.11, 0.045, 'sine');
-        } else if (type === 'castle') {
-          tap(230, 120, 0.045, 0.13, 0, 'triangle');
-          tap(270, 130, 0.045, 0.13, 0.065, 'triangle');
-        } else if (type === 'end') {
-          tap(440, 440, 0.12, 0.10, 0, 'sine');
-          tap(554, 554, 0.16, 0.10, 0.09, 'sine');
         } else {
           tap(240, 115, 0.048, 0.14, 0, 'triangle');
         }
@@ -2178,12 +2302,7 @@
     }
 
     function soundForSan(san = '') {
-      if (!san) return 'move';
-      if (san.includes('#')) return 'end';
-      if (san.includes('+')) return 'check';
-      if (san.startsWith('O-O')) return 'castle';
-      if (san.includes('x')) return 'capture';
-      return 'move';
+      return san && san.includes('x') ? 'capture' : 'move';
     }
 
     // --- Local Bot Games History (persisted in localStorage, max 50 games) ---
@@ -2288,29 +2407,46 @@
         });
       });
       grid.querySelectorAll('[data-add-friend]').forEach((tile) => {
-        tile.addEventListener('click', () => openSheet('friendSheet'));
+        tile.addEventListener('click', () => {
+          toggleInlineDrawer('friendsMoreInline', true);
+          setTimeout(() => $('challengeUserInput').focus(), 40);
+        });
       });
       syncPlayPresetUI();
 
-      // Also update Friends sheet list
+      // Update inline Friends chips
       const sheetList = $('friendSheetList');
       if (friends.length) {
         $('friendListCard').classList.remove('hidden');
         $('friendListCount').textContent = String(friends.length);
         sheetList.innerHTML = friends.slice(0, 12).map((f) => `
-          <button class="combo-item" data-pick-friend="${escapeHtml(f.username)}">
-            <span>${escapeHtml(f.username)}</span>
-            <span class="combo-item-sub">${f.online ? '<span class="online-pip"></span>Online' : escapeHtml(f.tag || '')}</span>
+          <button type="button" class="friend-chip" data-pick-friend="${escapeHtml(f.username)}">
+            ${f.online ? '<span class="online-pip"></span>' : ''}<span>${escapeHtml(f.username)}</span>
           </button>
         `).join('');
         sheetList.querySelectorAll('[data-pick-friend]').forEach((btn) => {
           btn.addEventListener('click', () => {
-            $('challengeUserInput').value = btn.dataset.pickFriend;
+            const u = btn.dataset.pickFriend;
+            $('challengeUserInput').value = u;
+            state.playSelection = { kind: 'friend', friend: u };
+            savePrefs({ playSelection: state.playSelection });
+            syncPlayPresetUI();
           });
         });
       } else {
         $('friendListCard').classList.add('hidden');
       }
+    }
+
+    function syncBotModeUI() {
+      const online = Boolean(state.botOnline);
+      $('botModeToggle').querySelectorAll('.mini-seg-btn').forEach((btn) => {
+        btn.classList.toggle('active', (btn.dataset.botMode === 'online') === online);
+      });
+      $('botOfflineFields').classList.toggle('hidden', online);
+      $('botOnlineFields').classList.toggle('hidden', !online);
+      $('botSepSub').textContent = online ? 'Stockfish · Online' : 'Maia-3 · Offline';
+      syncPlayPresetUI();
     }
 
     function syncPlayPresetUI() {
@@ -2324,19 +2460,50 @@
         );
         tile.classList.toggle('selected', Boolean(isMatch));
       });
+      $('seekTcGrid').querySelectorAll('.tc-btn').forEach((btn) => {
+        const isMatch = sel.kind === 'rapid' && Number(btn.dataset.time) === Number(sel.time) && Number(btn.dataset.inc) === Number(sel.inc);
+        btn.classList.toggle('selected', isMatch);
+      });
       if (!state.cancelSeek) {
-        if (sel.kind === 'bot') $('mainPlayBtn').textContent = `Play Bot · ${sel.elo}`;
+        if (sel.kind === 'bot') {
+          if (state.botOnline) {
+            const lv = Number($('aiLevelSelect').value) || 2;
+            const [s, inc] = ($('aiTcSelect').value || '300,3').split(',').map(Number);
+            $('mainPlayBtn').textContent = `Play Stockfish Lv.${lv} · ${Math.round(s / 60)}+${inc}`;
+          } else {
+            $('mainPlayBtn').textContent = `Play Bot · ${sel.elo}`;
+          }
+        }
         else if (sel.kind === 'friend' && sel.friend) $('mainPlayBtn').textContent = `Challenge ${sel.friend} · ${getChallengeTcLabel()}`;
         else $('mainPlayBtn').textContent = `Play Rapid · ${sel.time || 10}+${sel.inc || 0}`;
       }
     }
 
-    // --- Sheets / Modals ---
-    const ALL_SHEETS = ['userSheet', 'friendSheet', 'moreBotSheet', 'moreRapidSheet'];
+    // --- Inline Play Lobby Accordions (Bot / Friends / Rapid) ---
+    const INLINE_DRAWERS = ['botMoreInline', 'friendsMoreInline', 'rapidMoreInline'];
+    function toggleInlineDrawer(targetId, forceOpen = null) {
+      const targetEl = $(targetId);
+      if (!targetEl) return;
+      const shouldOpen = forceOpen !== null ? forceOpen : targetEl.classList.contains('hidden');
+      INLINE_DRAWERS.forEach((id) => {
+        const open = id === targetId && shouldOpen;
+        $(id).classList.toggle('hidden', !open);
+        const btn = document.querySelector(`[data-inline-drawer="${id}"]`);
+        if (btn) {
+          btn.classList.toggle('open', open);
+          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+      });
+    }
+    document.querySelectorAll('[data-inline-drawer]').forEach((btn) => {
+      btn.addEventListener('click', () => toggleInlineDrawer(btn.dataset.inlineDrawer));
+    });
+
+    // --- User Settings Sheet ---
+    const ALL_SHEETS = ['userSheet'];
     function openSheet(id) {
       $(id).classList.remove('hidden');
       if (id === 'userSheet') refreshUserSheetInfo();
-      if (id === 'friendSheet') renderFriendsLobbyTiles();
     }
     function closeSheet(id) {
       $(id).classList.add('hidden');
@@ -2367,9 +2534,6 @@
 
     $('mobileUserBtn').addEventListener('click', () => openSheet('userSheet'));
     $('desktopUserBtn').addEventListener('click', () => openSheet('userSheet'));
-    $('moreBotBtn').addEventListener('click', () => openSheet('moreBotSheet'));
-    $('moreFriendsBtn').addEventListener('click', () => openSheet('friendSheet'));
-    $('moreRapidBtn').addEventListener('click', () => openSheet('moreRapidSheet'));
 
     $('sheetFlipBtn').addEventListener('click', () => { toggleFlip(); closeSheet('userSheet'); });
     $('optSound').addEventListener('change', () => {
@@ -2382,7 +2546,8 @@
       savePrefs({ showCoords: state.showCoords });
       if (state.mode === 'play' && state.liveGame) renderPlayBoardAndBars();
       else if (state.analyseSub === 'fen' && state.fenEval) renderFenBoard();
-      else if (state.analysis) renderBoardAndBars();
+      else if (state.analysis && (state.analyseSub === 'summary' || state.analyseSub === 'step')) renderBoardAndBars();
+      else renderIdleBoard();
     });
     $('optAutoFlip').addEventListener('change', () => {
       state.autoFlip = $('optAutoFlip').checked;
@@ -2448,7 +2613,10 @@
       const qs = p.toString().replace(/%2F/gi, '/');
       const target = qs ? `${url.pathname}?${qs}` : url.pathname;
       if (`${window.location.pathname}${window.location.search}` !== target) {
-        window.history.replaceState({}, '', target);
+        clearTimeout(syncUrl._t);
+        syncUrl._t = setTimeout(() => {
+          try { window.history.replaceState({}, '', target); } catch (_) {}
+        }, 120);
       }
     }
 
@@ -2488,12 +2656,12 @@
       const isStep = !isPlay && state.analyseSub === 'step' && !!state.analysis;
       const isFen = !isPlay && state.analyseSub === 'fen' && !!state.fenEval;
 
-      // Board visibility: ONLY show board when a game or analysis is actually active!
-      const showBoardDesktop = hasLiveGame || isSummary || isStep || isFen;
-      const showBoardMobile = hasLiveGame || isStep || isFen; // Summary is full-screen on mobile like Chess.com!
+      // Mobile hides board when idle or on Summary; Desktop ALWAYS keeps board visible!
+      const hasActiveBoard = hasLiveGame || isSummary || isStep || isFen;
+      const showBoardMobile = hasLiveGame || isStep || isFen;
 
-      $('appRoot').classList.toggle('no-board', !showBoardDesktop);
       $('appRoot').classList.toggle('mobile-hide-board', !showBoardMobile);
+      $('boardStage').classList.toggle('idle-board', !hasActiveBoard);
 
       // Mobile top header back button (Step -> Summary, Summary -> Games, FEN -> Back)
       // Right slot ALWAYS keeps User button -> 100% symmetric, 0px layout shift!
@@ -2501,7 +2669,13 @@
       $('mobileBackBtn').classList.toggle('hidden', !showMobileBack);
       $('mobileBrandIcon').classList.toggle('hidden', showMobileBack);
 
-      // Mobile fixed 68px top slot contents (Play opponent bar vs Review/FEN horizontal eval+strip)
+      // Pinned top Analyze Eval Graph (EXACT same position in Summary & Step Review -> 0px shift!)
+      const showAnalyzeChart = isSummary || isStep;
+      $('mobileChartBar').classList.toggle('hidden', !showAnalyzeChart);
+      $('desktopChartBar').classList.toggle('hidden', !showAnalyzeChart);
+      $('mobileTopSlot').classList.toggle('has-chart-above', isStep);
+
+      // Mobile fixed top slot contents (Play opponent bar vs Review/FEN move strip)
       $('mTopPlayer').classList.toggle('hidden', !hasLiveGame);
       $('mTopReview').classList.toggle('hidden', !(isStep || isFen));
       $('mBottomPlayer').classList.toggle('hidden', !(hasLiveGame && isMobileViewport()));
@@ -2526,8 +2700,28 @@
       } else if (isSummary || isStep) {
         renderBoardAndBars();
         renderCharts();
+      } else {
+        renderIdleBoard();
       }
       if (!isLoading) syncUrl();
+    }
+
+    function renderIdleBoard() {
+      const startFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+      const grid = parseFen(startFen);
+      const files = 'abcdefgh';
+      let html = '';
+      for (let vr = 0; vr < 8; vr++) {
+        for (let vc = 0; vc < 8; vc++) {
+          const r = state.flipped ? 7 - vr : vr;
+          const f = state.flipped ? 7 - vc : vc;
+          const isLight = (r + f) % 2 === 0;
+          const p = grid[r][f];
+          html += `<div class="sq ${isLight ? 'light' : 'dark'}">${state.showCoords && vc === 0 ? `<span class="coord-rank">${8 - r}</span>` : ''}${state.showCoords && vr === 7 ? `<span class="coord-file">${files[f]}</span>` : ''}${p ? `<div class="piece">${PIECE_SVG[p]}</div>` : ''}</div>`;
+        }
+      }
+      $('boardGrid').innerHTML = html;
+      $('boardOverlay').innerHTML = '';
     }
 
     window.addEventListener('resize', () => {
@@ -2647,43 +2841,126 @@
       $('mEvalRight').textContent = whiteWinning ? '' : evalStr;
     }
 
+    const CLOCK_ICON_SVG = `<svg class="clk-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`;
+
+    const START_PIECE_COUNTS = { p: 8, n: 2, b: 2, r: 2, q: 1 };
+    const CAP_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+    const CAP_ORDER = ['p', 'n', 'b', 'r', 'q'];
+
+    function computeCapturedFromFen(fen) {
+      const curW = { p: 0, n: 0, b: 0, r: 0, q: 0 };
+      const curB = { p: 0, n: 0, b: 0, r: 0, q: 0 };
+      const boardPart = (fen || '').split(' ')[0] || '';
+      for (const ch of boardPart) {
+        const low = ch.toLowerCase();
+        if (low in curW) {
+          if (ch === low) curB[low]++;
+          else curW[low]++;
+        }
+      }
+      // Pieces captured by White = missing Black pieces; captured by Black = missing White pieces
+      const byWhite = [];
+      const byBlack = [];
+      let wVal = 0, bVal = 0;
+      for (const k of CAP_ORDER) {
+        wVal += curW[k] * CAP_VAL[k];
+        bVal += curB[k] * CAP_VAL[k];
+        const missB = Math.max(0, START_PIECE_COUNTS[k] - curB[k]);
+        const missW = Math.max(0, START_PIECE_COUNTS[k] - curW[k]);
+        if (missB > 0) byWhite.push({ type: k, count: missB });
+        if (missW > 0) byBlack.push({ type: k, count: missW });
+      }
+      return { byWhite, byBlack, diff: wVal - bVal };
+    }
+
+    // Reuse the exact board Neo-Staunton SVGs (white outline for captured black pieces so they pop on dark UI!)
+    function capturedPieceSvg(type, capturedColor) {
+      const key = capturedColor === 'w' ? type.toUpperCase() : type.toLowerCase();
+      const svg = PIECE_SVG[key] || '';
+      if (capturedColor === 'b') {
+        return svg.replaceAll('stroke="#161513"', 'stroke="#eceae6"').replaceAll('stroke-width="1.6"', 'stroke-width="2.1"');
+      }
+      return svg;
+    }
+
+    function renderCapturedHtml(groups, plusDiff, capturedColor) {
+      let html = '';
+      for (const g of groups) {
+        const svg = capturedPieceSvg(g.type, capturedColor);
+        html += `<span class="cap-group">`;
+        for (let i = 0; i < g.count; i++) {
+          html += `<span class="cap-piece">${svg}</span>`;
+        }
+        html += `</span>`;
+      }
+      if (plusDiff > 0) html += `<span class="cap-plus">+${plusDiff}</span>`;
+      return html;
+    }
+
+    function formatClockSec(sec) {
+      if (sec === null || sec === undefined || !Number.isFinite(sec)) return '—';
+      const sTot = Math.max(0, Math.floor(sec));
+      const h = Math.floor(sTot / 3600);
+      const m = Math.floor((sTot % 3600) / 60);
+      const s = sTot % 60;
+      if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
     function renderPlayerBars() {
       if (!state.analysis) return;
       const { meta, positions } = state.analysis;
+      const inBranch = state.analyseSub === 'step' && state.branchMoves.length > 0 && state.branchEval;
       const pos = positions[state.ply] || positions[0];
-      const matDiff = pos.material.diff;
+      const fen = inBranch ? state.branchEval.fen : pos.fen;
+      const cap = computeCapturedFromFen(fen);
+      const turn = inBranch ? state.branchEval.turn : pos.turn;
+      const clks = pos.clocks || null;
+
+      const focusLower = (state.focusUsername || '').toLowerCase();
+      const wAvatar = state.gameAvatars?.white || (focusLower && meta.white.toLowerCase() === focusLower ? state.playerAvatar : null);
+      const bAvatar = state.gameAvatars?.black || (focusLower && meta.black.toLowerCase() === focusLower ? state.playerAvatar : null);
 
       const w = {
         name: meta.white, elo: meta.whiteElo ? `(${meta.whiteElo})` : '',
-        mat: matDiff > 0 ? `+${matDiff}` : '',
+        capHtml: renderCapturedHtml(cap.byWhite, cap.diff > 0 ? cap.diff : 0, 'b'),
         result: meta.result === '1-0' ? '1' : meta.result === '0-1' ? '0' : meta.result === '1/2-1/2' ? '½' : '—',
         won: meta.result === '1-0',
-        avatar: state.focusUsername && meta.white.toLowerCase() === state.focusUsername.toLowerCase() ? state.playerAvatar : null,
+        clkSec: clks ? clks.w : null,
+        activeTurn: turn === 'w',
+        avatar: wAvatar,
         initial: meta.white[0]?.toUpperCase() || 'W',
       };
       const b = {
         name: meta.black, elo: meta.blackElo ? `(${meta.blackElo})` : '',
-        mat: matDiff < 0 ? `+${-matDiff}` : '',
+        capHtml: renderCapturedHtml(cap.byBlack, cap.diff < 0 ? -cap.diff : 0, 'w'),
         result: meta.result === '0-1' ? '1' : meta.result === '1-0' ? '0' : meta.result === '1/2-1/2' ? '½' : '—',
         won: meta.result === '0-1',
-        avatar: state.focusUsername && meta.black.toLowerCase() === state.focusUsername.toLowerCase() ? state.playerAvatar : null,
+        clkSec: clks ? clks.b : null,
+        activeTurn: turn === 'b',
+        avatar: bAvatar,
         initial: meta.black[0]?.toUpperCase() || 'B',
       };
 
-      const top = state.flipped ? w : b, bot = state.flipped ? b : w;
-      $('topName').textContent = top.name;
-      $('topElo').textContent = top.elo;
-      $('topMaterial').textContent = top.mat;
-      $('topResult').textContent = top.result;
-      $('topResult').className = `result-pill ${top.won ? 'win' : ''}`;
-      $('topAvatar').innerHTML = top.avatar ? `<img src="${top.avatar}" alt=""/>` : top.initial;
+      const applySide = (prefix, side) => {
+        $(`${prefix}Name`).textContent = side.name;
+        $(`${prefix}Elo`).textContent = side.elo;
+        $(`${prefix}Material`).innerHTML = side.capHtml;
+        $(`${prefix}Avatar`).innerHTML = side.avatar ? `<img src="${side.avatar}" alt=""/>` : side.initial;
+        const resEl = $(`${prefix}Result`);
+        if (side.clkSec !== null) {
+          const isAct = side.activeTurn && !inBranch;
+          resEl.className = `result-pill clock${isAct ? ' active' : ''}`;
+          resEl.innerHTML = `${isAct ? CLOCK_ICON_SVG : ''}<span>${formatClockSec(side.clkSec)}</span>`;
+        } else {
+          resEl.className = `result-pill ${side.won ? 'win' : ''}`;
+          resEl.textContent = side.result;
+        }
+      };
 
-      $('bottomName').textContent = bot.name;
-      $('bottomElo').textContent = bot.elo;
-      $('bottomMaterial').textContent = bot.mat;
-      $('bottomResult').textContent = bot.result;
-      $('bottomResult').className = `result-pill ${bot.won ? 'win' : ''}`;
-      $('bottomAvatar').innerHTML = bot.avatar ? `<img src="${bot.avatar}" alt=""/>` : bot.initial;
+      const top = state.flipped ? w : b, bot = state.flipped ? b : w;
+      applySide('top', top);
+      applySide('bottom', bot);
     }
 
     function renderBoardAndBars() {
@@ -2822,6 +3099,8 @@
       $('mStripBadge').innerHTML = CLASSIFICATIONS.best.iconSvg;
       $('mStripSan').textContent = turnText;
       $('mStripBest').innerHTML = fe.bestMove ? `· Best: <b>${fe.bestMove.san}</b>` : '';
+      $('mStripEvalPill').textContent = fe.evalText;
+      $('mStripEvalPill').className = `eval-pill ${fe.whiteWinPct < 45 ? 'dark' : ''}`;
       $('mStripCounter').textContent = 'FEN';
 
       const chess = new Chess(fe.fen);
@@ -2995,8 +3274,10 @@
 
       if (inBranch) {
         $('inlineBranchLine').textContent = state.branchMoves.join(' ');
-        $('mStripSan').textContent = `Branch · ${state.branchEval.evalText}`;
+        $('mStripSan').textContent = `Branch`;
         $('mStripBest').innerHTML = state.branchEval.bestMove ? `· Best: <b>${state.branchEval.bestMove.san}</b>` : '';
+        $('mStripEvalPill').textContent = state.branchEval.evalText;
+        $('mStripEvalPill').className = `eval-pill ${state.branchEval.whiteWinPct < 45 ? 'dark' : ''}`;
       } else {
         const who = turn === 'w' ? 'White' : 'Black';
         $('inlineExploreTitle').textContent = isMate ? 'Checkmate' : isDraw ? 'Draw' : `Explore · ${who} top moves`;
@@ -3007,13 +3288,19 @@
         return;
       }
 
-      $('inlineTopMoves').innerHTML = topMoves.map((m) => `
-        <button class="top3-chip" data-uci="${m.uci}">
-          <span>${m.san}</span>
-          <span class="top3-chip-pct">${Math.round((m.prob || 0) * 100)}%</span>
-          <span class="top3-chip-bar" style="width:${Math.max(6, Math.round((m.prob || 0) * 100))}%"></span>
-        </button>
-      `).join('');
+      $('inlineTopMoves').innerHTML = topMoves.map((m, idx) => {
+        const rightTxt = m.evalText ? m.evalText : `${Math.round((m.prob || 0) * 100)}%`;
+        const barW = m.moverWinPct !== undefined
+          ? Math.max(8, Math.min(100, Math.round(m.moverWinPct)))
+          : Math.max(6, Math.round((m.prob || 0) * 100));
+        return `
+          <button class="top3-chip" data-uci="${m.uci}">
+            <span>${m.san}</span>
+            <span class="top3-chip-pct">${rightTxt}</span>
+            <span class="top3-chip-bar" style="width:${barW}%;${idx === 0 ? '' : 'opacity:0.45'}"></span>
+          </button>
+        `;
+      }).join('');
 
       $('inlineTopMoves').querySelectorAll('.top3-chip').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -3053,16 +3340,16 @@
         <polygon points="0,${height} ${pts} ${width},${height}" fill="#f5f5f5"/>
         <line x1="0" y1="${height / 2}" x2="${width}" y2="${height / 2}" stroke="rgba(128,128,128,0.35)" stroke-dasharray="3 3"/>
         ${dots}
-        ${state.analyseSub === 'step' ? `<line x1="${cx}" y1="0" x2="${cx}" y2="${height}" stroke="#ffa459" stroke-width="2.2"/>` : ''}
+        <line x1="${cx}" y1="0" x2="${cx}" y2="${height}" stroke="#ffa459" stroke-width="2.4"/>
       `;
     }
 
     function renderCharts() {
-      drawChartSvg($('summaryChart'), 360, 70);
-      drawChartSvg($('miniChart'), 360, 52);
+      drawChartSvg($('mobileChart'), 360, 48);
+      drawChartSvg($('desktopChart'), 360, 62);
     }
 
-    function bindChartScrub(wrapEl, enterStepOnTap = false) {
+    function bindChartScrub(wrapEl) {
       let dragging = false;
       let lastScrubPly = -1;
       let rafId = 0;
@@ -3073,22 +3360,33 @@
         const rect = wrapEl.getBoundingClientRect();
         if (rect.width <= 0) return;
         const frac = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-        const targetPly = Math.max(1, Math.round(frac * state.analysis.moves.length));
+        // Sliding all the way left (<= 2.5% or ply 0) returns smoothly to Summary!
+        const targetPly = frac <= 0.025 ? 0 : Math.round(frac * state.analysis.moves.length);
+        if (targetPly === lastScrubPly) return;
+        lastScrubPly = targetPly;
+
+        if (targetPly === 0) {
+          if (state.analyseSub !== 'summary' || state.ply !== 0) {
+            state.ply = 0;
+            state.analyseSub = 'summary';
+            syncViews();
+          }
+          return;
+        }
+
         if (state.analyseSub !== 'step') {
           state.mode = 'analyse';
           state.analyseSub = 'step';
           syncViews();
         }
-        if (targetPly !== lastScrubPly) {
-          lastScrubPly = targetPly;
-          selectPly(targetPly, { silent: true });
-        }
+        selectPly(targetPly, { silent: true });
       };
 
       wrapEl.addEventListener('pointerdown', (e) => {
         if (!state.analysis) return;
         e.preventDefault();
         stopAutoPlay();
+        stopKeyStepAnim();
         dragging = true;
         lastScrubPly = -1;
         try { wrapEl.setPointerCapture(e.pointerId); } catch (_) {}
@@ -3096,7 +3394,7 @@
       });
 
       wrapEl.addEventListener('pointermove', (e) => {
-        if (!dragging || enterStepOnTap) return;
+        if (!dragging) return;
         pendingClientX = e.clientX;
         if (!rafId) {
           rafId = requestAnimationFrame(() => {
@@ -3108,14 +3406,19 @@
 
       const endDrag = (e) => {
         if (!dragging) return;
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        applyScrub(e.clientX);
         dragging = false;
         try { wrapEl.releasePointerCapture(e.pointerId); } catch (_) {}
       };
       wrapEl.addEventListener('pointerup', endDrag);
       wrapEl.addEventListener('pointercancel', endDrag);
     }
-    bindChartScrub($('summaryChartWrap'), true);
-    bindChartScrub($('miniChartWrap'), false);
+    bindChartScrub($('mobileChartWrap'));
+    bindChartScrub($('desktopChartWrap'));
 
     // --- Summary & Move List & Mobile Horizontal Ticker ---
     function renderSummary() {
@@ -3129,6 +3432,16 @@
       const isB = state.focusUsername && meta.black.toLowerCase() === state.focusUsername.toLowerCase();
       $('sumWhiteAvatar').innerHTML = isW && state.playerAvatar ? `<img src="${state.playerAvatar}" alt=""/>` : (meta.white[0]?.toUpperCase() || 'W');
       $('sumBlackAvatar').innerHTML = isB && state.playerAvatar ? `<img src="${state.playerAvatar}" alt=""/>` : (meta.black[0]?.toUpperCase() || 'B');
+
+      // Opening name from ECO opening book
+      if (meta.opening) {
+        $('sumOpeningDot').innerHTML = CLASSIFICATIONS.book.iconSvg;
+        $('sumOpeningText').textContent = meta.opening;
+        $('sumOpeningBar').title = meta.opening;
+        $('sumOpeningBar').classList.remove('hidden');
+      } else {
+        $('sumOpeningBar').classList.add('hidden');
+      }
 
       // Phase-by-phase accuracy (Opening / Middlegame / Endgame)
       const setPhaseEl = (elId, val) => {
@@ -3285,14 +3598,16 @@
       $('mStripBadge').innerHTML = m.classification.iconSvg;
       $('mStripSan').textContent = sanLabel;
       $('mStripBest').innerHTML = bestHtml;
+      $('mStripEvalPill').textContent = m.evalText;
+      $('mStripEvalPill').className = evalCls;
       $('mStripCounter').textContent = `${state.ply}/${total}`;
 
       $('mTickerNext').disabled = isEnd;
       $('navNext').disabled = isEnd;
       $('navLast').disabled = isEnd;
-      $('mNextBtn').textContent = isEnd ? (resTag ? `Summary (${resTag})` : 'Summary') : 'Next key →';
+      $('mNextBtn').textContent = isEnd ? (resTag ? `Summary (${resTag})` : 'Summary') : 'Next';
       $('mNextBtn').classList.toggle('green', !isEnd);
-      $('desktopNextKeyBtn').textContent = isEnd ? 'Summary' : 'Next key →';
+      $('desktopNextKeyBtn').textContent = isEnd ? 'Summary' : 'Next';
 
       $('moveList').querySelectorAll('.mv-cell').forEach((c) => {
         const active = Number(c.dataset.ply) === state.ply;
@@ -3318,7 +3633,57 @@
       syncUrl();
     }
 
+    let keyStepTimer = null;
+    let keyStepTarget = null;
+
+    function stopKeyStepAnim() {
+      if (keyStepTimer) {
+        clearTimeout(keyStepTimer);
+        keyStepTimer = null;
+      }
+      keyStepTarget = null;
+    }
+
+    function animateToPly(targetPly) {
+      if (!state.analysis) return;
+      // Clicking again while already chaining -> snap straight to destination
+      if (keyStepTimer && keyStepTarget === targetPly) {
+        stopKeyStepAnim();
+        selectPly(targetPly);
+        return;
+      }
+      stopAutoPlay();
+      stopKeyStepAnim();
+
+      const dist = Math.abs(targetPly - state.ply);
+      if (dist === 0) return;
+      if (dist === 1) {
+        selectPly(targetPly);
+        return;
+      }
+
+      const dir = targetPly > state.ply ? 1 : -1;
+      const stepMs = dist > 10 ? 120 : dist > 5 ? 150 : 185;
+      keyStepTarget = targetPly;
+
+      const tick = () => {
+        if (!state.analysis || state.analyseSub !== 'step') {
+          stopKeyStepAnim();
+          return;
+        }
+        const next = state.ply + dir;
+        selectPly(next);
+        if ((dir > 0 && state.ply >= targetPly) || (dir < 0 && state.ply <= targetPly) || state.ply === 0) {
+          stopKeyStepAnim();
+          return;
+        }
+        keyStepTimer = setTimeout(tick, stepMs);
+      };
+      tick();
+    }
+
     function stopAutoPlay() {
+      stopKeyStepAnim();
       if (state.autoPlayTimer) {
         clearInterval(state.autoPlayTimer);
         state.autoPlayTimer = null;
@@ -3330,19 +3695,24 @@
     function jumpToNextKey() {
       if (!state.analysis) return;
       if (state.ply >= state.analysis.moves.length) {
+        stopKeyStepAnim();
         state.ply = 0;
         state.analyseSub = 'summary';
         syncViews();
       } else {
-        selectPly(findNextKeyPly(state.ply));
+        const target = keyStepTimer && keyStepTarget ? keyStepTarget : findNextKeyPly(state.ply);
+        animateToPly(target);
       }
     }
 
-    $('mPrevBtn').addEventListener('click', () => selectPly(findPrevKeyPly(state.ply)));
+    $('mPrevBtn').addEventListener('click', () => {
+      const target = keyStepTimer && keyStepTarget !== null ? keyStepTarget : findPrevKeyPly(state.ply);
+      animateToPly(target);
+    });
     $('mNextBtn').addEventListener('click', jumpToNextKey);
     $('desktopNextKeyBtn').addEventListener('click', jumpToNextKey);
-    $('mTickerNext').addEventListener('click', () => selectPly(state.ply + 1));
-    $('mTickerPrev').addEventListener('click', () => selectPly(state.ply - 1));
+    $('mTickerNext').addEventListener('click', () => { stopKeyStepAnim(); selectPly(state.ply + 1); });
+    $('mTickerPrev').addEventListener('click', () => { stopKeyStepAnim(); selectPly(state.ply - 1); });
     $('navFirst').addEventListener('click', () => { stopAutoPlay(); selectPly(0); });
     $('navPrev').addEventListener('click', () => { stopAutoPlay(); selectPly(state.ply - 1); });
     $('navNext').addEventListener('click', () => { stopAutoPlay(); selectPly(state.ply + 1); });
@@ -3403,9 +3773,14 @@
       state.bgQueueToken++;
     }
 
-    // --- Engine (deduped single in-flight promise, iOS-safe!) ---
+    // --- Engine (deduped single in-flight promise, non-blocking GPU detection) ---
+    const gpuReadyPromise = detectWebGPU()
+      .then((g) => { state.webgpuSupported = g.supported; return g; })
+      .catch(() => ({ supported: false }));
+
     async function ensureSession() {
       if (state.session) return state.session;
+      await gpuReadyPromise;
       if (!state.sessionPromise) {
         state.sessionPromise = createSession(state.modelKey, state.webgpuSupported)
           .then((res) => { state.session = res.session; return state.session; })
@@ -3414,10 +3789,11 @@
       return await state.sessionPromise;
     }
 
-    async function reviewPgn(pgnText, { focusUser = state.focusUsername, jumpPly = null, autoFlip = true, gameRef = null, exploreFen = null } = {}) {
+    async function reviewPgn(pgnText, { focusUser = state.focusUsername, jumpPly = null, autoFlip = true, gameRef = null, exploreFen = null, avatars = null } = {}) {
       cancelBgAccuracyQueue();
       state.mode = 'analyse';
       state.analysis = null;
+      state.gameAvatars = avatars;
       state.activeGameRef = gameRef || { type: 'pgn' };
       if (state.activeGameRef.type === 'pgn') {
         try { sessionStorage.setItem('lichess_me_last_pgn', pgnText); } catch (_) {}
@@ -3431,6 +3807,7 @@
       const cacheKey = getGameCacheKey(state.activeGameRef, pgnText);
       const cached = await getCachedAnalysis(cacheKey);
       if (cached) {
+        if (cacheKey) markAnalysisOpened(cacheKey, cached);
         state.analysis = cached;
         renderSummary();
         renderMoveList();
@@ -3460,7 +3837,7 @@
 
         state.analysis = await analyzeGame(session, pgnText, avgElo);
         if (cacheKey) {
-          saveCachedAnalysis(cacheKey, state.analysis).then(() => rerenderVisibleGamesList()).catch(() => {});
+          saveCachedAnalysis(cacheKey, state.analysis, { opened: true }).then(() => rerenderVisibleGamesList()).catch(() => {});
         }
         renderSummary();
         renderMoveList();
@@ -3530,12 +3907,13 @@
 
       if (loggedIn) {
         $('sheetUserName').textContent = `@${auth.user.username}`;
-        $('rapidSepSub').textContent = `@${auth.user.username} · Lichess`;
+        $('rapidSepSub').textContent = `Lichess · @${auth.user.username}`;
         if (!$('lichessUserInput').value.trim()) $('lichessUserInput').value = auth.user.username;
       } else {
-        $('rapidSepSub').textContent = 'Online · Lichess';
+        $('rapidSepSub').textContent = 'Lichess · Online';
       }
       renderFriendsLobbyTiles();
+      syncBotModeUI();
     }
 
     function stopLiveGameResources() {
@@ -3546,10 +3924,11 @@
       state.liveGame.clockTimer = null;
     }
 
-    function setClockEl(el, text, cls) {
+    function setClockEl(el, text, cls, withIcon = false) {
       if (!el) return;
-      el.textContent = text;
       el.className = cls;
+      if (withIcon) el.innerHTML = `${CLOCK_ICON_SVG}<span>${text}</span>`;
+      else el.textContent = text;
     }
 
     function renderLiveClocksOnly() {
@@ -3575,27 +3954,36 @@
 
       const topCls = `result-pill clock${topActive ? ' active' : ''}${topActive && topMs < 20000 ? ' low' : ''}`;
       const botCls = `result-pill clock${botActive ? ' active' : ''}${botActive && botMs < 20000 ? ' low' : ''}`;
-      setClockEl($('topResult'), formatClock(topMs), topCls);
-      setClockEl($('bottomResult'), formatClock(botMs), botCls);
-      setClockEl($('mTopResult'), formatClock(topMs), topCls);
-      setClockEl($('mBotResult'), formatClock(botMs), botCls);
+      setClockEl($('topResult'), formatClock(topMs), topCls, topActive);
+      setClockEl($('bottomResult'), formatClock(botMs), botCls, botActive);
+      setClockEl($('mTopResult'), formatClock(topMs), topCls, topActive);
+      setClockEl($('mBotResult'), formatClock(botMs), botCls, botActive);
     }
 
     function renderPlayBoardAndBars() {
       const lg = state.liveGame;
       if (!lg) return;
 
-      const w = { name: lg.white.name, elo: lg.white.rating ? `(${lg.white.rating})` : '', init: lg.white.name[0]?.toUpperCase() || 'W' };
-      const b = { name: lg.black.name, elo: lg.black.rating ? `(${lg.black.rating})` : '', init: lg.black.name[0]?.toUpperCase() || 'B' };
+      const cap = computeCapturedFromFen(lg.chess.fen());
+      const w = {
+        name: lg.white.name, elo: lg.white.rating ? `(${lg.white.rating})` : '',
+        init: lg.white.name[0]?.toUpperCase() || 'W',
+        capHtml: renderCapturedHtml(cap.byWhite, cap.diff > 0 ? cap.diff : 0, 'b'),
+      };
+      const b = {
+        name: lg.black.name, elo: lg.black.rating ? `(${lg.black.rating})` : '',
+        init: lg.black.name[0]?.toUpperCase() || 'B',
+        capHtml: renderCapturedHtml(cap.byBlack, cap.diff < 0 ? -cap.diff : 0, 'w'),
+      };
       const top = state.flipped ? w : b, bot = state.flipped ? b : w;
 
       $('topName').textContent = top.name;
       $('topElo').textContent = top.elo;
-      $('topMaterial').textContent = '';
+      $('topMaterial').innerHTML = top.capHtml;
       $('topAvatar').textContent = top.init;
       $('bottomName').textContent = bot.name;
       $('bottomElo').textContent = bot.elo;
-      $('bottomMaterial').textContent = '';
+      $('bottomMaterial').innerHTML = bot.capHtml;
       $('bottomAvatar').textContent = bot.init;
 
       $('mTopName').textContent = top.name;
@@ -3697,7 +4085,6 @@
       lg.status = status;
       lg.winner = winner;
       lg.resignConfirm = false;
-      playChessSound('end');
 
       // Persist finished Bot game so it appears in Analyze -> Local history!
       if (lg.movesUci.length > 0) {
@@ -3920,27 +4307,23 @@
       }
       if (state.cancelSeek) {
         state.cancelSeek(); state.cancelSeek = null;
-        $('seekStartBtn').textContent = 'Find opponent';
         $('seekStatus').textContent = '';
         syncPlayPresetUI();
         return;
       }
       closeAllSheets();
-      $('seekStartBtn').textContent = 'Cancel';
       $('mainPlayBtn').textContent = `Cancel (${timeMin}+${increment})...`;
       $('seekStatus').style.color = '#7dd3fc';
       $('seekStatus').textContent = `Searching Lichess ${timeMin}+${increment}...`;
       state.cancelSeek = startBoardSeek(state.lichessAuth.token, { timeMin, increment, rated }, {
         onError(err) {
           state.cancelSeek = null;
-          $('seekStartBtn').textContent = 'Find opponent';
           syncPlayPresetUI();
           $('seekStatus').style.color = '#ffa459';
           $('seekStatus').textContent = `Lichess: ${err.message}`;
         },
         onClosed() {
           state.cancelSeek = null;
-          $('seekStartBtn').textContent = 'Find opponent';
           syncPlayPresetUI();
           $('seekStatus').textContent = '';
         },
@@ -3975,7 +4358,13 @@
     document.querySelectorAll('.preset-tile[data-play-kind="bot"], .preset-tile[data-play-kind="rapid"]').forEach((tile) => {
       tile.addEventListener('click', () => {
         if (tile.dataset.playKind === 'bot') {
-          state.playSelection = { kind: 'bot', elo: Number(tile.dataset.elo) };
+          const elo = Number(tile.dataset.elo);
+          state.playSelection = { kind: 'bot', elo };
+          $('botEloSelect').value = String(elo);
+          if (state.botOnline) {
+            const lvMap = { 1000: 2, 1400: 3, 1800: 5 };
+            if (lvMap[elo]) { $('aiLevelSelect').value = String(lvMap[elo]); savePrefs({ aiLevel: lvMap[elo] }); }
+          }
         } else {
           state.playSelection = { kind: 'rapid', time: Number(tile.dataset.time), inc: Number(tile.dataset.inc) };
         }
@@ -3984,17 +4373,45 @@
       });
     });
 
+    $('botModeToggle').querySelectorAll('.mini-seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.botOnline = btn.dataset.botMode === 'online';
+        state.playSelection = { kind: 'bot', elo: Number($('botEloSelect').value) || 1400 };
+        savePrefs({ botOnline: state.botOnline, playSelection: state.playSelection });
+        syncBotModeUI();
+      });
+    });
+
+    async function launchOnlineStockfish() {
+      if (!state.lichessAuth?.token) {
+        showToast('Sign in with Lichess to play Stockfish online', '#7dd3fc');
+        startLichessLogin();
+        return;
+      }
+      const level = Number($('aiLevelSelect').value) || 2;
+      const [limitSec, increment] = ($('aiTcSelect').value || '300,3').split(',').map(Number);
+      $('mainPlayBtn').disabled = true;
+      try {
+        const res = await challengeAi(state.lichessAuth.token, { level, limitSec, increment });
+        if (res?.id) attachLiveBoardGame(res.id);
+      } catch (err) {
+        showToast(err.message, '#fca5a5');
+      } finally {
+        $('mainPlayBtn').disabled = false;
+      }
+    }
+
     $('mainPlayBtn').addEventListener('click', () => {
       if (state.cancelSeek) {
         state.cancelSeek(); state.cancelSeek = null;
-        $('seekStartBtn').textContent = 'Find opponent';
         $('seekStatus').textContent = '';
         syncPlayPresetUI();
         return;
       }
       const sel = state.playSelection || { kind: 'bot', elo: 1400 };
       if (sel.kind === 'bot') {
-        startLocalBotGame(sel.elo, $('botColorSelect').value || 'w');
+        if (state.botOnline) launchOnlineStockfish();
+        else startLocalBotGame(sel.elo, $('botColorSelect').value || 'w');
       } else if (sel.kind === 'friend' && sel.friend) {
         sendFriendChallenge(sel.friend);
       } else {
@@ -4004,11 +4421,11 @@
 
     $('seekTcGrid').querySelectorAll('.tc-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        $('seekTcGrid').querySelectorAll('.tc-btn').forEach((b) => b.classList.remove('selected'));
-        btn.classList.add('selected');
         selectedSeekTime = Number(btn.dataset.time);
         selectedSeekInc = Number(btn.dataset.inc);
-        savePrefs({ moreSeekTime: selectedSeekTime, moreSeekInc: selectedSeekInc });
+        state.playSelection = { kind: 'rapid', time: selectedSeekTime, inc: selectedSeekInc };
+        savePrefs({ moreSeekTime: selectedSeekTime, moreSeekInc: selectedSeekInc, playSelection: state.playSelection });
+        syncPlayPresetUI();
       });
     });
     $('seekRatedCheck').addEventListener('change', () => savePrefs({ seekRated: $('seekRatedCheck').checked }));
@@ -4017,11 +4434,23 @@
       renderFriendsLobbyTiles();
     });
     $('challengeRatedCheck').addEventListener('change', () => savePrefs({ challengeRated: $('challengeRatedCheck').checked }));
-    $('aiLevelSelect').addEventListener('change', () => savePrefs({ aiLevel: Number($('aiLevelSelect').value) }));
-    $('aiTcSelect').addEventListener('change', () => savePrefs({ aiTc: $('aiTcSelect').value }));
-    $('botEloSelect').addEventListener('change', () => savePrefs({ botElo: Number($('botEloSelect').value) }));
+    $('aiLevelSelect').addEventListener('change', () => {
+      savePrefs({ aiLevel: Number($('aiLevelSelect').value) });
+      state.playSelection = { kind: 'bot', elo: Number($('botEloSelect').value) || 1400 };
+      syncPlayPresetUI();
+    });
+    $('aiTcSelect').addEventListener('change', () => {
+      savePrefs({ aiTc: $('aiTcSelect').value });
+      state.playSelection = { kind: 'bot', elo: Number($('botEloSelect').value) || 1400 };
+      syncPlayPresetUI();
+    });
+    $('botEloSelect').addEventListener('change', () => {
+      const elo = Number($('botEloSelect').value) || 1400;
+      state.playSelection = { kind: 'bot', elo };
+      savePrefs({ botElo: elo, playSelection: state.playSelection });
+      syncPlayPresetUI();
+    });
     $('botColorSelect').addEventListener('change', () => savePrefs({ botColor: $('botColorSelect').value }));
-    $('playLocalBotBtn').addEventListener('click', () => startLocalBotGame());
 
     $('sheetLoginBtn').addEventListener('click', () => startLichessLogin());
     $('friendLoginBtn').addEventListener('click', () => startLichessLogin());
@@ -4037,10 +4466,6 @@
       showToast('Signed out of Lichess');
     });
 
-    $('seekStartBtn').addEventListener('click', () => {
-      beginLichessSeek(selectedSeekTime, selectedSeekInc, $('seekRatedCheck').checked);
-    });
-
     $('pinFriendBtn').addEventListener('click', () => {
       const target = $('challengeUserInput').value.trim();
       if (!target) { showToast('Enter a Lichess username', '#f7c631'); return; }
@@ -4048,26 +4473,11 @@
       state.playSelection = { kind: 'friend', friend: target };
       savePrefs({ playSelection: state.playSelection, challengeUser: target });
       renderFriendsLobbyTiles();
-      closeSheet('friendSheet');
+      toggleInlineDrawer('friendsMoreInline', false);
       showToast(`Added ${target} to Friends`);
     });
 
     $('sendChallengeBtn').addEventListener('click', () => sendFriendChallenge($('challengeUserInput').value));
-
-    $('playAiBtn').addEventListener('click', async () => {
-      if (!state.lichessAuth?.token) return startLichessLogin();
-      const level = Number($('aiLevelSelect').value);
-      const [limitSec, increment] = $('aiTcSelect').value.split(',').map(Number);
-      $('playAiBtn').disabled = true;
-      try {
-        const res = await challengeAi(state.lichessAuth.token, { level, limitSec, increment });
-        if (res?.id) attachLiveBoardGame(res.id);
-      } catch (err) {
-        showToast(err.message, '#fca5a5');
-      } finally {
-        $('playAiBtn').disabled = false;
-      }
-    });
 
     $('acceptChallengeBtn').addEventListener('click', async () => {
       if (!state.incomingChallenge || !state.lichessAuth?.token) return;
@@ -4229,7 +4639,58 @@
       return { type: 'chesscom', ref: kind === 'daily' ? `daily/${m[2]}` : m[2] };
     }
 
-    function renderChessComStyleList(containerEl, headEl, countEl, games, focusUser, source) {
+    function buildGameRowHtml(g, idx, focusLower, source) {
+      const playedBlack = focusLower && g.black.username.toLowerCase() === focusLower;
+      const opp = playedBlack ? g.white : g.black;
+      const mySide = playedBlack ? 'b' : 'w';
+      const dt = new Date(g.endTime * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const mv = g.moves ? `${g.moves} moves · ` : '';
+
+      let outcome = 'draw';
+      if (source === 'chesscom') {
+        const wWin = g.white.result === 'win';
+        const bWin = g.black.result === 'win';
+        if (wWin) outcome = playedBlack ? 'loss' : 'win';
+        else if (bWin) outcome = playedBlack ? 'win' : 'loss';
+      } else {
+        if (g.result === '1–0') outcome = playedBlack ? 'loss' : 'win';
+        else if (g.result === '0–1') outcome = playedBlack ? 'win' : 'loss';
+      }
+      const resSym = outcome === 'win' ? '+' : outcome === 'loss' ? '−' : '=';
+
+      const gameRef = source === 'lichess' ? { type: 'lichess', id: g.id } : chesscomRefFromUrl(g.url);
+      const cacheKey = getGameCacheKey(gameRef, g.pgn);
+      const cachedAcc = getCachedAccuracy(cacheKey);
+      const displayAcc = cachedAcc
+        ? (playedBlack ? cachedAcc.bAcc : cachedAcc.wAcc)
+        : null;
+
+      const rightCol = displayAcc !== null
+        ? `<span class="game-acc-num">${Number(displayAcc).toFixed(1)}</span>`
+        : `<span class="game-star-btn">${STAR_BTN_SVG}</span>`;
+
+      const speed = source === 'lichess' ? g.speed : g.timeClass;
+      const oppInit = (opp.username?.[0] || '?').toUpperCase();
+      const eloStr = opp.rating ? `(${opp.rating})` : '';
+
+      return `
+        <button class="game-row" data-idx="${idx}" data-cache-key="${escapeHtml(cacheKey || '')}" data-played-black="${playedBlack ? '1' : '0'}">
+          <span class="game-speed">${speedIconSvg(speed)}</span>
+          <span class="game-avatar">${escapeHtml(oppInit)}<span class="game-side-dot ${mySide}"></span></span>
+          <span class="game-info">
+            <span class="game-opp-line">
+              <span class="game-opp-name">${escapeHtml(opp.username)}</span>
+              <span class="game-opp-elo">${eloStr}</span>
+            </span>
+            <span class="game-meta-line">${mv}${dt}</span>
+          </span>
+          <span class="game-res-badge ${outcome}">${resSym}</span>
+          <span class="game-acc-col">${rightCol}</span>
+        </button>
+      `;
+    }
+
+    function renderChessComStyleList(containerEl, headEl, countEl, games, focusUser, source, appendFromIdx = 0) {
       if (!games.length) {
         headEl.classList.add('hidden');
         containerEl.innerHTML = '';
@@ -4239,66 +4700,26 @@
       countEl.textContent = String(games.length);
       const focusLower = (focusUser || '').toLowerCase();
 
-      containerEl.innerHTML = games.map((g, idx) => {
-        const playedBlack = focusLower && g.black.username.toLowerCase() === focusLower;
-        const opp = playedBlack ? g.white : g.black;
-        const mySide = playedBlack ? 'b' : 'w';
-        const dt = new Date(g.endTime * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        const mv = g.moves ? `${g.moves} moves · ` : '';
-
-        let outcome = 'draw';
-        if (source === 'chesscom') {
-          const wWin = g.white.result === 'win';
-          const bWin = g.black.result === 'win';
-          if (wWin) outcome = playedBlack ? 'loss' : 'win';
-          else if (bWin) outcome = playedBlack ? 'win' : 'loss';
-        } else {
-          if (g.result === '1–0') outcome = playedBlack ? 'loss' : 'win';
-          else if (g.result === '0–1') outcome = playedBlack ? 'win' : 'loss';
+      if (appendFromIdx > 0 && containerEl.children.length === appendFromIdx) {
+        let html = '';
+        for (let i = appendFromIdx; i < games.length; i++) {
+          html += buildGameRowHtml(games[i], i, focusLower, source);
         }
-        const resSym = outcome === 'win' ? '+' : outcome === 'loss' ? '−' : '=';
+        if (html) containerEl.insertAdjacentHTML('beforeend', html);
+        return;
+      }
 
-        const gameRef = source === 'lichess' ? { type: 'lichess', id: g.id } : chesscomRefFromUrl(g.url);
-        const cacheKey = getGameCacheKey(gameRef, g.pgn);
-        const cachedAcc = getCachedAccuracy(cacheKey);
-        const displayAcc = cachedAcc
-          ? (playedBlack ? cachedAcc.bAcc : cachedAcc.wAcc)
-          : null;
-
-        const rightCol = displayAcc !== null
-          ? `<span class="game-acc-num">${Number(displayAcc).toFixed(1)}</span>`
-          : `<span class="game-star-btn">${STAR_BTN_SVG}</span>`;
-
-        const speed = source === 'lichess' ? g.speed : g.timeClass;
-        const oppInit = (opp.username?.[0] || '?').toUpperCase();
-        const eloStr = opp.rating ? `(${opp.rating})` : '';
-
-        return `
-          <button class="game-row" data-idx="${idx}" data-cache-key="${escapeHtml(cacheKey || '')}" data-played-black="${playedBlack ? '1' : '0'}">
-            <span class="game-speed">${speedIconSvg(speed)}</span>
-            <span class="game-avatar">${escapeHtml(oppInit)}<span class="game-side-dot ${mySide}"></span></span>
-            <span class="game-info">
-              <span class="game-opp-line">
-                <span class="game-opp-name">${escapeHtml(opp.username)}</span>
-                <span class="game-opp-elo">${eloStr}</span>
-              </span>
-              <span class="game-meta-line">${mv}${dt}</span>
-            </span>
-            <span class="game-res-badge ${outcome}">${resSym}</span>
-            <span class="game-acc-col">${rightCol}</span>
-          </button>
-        `;
-      }).join('');
+      containerEl.innerHTML = games.map((g, idx) => buildGameRowHtml(g, idx, focusLower, source)).join('');
     }
 
-    // Background Auto-Accuracy Queue for visible games (pauses/cancels on click or source switch)
-    async function queueBackgroundAccuracies(games, focusUser, source, startIdx = 0) {
+    // Background Auto-Accuracy Queue: scores at most 15 visible/near-visible games at a time (never floods GPU on fast scroll!)
+    async function queueBackgroundAccuracies(games, focusUser, source, startIdx = 0, maxToScore = 15) {
       const myToken = ++state.bgQueueToken;
       const listEl = source === 'lichess' ? $('lichessGamesList') : $('chesscomGamesList');
       const focusLower = (focusUser || '').toLowerCase();
 
       const pending = [];
-      for (let i = startIdx; i < games.length; i++) {
+      for (let i = startIdx; i < games.length && pending.length < maxToScore; i++) {
         const g = games[i];
         const gameRef = source === 'lichess' ? { type: 'lichess', id: g.id } : chesscomRefFromUrl(g.url);
         const cacheKey = getGameCacheKey(gameRef, g.pgn);
@@ -4331,7 +4752,9 @@
           const wElo = item.g.white?.rating || 1200;
           const bElo = item.g.black?.rating || 1200;
           const avgElo = Math.max(600, Math.min(2600, Math.round((wElo + bElo) / 2)));
-          const analysis = await analyzeGame(session, item.g.pgn, avgElo);
+          const analysis = await analyzeGame(session, item.g.pgn, avgElo, {
+            shouldAbort: () => state.bgQueueToken !== myToken,
+          });
           if (state.bgQueueToken !== myToken) {
             await saveCachedAnalysis(item.cacheKey, analysis);
             return;
@@ -4340,35 +4763,51 @@
           const playedBlack = focusLower && item.g.black.username.toLowerCase() === focusLower;
           const accVal = playedBlack ? analysis.summary.blackAccuracy : analysis.summary.whiteAccuracy;
           if (accCol) accCol.innerHTML = `<span class="game-acc-num">${accVal.toFixed(1)}</span>`;
-        } catch {
+        } catch (err) {
           if (accCol) accCol.innerHTML = `<span class="game-star-btn">${STAR_BTN_SVG}</span>`;
+          if (err?.name === 'AbortError') return;
         }
 
-        await new Promise((r) => setTimeout(r, IS_IOS ? 80 : 25));
+        await new Promise((r) => setTimeout(r, IS_IOS ? 90 : 35));
       }
     }
 
-    function rerenderVisibleGamesList() {
-      if (state.cachedLichessGames.length) {
+    // Single delegated click listeners (zero listener churn when scrolling hundreds of games!)
+    $('lichessGamesList').addEventListener('click', (e) => {
+      const btn = e.target.closest?.('.game-row');
+      if (!btn) return;
+      const g = state.cachedLichessGames[Number(btn.dataset.idx)];
+      if (!g) return;
+      const clean = $('lichessUserInput').value.trim();
+      state.focusUsername = clean; state.playerAvatar = null;
+      reviewPgn(g.pgn, { focusUser: clean, autoFlip: true, gameRef: { type: 'lichess', id: g.id } });
+    });
+
+    $('chesscomGamesList').addEventListener('click', (e) => {
+      const btn = e.target.closest?.('.game-row');
+      if (!btn) return;
+      const g = state.cachedGames[Number(btn.dataset.idx)];
+      if (!g) return;
+      const raw = $('chesscomUserInput').value.trim();
+      reviewPgn(g.pgn, { focusUser: raw, gameRef: chesscomRefFromUrl(g.url) });
+    });
+
+    function rerenderVisibleGamesList(appendInfo = null) {
+      if (state.cachedLichessGames.length && (!appendInfo || appendInfo.source === 'lichess')) {
         const clean = $('lichessUserInput').value.trim();
-        renderChessComStyleList($('lichessGamesList'), $('lichessListHead'), $('lichessListCount'), state.cachedLichessGames, clean, 'lichess');
-        $('lichessGamesList').querySelectorAll('.game-row').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const g = state.cachedLichessGames[Number(btn.dataset.idx)];
-            state.focusUsername = clean; state.playerAvatar = null;
-            reviewPgn(g.pgn, { focusUser: clean, autoFlip: true, gameRef: { type: 'lichess', id: g.id } });
-          });
-        });
+        renderChessComStyleList(
+          $('lichessGamesList'), $('lichessListHead'), $('lichessListCount'),
+          state.cachedLichessGames, clean, 'lichess',
+          appendInfo?.source === 'lichess' ? appendInfo.fromIdx : 0
+        );
       }
-      if (state.cachedGames.length) {
+      if (state.cachedGames.length && (!appendInfo || appendInfo.source === 'chesscom')) {
         const raw = $('chesscomUserInput').value.trim();
-        renderChessComStyleList($('chesscomGamesList'), $('chesscomListHead'), $('chesscomListCount'), state.cachedGames, raw, 'chesscom');
-        $('chesscomGamesList').querySelectorAll('.game-row').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const g = state.cachedGames[Number(btn.dataset.idx)];
-            reviewPgn(g.pgn, { focusUser: raw, gameRef: chesscomRefFromUrl(g.url) });
-          });
-        });
+        renderChessComStyleList(
+          $('chesscomGamesList'), $('chesscomListHead'), $('chesscomListCount'),
+          state.cachedGames, raw, 'chesscom',
+          appendInfo?.source === 'chesscom' ? appendInfo.fromIdx : 0
+        );
       }
     }
 
@@ -4526,9 +4965,9 @@
         const startIdx = state.cachedLichessGames.length;
         state.cachedLichessGames = state.cachedLichessGames.concat(fresh);
         pg.exhausted = fresh.length < 15;
-        rerenderVisibleGamesList();
+        rerenderVisibleGamesList({ source: 'lichess', fromIdx: startIdx });
         $('lichessLoadMore').textContent = pg.exhausted ? 'All loaded' : 'Scroll for more games';
-        if (fresh.length) queueBackgroundAccuracies(state.cachedLichessGames, pg.user, 'lichess', startIdx);
+        if (fresh.length) scheduleVisibleAccuracyQueue('lichess');
       } catch {
         $('lichessLoadMore').textContent = 'Could not load more games';
       } finally {
@@ -4551,7 +4990,7 @@
       const out = [];
       while (out.length < batchSize) {
         if (pager.buffer.length) {
-          out.push(pager.buffer.shift());
+          out.push(mapChessComGame(pager.buffer.shift()));
           continue;
         }
         if (pager.archiveIdx < 0) {
@@ -4562,7 +5001,7 @@
         const r = await fetch(archUrl);
         if (!r.ok) continue;
         const data = await r.json();
-        const list = (data.games || []).filter((g) => g.pgn && g.rules === 'chess').reverse().map(mapChessComGame);
+        const list = (data.games || []).filter((g) => g.pgn && g.rules === 'chess').reverse();
         pager.buffer.push(...list);
       }
       if (!pager.buffer.length && pager.archiveIdx < 0) pager.exhausted = true;
@@ -4647,9 +5086,9 @@
         const fresh = more.filter((g) => !existingIds.has(g.id));
         const startIdx = state.cachedGames.length;
         state.cachedGames = state.cachedGames.concat(fresh);
-        rerenderVisibleGamesList();
+        rerenderVisibleGamesList({ source: 'chesscom', fromIdx: startIdx });
         $('chesscomLoadMore').textContent = pg.exhausted ? 'All loaded' : 'Scroll for more games';
-        if (fresh.length) queueBackgroundAccuracies(state.cachedGames, pg.user, 'chesscom', startIdx);
+        if (fresh.length) scheduleVisibleAccuracyQueue('chesscom');
       } catch {
         $('chesscomLoadMore').textContent = 'Could not load more games';
       } finally {
@@ -4797,13 +5236,69 @@
       });
     }
 
-    // Infinite scroll on #pickerView (Lichess & Chess.com!)
+    // Infinite scroll on #pickerView: throttled + pauses background WebGPU while actively scrolling!
+    let pickerScrollDebounce = null;
+    let lastLoadMoreAt = 0;
+    function scheduleVisibleAccuracyQueue(source) {
+      clearTimeout(pickerScrollDebounce);
+      pickerScrollDebounce = setTimeout(() => {
+        if (state.mode !== 'analyse' || state.analyseSub !== 'picker' || state.sourceTab !== source) return;
+        const listEl = source === 'lichess' ? $('lichessGamesList') : $('chesscomGamesList');
+        const games = source === 'lichess' ? state.cachedLichessGames : state.cachedGames;
+        const user = (source === 'lichess' ? $('lichessUserInput').value : $('chesscomUserInput').value).trim();
+        if (!games.length) return;
+        const pvRect = $('pickerView').getBoundingClientRect();
+        let firstVisIdx = 0;
+        for (const row of listEl.children) {
+          const r = row.getBoundingClientRect();
+          if (r.bottom >= pvRect.top - 40) {
+            firstVisIdx = Number(row.dataset.idx) || 0;
+            break;
+          }
+        }
+        queueBackgroundAccuracies(games, user, source, firstVisIdx, 15);
+      }, 320);
+    }
+
     $('pickerView').addEventListener('scroll', () => {
+      // Pause background WebGPU inference while user is actively scrolling
+      cancelBgAccuracyQueue();
+      if (state.sourceTab === 'lichess' || state.sourceTab === 'chesscom') {
+        scheduleVisibleAccuracyQueue(state.sourceTab);
+      }
       const el = $('pickerView');
       if (el.scrollHeight - el.scrollTop - el.clientHeight > 220) return;
+      const now = performance.now();
+      if (now - lastLoadMoreAt < 180) return;
+      lastLoadMoreAt = now;
       if (state.sourceTab === 'lichess') loadMoreLichessGames();
       else if (state.sourceTab === 'chesscom') loadMoreChessComGames();
     }, { passive: true });
+
+    async function openCachedReview(cached, { focusUser = '', autoFlip = true, jumpPly = null, exploreFen = null, gameRef = null, cacheKey = null } = {}) {
+      cancelBgAccuracyQueue();
+      state.mode = 'analyse';
+      state.activeGameRef = gameRef || { type: 'pgn' };
+      const blackName = cached.meta?.black || '';
+      const focusIsBlack = focusUser && blackName.toLowerCase() === focusUser.toLowerCase();
+      if (autoFlip && state.autoFlip) state.flipped = focusIsBlack;
+      if (cacheKey) markAnalysisOpened(cacheKey, cached);
+      state.analysis = cached;
+      renderSummary();
+      renderMoveList();
+      if (exploreFen && isValidFen(exploreFen)) {
+        state.ply = jumpPly !== null ? Math.max(0, Math.min(state.analysis.moves.length, jumpPly)) : 0;
+        await openFenAnalysis(exploreFen, { returnTo: 'step' });
+      } else if (jumpPly !== null && jumpPly > 0) {
+        state.analyseSub = 'step';
+        syncViews();
+        selectPly(jumpPly);
+      } else {
+        state.ply = 0;
+        state.analyseSub = 'summary';
+        syncViews();
+      }
+    }
 
     async function loadChessComGameUrl(raw, explicitPly = null, exploreFen = null) {
       const m = raw.match(/(?:chess\.com\/(?:analysis\/)?game\/)?(?:(live|daily)\/)?(\d+)/i);
@@ -4814,6 +5309,14 @@
       const savedUser = urlUsername || loadPrefs().chesscomUser || '';
       const gameRef = { type: 'chesscom', ref: kind === 'daily' ? `daily/${id}` : id };
 
+      // 0ms cache-first hit before touching Chess.com network!
+      const cacheKey = getGameCacheKey(gameRef);
+      const cached = await getCachedAnalysis(cacheKey);
+      if (cached) {
+        await openCachedReview(cached, { focusUser: savedUser, autoFlip: Boolean(savedUser), jumpPly: explicitPly, exploreFen, gameRef, cacheKey });
+        return;
+      }
+
       const cachedHit = state.cachedGames.find((g) => g.id === id);
       if (cachedHit?.pgn) {
         await reviewPgn(cachedHit.pgn, { focusUser: savedUser, autoFlip: Boolean(savedUser), jumpPly: explicitPly, exploreFen, gameRef });
@@ -4822,11 +5325,11 @@
 
       if (isLocalDevHost()) {
         try {
-          const res = await fetch(`/chesscom/game/${kind}/${id}`);
+          const res = await fetch(`/chesscom/game/${kind}/${id}?v=2`);
           const data = await res.json();
           if (res.ok && data.uciMoves) {
-            const pgn = uciListToPgn(data.headers, data.uciMoves, data.initialFen);
-            await reviewPgn(pgn, { focusUser: savedUser, autoFlip: Boolean(savedUser), jumpPly: explicitPly, exploreFen, gameRef });
+            const pgn = uciListToPgn(data.headers, data.uciMoves, data.initialFen, data.moveTimestamps || null);
+            await reviewPgn(pgn, { focusUser: savedUser, autoFlip: Boolean(savedUser), jumpPly: explicitPly, exploreFen, gameRef, avatars: data.avatars || null });
             return;
           }
         } catch (_) {}
@@ -4851,11 +5354,21 @@
       const idMatch = raw.match(/lichess\.org\/(?:game\/(?:export\/)?)?([a-zA-Z0-9]{8,12})/) || raw.match(/^([a-zA-Z0-9]{8,12})$/);
       if (!idMatch) throw new Error('Invalid Lichess URL');
       const id = idMatch[1].slice(0, 8);
-      const pgn = await fetchLichessGamePgn(id, state.lichessAuth?.token || null);
       const savedUser = state.lichessAuth?.user?.username || loadPrefs().lichessUser || '';
+      const gameRef = { type: 'lichess', id };
+
+      // 0ms cache-first hit before touching Lichess network!
+      const cacheKey = getGameCacheKey(gameRef);
+      const cached = await getCachedAnalysis(cacheKey);
+      if (cached) {
+        await openCachedReview(cached, { focusUser: savedUser, autoFlip: Boolean(savedUser), jumpPly: ply, exploreFen, gameRef, cacheKey });
+        return;
+      }
+
+      const pgn = await fetchLichessGamePgn(id, state.lichessAuth?.token || null);
       await reviewPgn(pgn, {
         focusUser: savedUser, jumpPly: ply, exploreFen,
-        autoFlip: Boolean(savedUser), gameRef: { type: 'lichess', id },
+        autoFlip: Boolean(savedUser), gameRef,
       });
     }
 
@@ -4882,35 +5395,33 @@
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
 
-    // --- Boot ---
-    const gpu = await detectWebGPU();
-    state.webgpuSupported = gpu.supported;
-
-    try {
-      const cbAuth = await handleLichessOAuthCallback();
-      if (cbAuth) state.lichessAuth = cbAuth;
-      else {
-        const saved = getSavedLichessAuth();
-        if (saved?.token) {
-          state.lichessAuth = saved;
-          fetchLichessAccount(saved.token)
-            .then((u) => { state.lichessAuth.user = u; updateLichessAuthUI(); })
-            .catch(() => { state.lichessAuth = null; updateLichessAuthUI(); });
-        }
-      }
-    } catch (err) {
-      showToast(err.message, '#f7c631');
-    }
-
+    // --- Boot (Zero-CLS: paint UI synchronously BEFORE any async auth/GPU awaits!) ---
+    const savedEarly = getSavedLichessAuth();
+    if (savedEarly?.token) state.lichessAuth = savedEarly;
     updateLichessAuthUI();
-    if (state.lichessAuth?.token) {
-      connectLichessLiveStream();
-      syncLichessFollowing();
-    }
 
     const params = new URLSearchParams(window.location.search);
     const plyParam = params.get('ply') ? Number(params.get('ply')) : null;
     const exploreParam = params.get('explore') || null;
+
+    // Handle OAuth callback only if ?code= or ?error= is actually present in URL
+    if (params.get('code') || params.get('error')) {
+      try {
+        const cbAuth = await handleLichessOAuthCallback();
+        if (cbAuth) { state.lichessAuth = cbAuth; updateLichessAuthUI(); }
+      } catch (err) {
+        showToast(err.message, '#f7c631');
+      }
+    } else if (state.lichessAuth?.token) {
+      fetchLichessAccount(state.lichessAuth.token)
+        .then((u) => { state.lichessAuth.user = u; updateLichessAuthUI(); })
+        .catch(() => { state.lichessAuth = null; updateLichessAuthUI(); });
+    }
+
+    if (state.lichessAuth?.token) {
+      connectLichessLiveStream();
+      syncLichessFollowing();
+    }
 
     if (params.get('lichess')) {
       await loadLichessUrl(params.get('lichess'), plyParam, exploreParam);

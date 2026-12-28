@@ -146,7 +146,7 @@ export async function fetchLichessGamePgn(gameId, token = null) {
   const headers = { Accept: 'application/x-chess-pgn' };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`https://lichess.org/game/export/${cleanId}?evals=0&clocks=0`, { headers });
+  const res = await fetch(`https://lichess.org/game/export/${cleanId}?evals=0&clocks=1`, { headers });
   if (!res.ok) throw new Error(`Lichess export HTTP ${res.status}`);
   return await res.text();
 }
@@ -192,7 +192,7 @@ export async function fetchLichessUserGames(username, { max = 15, until = null, 
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const untilQs = until ? `&until=${Math.floor(until)}` : '';
-  const url = `https://lichess.org/api/games/user/${encodeURIComponent(clean)}?max=${max}${untilQs}&pgnInJson=true&opening=true&clocks=false&evals=false`;
+  const url = `https://lichess.org/api/games/user/${encodeURIComponent(clean)}?max=${max}${untilQs}&pgnInJson=true&opening=true&clocks=true&evals=false`;
   let res = await fetch(url, { headers });
   const h = window.location.hostname;
   if (!res.ok && (h === 'localhost' || h === '127.0.0.1' || h.startsWith('192.168.'))) {
