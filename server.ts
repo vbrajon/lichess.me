@@ -61,9 +61,10 @@ function countPgnMoves(pgn: string) {
   return Number(nums[nums.length - 1].replace('.', '')) || 0;
 }
 
-async function fetchChessComGames(username: string) {
+async function fetchChessComGames(username: string, maxGames = 50) {
   const clean = username.toLowerCase().replace(/[^a-z0-9_-]/g, '');
   if (!clean) throw new Error('Invalid username');
+  const limit = Math.max(15, Math.min(5000, Number(maxGames) || 50));
 
   const [profileRes, archRes] = await Promise.all([
     fetch(`https://api.chess.com/pub/player/${clean}`, { headers: { 'User-Agent': UA } }),
@@ -78,32 +79,40 @@ async function fetchChessComGames(username: string) {
   const { archives = [] } = await archRes.json();
   const games: any[] = [];
 
-  for (let i = archives.length - 1; i >= Math.max(0, archives.length - 3) && games.length < 15; i--) {
-    const r = await fetch(archives[i], { headers: { 'User-Agent': UA } });
-    if (!r.ok) continue;
-    const data = await r.json();
-    const list = (data.games || []).filter((g: any) => g.pgn && g.rules === 'chess').reverse();
-    for (const g of list) {
-      games.push({
-        url: g.url,
-        id: g.url?.split('/').pop() || '',
-        endTime: g.end_time,
-        timeClass: g.time_class,
-        timeControl: g.time_control,
-        moves: countPgnMoves(g.pgn || ''),
-        white: {
-          username: g.white?.username || 'White',
-          rating: g.white?.rating || 0,
-          result: g.white?.result || '',
-        },
-        black: {
-          username: g.black?.username || 'Black',
-          rating: g.black?.rating || 0,
-          result: g.black?.result || '',
-        },
-        pgn: g.pgn,
-      });
-      if (games.length >= 15) break;
+  // Fetch monthly archives in small parallel batches of 5 for fast 500/All loads
+  for (let i = archives.length - 1; i >= 0 && games.length < limit; ) {
+    const batchSize = limit >= 500 ? 5 : 2;
+    const urls: string[] = [];
+    for (let k = 0; k < batchSize && i >= 0; k++, i--) urls.push(archives[i]);
+    const responses = await Promise.all(
+      urls.map((u) => fetch(u, { headers: { 'User-Agent': UA } }).then((r) => (r.ok ? r.json() : null)).catch(() => null))
+    );
+    for (const data of responses) {
+      if (!data?.games) continue;
+      const list = data.games.filter((g: any) => g.pgn && g.rules === 'chess').reverse();
+      for (const g of list) {
+        games.push({
+          url: g.url,
+          id: g.url?.split('/').pop() || '',
+          endTime: g.end_time,
+          timeClass: g.time_class,
+          timeControl: g.time_control,
+          moves: countPgnMoves(g.pgn || ''),
+          white: {
+            username: g.white?.username || 'White',
+            rating: g.white?.rating || 0,
+            result: g.white?.result || '',
+          },
+          black: {
+            username: g.black?.username || 'Black',
+            rating: g.black?.rating || 0,
+            result: g.black?.result || '',
+          },
+          pgn: g.pgn,
+        });
+        if (games.length >= limit) break;
+      }
+      if (games.length >= limit) break;
     }
   }
 
@@ -114,6 +123,7 @@ async function fetchChessComGames(username: string) {
       country: profile.country?.split('/').pop() || '',
     },
     games,
+    hasMore: archives.length > 0 && games.length >= limit,
   };
 }
 
@@ -213,9 +223,10 @@ Bun.serve({
     // Chess.com player games PubAPI proxy
     if (pathname.startsWith('/chesscom/player/')) {
       const username = decodeURIComponent(pathname.slice('/chesscom/player/'.length));
+      const maxGames = Number(url.searchParams.get('max')) || 100;
       try {
-        const payload = await fetchChessComGames(username);
-        return Response.json(payload, { headers: { 'cache-control': 'public, max-age=120' } });
+        const payload = await fetchChessComGames(username, maxGames);
+        return Response.json(payload, { headers: { 'cache-control': 'no-cache' } });
       } catch (err: any) {
         return Response.json({ error: err.message }, { status: 502 });
       }

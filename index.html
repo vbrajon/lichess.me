@@ -786,6 +786,236 @@
       color: var(--text-muted);
     }
 
+    /* Variant A: Compact Analyze Filter Bar + Inline Collapsible Insights Drawer */
+    .analyze-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+    .count-seg {
+      display: inline-flex;
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 1px;
+      flex-shrink: 0;
+    }
+    .count-seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 7px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .count-seg-btn:hover { color: var(--text); }
+    .count-seg-btn.active { background: var(--bg-hover); color: var(--text); }
+
+    .tc-pills {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .tc-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 28px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-inset);
+      cursor: pointer;
+      opacity: 0.52;
+      transition: opacity 0.14s, border-color 0.14s, background 0.14s;
+    }
+    .tc-pill:hover { opacity: 0.85; border-color: var(--border-strong); }
+    .tc-pill.active {
+      opacity: 1;
+      background: rgba(129, 182, 76, 0.14);
+      border-color: rgba(129, 182, 76, 0.52);
+    }
+
+    .insights-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 28px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: #d6d3ce;
+      font: inherit;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-left: auto;
+      flex-shrink: 0;
+      transition: border-color 0.15s, background 0.15s, color 0.15s;
+    }
+    .insights-toggle:hover { background: var(--bg-hover); color: var(--text); }
+    .insights-toggle.open {
+      border-color: rgba(129, 182, 76, 0.55);
+      background: rgba(129, 182, 76, 0.14);
+      color: #c5ee88;
+    }
+    .insights-toggle svg { transition: transform 0.18s ease; }
+    .insights-toggle.open svg { transform: rotate(180deg); }
+
+    .insights-drawer {
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .ins-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .ins-score-line { color: var(--text); }
+    .ins-score-sub { color: var(--text-muted); font-weight: 600; font-size: 0.71rem; }
+    .ins-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .ins-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 7px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: #d8d5d0;
+      font: inherit;
+      font-size: 0.7rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.14s, background 0.14s;
+    }
+    .ins-chip:hover { border-color: var(--border-strong); background: var(--bg-hover); }
+    .ins-chip.warn { color: #ff9c90; border-color: rgba(250, 65, 45, 0.34); background: rgba(250, 65, 45, 0.1); }
+    .ins-chip.good { color: #b7e486; border-color: rgba(129, 182, 76, 0.35); background: rgba(129, 182, 76, 0.1); }
+    .ins-chip.active {
+      border-color: var(--green) !important;
+      background: rgba(129, 182, 76, 0.24) !important;
+      color: #fff !important;
+    }
+
+    .ins-op-cols {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .ins-op-col {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .ins-col-lbl {
+      font-size: 0.65rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding: 0 2px;
+    }
+    .ins-op-btn {
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 5px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.71rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+    }
+    .ins-op-btn:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+    .ins-op-btn.active {
+      border-color: var(--green);
+      background: rgba(129, 182, 76, 0.18);
+    }
+    .ins-op-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      min-width: 0;
+    }
+    .ins-op-stat {
+      font-size: 0.68rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .ins-op-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 2px;
+      opacity: 0.85;
+    }
+
+    .ins-phase-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      padding-top: 4px;
+      border-top: 1px solid var(--border);
+    }
+    .ins-phase-lbl {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+    .active-filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 99px;
+      border: 1px solid rgba(129, 182, 76, 0.45);
+      background: rgba(129, 182, 76, 0.16);
+      color: #c5ee88;
+      font: inherit;
+      font-size: 0.69rem;
+      font-weight: 700;
+      cursor: pointer;
+      max-width: 165px;
+    }
+    .active-filter-chip span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     /* Background Accuracy Spinner & Infinite Scroll Footer */
     .acc-spin {
       width: 14px;
@@ -1623,8 +1853,29 @@
             </div>
             <button class="btn green" id="fetchLichessUserBtn">Load</button>
           </div>
+          <div class="analyze-toolbar hidden" id="lichessFilterBar">
+            <div class="count-seg" data-count-src="lichess">
+              <button type="button" class="count-seg-btn active" data-count="50">50</button>
+              <button type="button" class="count-seg-btn" data-count="500">500</button>
+              <button type="button" class="count-seg-btn" data-count="5000">All</button>
+            </div>
+            <div class="tc-pills" data-tc-src="lichess">
+              <button type="button" class="tc-pill" data-tc="bullet" title="Bullet"><svg width="15" height="15" viewBox="0 0 24 24" fill="#e5a93c"><path d="M5 17l7-11 7 11H5z"/></svg></button>
+              <button type="button" class="tc-pill" data-tc="blitz" title="Blitz"><svg width="15" height="15" viewBox="0 0 24 24" fill="#f7c631"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12.5L13 2z"/></svg></button>
+              <button type="button" class="tc-pill" data-tc="rapid" title="Rapid"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#81b64c" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 13l3-3M9.5 3h5"/></svg></button>
+            </div>
+            <button type="button" class="insights-toggle" id="lichessInsightsBtn">
+              <span>Insights</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+          </div>
+          <div class="insights-drawer hidden" id="lichessInsightsDrawer"></div>
           <div class="games-list-head hidden" id="lichessListHead">
-            <div class="games-list-title">Game History <span class="games-count-pill" id="lichessListCount">0</span></div>
+            <div class="games-list-title">
+              <span>Games</span>
+              <span class="games-count-pill" id="lichessListCount">0</span>
+              <button type="button" class="active-filter-chip hidden" id="lichessActiveFilterBtn" title="Clear filter"></button>
+            </div>
             <span class="games-acc-head">Accuracy</span>
           </div>
           <div id="lichessUserStatus" style="font-size:0.78rem;color:var(--text-muted);"></div>
@@ -1643,8 +1894,29 @@
             </div>
             <button class="btn green" id="fetchChesscomBtn">Load</button>
           </div>
+          <div class="analyze-toolbar hidden" id="chesscomFilterBar">
+            <div class="count-seg" data-count-src="chesscom">
+              <button type="button" class="count-seg-btn active" data-count="50">50</button>
+              <button type="button" class="count-seg-btn" data-count="500">500</button>
+              <button type="button" class="count-seg-btn" data-count="5000">All</button>
+            </div>
+            <div class="tc-pills" data-tc-src="chesscom">
+              <button type="button" class="tc-pill" data-tc="bullet" title="Bullet"><svg width="15" height="15" viewBox="0 0 24 24" fill="#e5a93c"><path d="M5 17l7-11 7 11H5z"/></svg></button>
+              <button type="button" class="tc-pill" data-tc="blitz" title="Blitz"><svg width="15" height="15" viewBox="0 0 24 24" fill="#f7c631"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12.5L13 2z"/></svg></button>
+              <button type="button" class="tc-pill" data-tc="rapid" title="Rapid"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#81b64c" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 13l3-3M9.5 3h5"/></svg></button>
+            </div>
+            <button type="button" class="insights-toggle" id="chesscomInsightsBtn">
+              <span>Insights</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+          </div>
+          <div class="insights-drawer hidden" id="chesscomInsightsDrawer"></div>
           <div class="games-list-head hidden" id="chesscomListHead">
-            <div class="games-list-title">Game History <span class="games-count-pill" id="chesscomListCount">0</span></div>
+            <div class="games-list-title">
+              <span>Games</span>
+              <span class="games-count-pill" id="chesscomListCount">0</span>
+              <button type="button" class="active-filter-chip hidden" id="chesscomActiveFilterBtn" title="Clear filter"></button>
+            </div>
             <span class="games-acc-head">Accuracy</span>
           </div>
           <div id="chesscomStatus" style="font-size:0.78rem;color:var(--text-muted);"></div>
@@ -2153,6 +2425,9 @@
       markAnalysisOpened,
       getAnalysisCacheStats,
       clearAnalysisCache,
+      extractGameInsights,
+      loadAllCachedInsights,
+      saveCachedInsightsBatch,
     } from './analyzer.js';
     import {
       getSavedLichessAuth,
@@ -2239,6 +2514,12 @@
       gameAvatars: null,
       cachedGames: [],
       cachedLichessGames: [],
+      displayedGames: [],
+      displayedLichessGames: [],
+      filters: {
+        lichess: { count: [50, 500, 5000].includes(prefs.analyzeCount) ? prefs.analyzeCount : 50, tcs: new Set(), open: false, opening: null, phase: null, tag: null, scanToken: 0, domLimit: 60 },
+        chesscom: { count: [50, 500, 5000].includes(prefs.analyzeCount) ? prefs.analyzeCount : 50, tcs: new Set(), open: false, opening: null, phase: null, tag: null, scanToken: 0, domLimit: 60 },
+      },
       lichessPager: { user: '', loading: false, exhausted: false },
       chesscomPager: { user: '', archives: [], archiveIdx: -1, buffer: [], loading: false, exhausted: false },
       bgQueueToken: 0,
@@ -2527,9 +2808,10 @@
         : `${state.webgpuSupported ? 'WebGPU' : 'WASM'} · Maia-3 5M`;
       $('sheetEngineLabel').textContent = engineStr;
       const stats = await getAnalysisCacheStats();
-      $('sheetCacheStats').textContent = stats.count
-        ? `${stats.count} / ${stats.maxGames} games cached · ${stats.approxKB} KB`
-        : '0 games cached';
+      const parts = [];
+      parts.push(stats.count ? `${stats.count} / ${stats.maxGames} games (${stats.approxKB} KB)` : '0 games cached');
+      if (stats.insightsCount) parts.push(`${stats.insightsCount} insights`);
+      $('sheetCacheStats').textContent = parts.join(' · ');
     }
 
     $('mobileUserBtn').addEventListener('click', () => openSheet('userSheet'));
@@ -2560,6 +2842,8 @@
     });
     $('sheetClearCacheBtn').addEventListener('click', async () => {
       await clearAnalysisCache();
+      for (const g of state.cachedGames) delete g._ins;
+      for (const g of state.cachedLichessGames) delete g._ins;
       await refreshUserSheetInfo();
       rerenderVisibleGamesList();
       renderLocalHistoryList();
@@ -2630,10 +2914,10 @@
 
       if (src === 'lichess' && $('lichessUserInput').value.trim()) {
         if (!state.cachedLichessGames.length) loadLichessUser($('lichessUserInput').value, false);
-        else queueBackgroundAccuracies(state.cachedLichessGames, $('lichessUserInput').value.trim(), 'lichess', 0);
+        else scheduleVisibleAccuracyQueue('lichess');
       } else if (src === 'chesscom' && $('chesscomUserInput').value.trim()) {
         if (!state.cachedGames.length) loadChessComPlayer($('chesscomUserInput').value, false);
-        else queueBackgroundAccuracies(state.cachedGames, $('chesscomUserInput').value.trim(), 'chesscom', 0);
+        else scheduleVisibleAccuracyQueue('chesscom');
       } else if (src === 'pgn') {
         renderLocalHistoryList();
       }
@@ -4690,7 +4974,7 @@
       `;
     }
 
-    function renderChessComStyleList(containerEl, headEl, countEl, games, focusUser, source, appendFromIdx = 0) {
+    function renderChessComStyleList(containerEl, headEl, countEl, games, focusUser, source, appendFromIdx = 0, domLimit = 60) {
       if (!games.length) {
         headEl.classList.add('hidden');
         containerEl.innerHTML = '';
@@ -4699,21 +4983,27 @@
       headEl.classList.remove('hidden');
       countEl.textContent = String(games.length);
       const focusLower = (focusUser || '').toLowerCase();
+      const targetLen = Math.min(games.length, domLimit);
 
       if (appendFromIdx > 0 && containerEl.children.length === appendFromIdx) {
         let html = '';
-        for (let i = appendFromIdx; i < games.length; i++) {
+        for (let i = appendFromIdx; i < targetLen; i++) {
           html += buildGameRowHtml(games[i], i, focusLower, source);
         }
         if (html) containerEl.insertAdjacentHTML('beforeend', html);
         return;
       }
 
-      containerEl.innerHTML = games.map((g, idx) => buildGameRowHtml(g, idx, focusLower, source)).join('');
+      let html = '';
+      for (let i = 0; i < targetLen; i++) {
+        html += buildGameRowHtml(games[i], i, focusLower, source);
+      }
+      containerEl.innerHTML = html;
     }
 
-    // Background Auto-Accuracy Queue: scores at most 15 visible/near-visible games at a time (never floods GPU on fast scroll!)
-    async function queueBackgroundAccuracies(games, focusUser, source, startIdx = 0, maxToScore = 15) {
+    // Background Auto-Accuracy Queue: scores visible/near-visible games cleanly without flooding GPU on fast scroll
+    const BG_ACC_BATCH = IS_IOS ? 15 : 40;
+    async function queueBackgroundAccuracies(games, focusUser, source, startIdx = 0, maxToScore = BG_ACC_BATCH) {
       const myToken = ++state.bgQueueToken;
       const listEl = source === 'lichess' ? $('lichessGamesList') : $('chesscomGamesList');
       const focusLower = (focusUser || '').toLowerCase();
@@ -4772,11 +5062,11 @@
       }
     }
 
-    // Single delegated click listeners (zero listener churn when scrolling hundreds of games!)
+    // Single delegated click listeners (always use currently displayed filtered games!)
     $('lichessGamesList').addEventListener('click', (e) => {
       const btn = e.target.closest?.('.game-row');
       if (!btn) return;
-      const g = state.cachedLichessGames[Number(btn.dataset.idx)];
+      const g = state.displayedLichessGames[Number(btn.dataset.idx)];
       if (!g) return;
       const clean = $('lichessUserInput').value.trim();
       state.focusUsername = clean; state.playerAvatar = null;
@@ -4786,28 +5076,431 @@
     $('chesscomGamesList').addEventListener('click', (e) => {
       const btn = e.target.closest?.('.game-row');
       if (!btn) return;
-      const g = state.cachedGames[Number(btn.dataset.idx)];
+      const g = state.displayedGames[Number(btn.dataset.idx)];
       if (!g) return;
       const raw = $('chesscomUserInput').value.trim();
       reviewPgn(g.pgn, { focusUser: raw, gameRef: chesscomRefFromUrl(g.url) });
     });
 
+    // --- Variant A: Inline Filter Bar (50|100|500 + Bullet|Blitz|Rapid) + Collapsible Insights Drawer ---
+    function getGameSideAndOutcome(g, focusLower, source) {
+      const playedBlack = Boolean(focusLower && g.black?.username?.toLowerCase() === focusLower);
+      const mySide = playedBlack ? 'b' : 'w';
+      let outcome = 'draw';
+      if (source === 'chesscom') {
+        const wWin = g.white?.result === 'win';
+        const bWin = g.black?.result === 'win';
+        if (wWin) outcome = playedBlack ? 'loss' : 'win';
+        else if (bWin) outcome = playedBlack ? 'win' : 'loss';
+      } else {
+        if (g.result === '1–0') outcome = playedBlack ? 'loss' : 'win';
+        else if (g.result === '0–1') outcome = playedBlack ? 'win' : 'loss';
+      }
+      return { mySide, outcome };
+    }
+
+    function normalizeSpeedBucket(g, source) {
+      const raw = String(source === 'lichess' ? g.speed : g.timeClass || '').toLowerCase();
+      if (raw.includes('bullet') || raw.includes('ultra')) return 'bullet';
+      if (raw.includes('blitz')) return 'blitz';
+      if (raw.includes('rapid') || raw.includes('classical')) return 'rapid';
+      return 'other';
+    }
+
+    function getSourceBaseGames(source) {
+      const all = source === 'lichess' ? state.cachedLichessGames : state.cachedGames;
+      const f = state.filters[source];
+      const sliced = all.slice(0, f.count);
+      if (!f.tcs.size) return sliced;
+      return sliced.filter((g) => f.tcs.has(normalizeSpeedBucket(g, source)));
+    }
+
+    function getSourceFilteredGames(source) {
+      const base = getSourceBaseGames(source);
+      const f = state.filters[source];
+      if (!f.opening && !f.phase && !f.tag) return base;
+      const focusLower = (source === 'lichess' ? $('lichessUserInput').value : $('chesscomUserInput').value).trim().toLowerCase();
+      return base.filter((g) => {
+        const ins = g._ins;
+        if (!ins) return false;
+        const { mySide } = getGameSideAndOutcome(g, focusLower, source);
+        if (f.opening && (mySide !== f.opening.side || ins.openingFamily !== f.opening.family)) return false;
+        if (f.phase && ins.decidedIn !== f.phase) return false;
+        if (f.tag) {
+          if (f.tag === 'zeitnot' && !ins.zeitnot) return false;
+          if (f.tag === 'collapse' && !ins.collapse) return false;
+          if (f.tag === 'comeback' && !ins.comeback) return false;
+          if (f.tag === 'uncastled' && !ins.uncastled) return false;
+          if (f.tag === 'earlyQ' && !ins.earlyQueenTrade) return false;
+        }
+        return true;
+      });
+    }
+
+    function syncFilterToolbarUI(source) {
+      const f = state.filters[source];
+      const hasGames = (source === 'lichess' ? state.cachedLichessGames : state.cachedGames).length > 0;
+      $(`${source}FilterBar`).classList.toggle('hidden', !hasGames);
+      document.querySelectorAll(`[data-count-src="${source}"] .count-seg-btn`).forEach((b) => {
+        b.classList.toggle('active', Number(b.dataset.count) === f.count);
+      });
+      document.querySelectorAll(`[data-tc-src="${source}"] .tc-pill`).forEach((b) => {
+        b.classList.toggle('active', f.tcs.has(b.dataset.tc));
+      });
+      const toggleBtn = $(`${source}InsightsBtn`);
+      toggleBtn.classList.toggle('open', f.open);
+      $(`${source}InsightsDrawer`).classList.toggle('hidden', !hasGames || !f.open);
+
+      // Active sub-filter badge next to Games (N)
+      const badge = $(`${source}ActiveFilterBtn`);
+      const parts = [];
+      if (f.opening) parts.push(`${f.opening.side === 'w' ? 'W' : 'B'} · ${f.opening.family}`);
+      if (f.phase) parts.push(f.phase === 'early' ? 'Early <20' : f.phase === 'mid' ? 'Mid' : 'Endgame');
+      if (f.tag) {
+        const labels = { zeitnot: 'Zeitnot', collapse: 'Collapse', comeback: 'Comeback', uncastled: 'Uncastled', earlyQ: 'Early Q-trade' };
+        parts.push(labels[f.tag] || f.tag);
+      }
+      if (parts.length) {
+        badge.innerHTML = `<span>${escapeHtml(parts.join(' + '))}</span><b>×</b>`;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    async function ensureInsightsScanned(source) {
+      const f = state.filters[source];
+      const base = getSourceBaseGames(source);
+      const focusLower = (source === 'lichess' ? $('lichessUserInput').value : $('chesscomUserInput').value).trim().toLowerCase();
+      const cachedMap = await loadAllCachedInsights();
+
+      const missing = [];
+      for (const g of base) {
+        if (g._ins && g._insUser === focusLower) continue;
+        const gameRef = source === 'lichess' ? { type: 'lichess', id: g.id } : chesscomRefFromUrl(g.url);
+        const ck = getGameCacheKey(gameRef, g.pgn);
+        const insKey = ck ? `${ck}:${focusLower}` : null;
+        const hit = insKey ? cachedMap.get(insKey) : null;
+        if (hit) {
+          g._ins = hit;
+          g._insUser = focusLower;
+        } else {
+          missing.push({ g, insKey });
+        }
+      }
+
+      if (!missing.length) {
+        renderInsightsDrawer(source);
+        if (f.opening || f.phase || f.tag) rerenderVisibleGamesList({ source });
+        return;
+      }
+
+      const token = ++f.scanToken;
+      const drawer = $(`${source}InsightsDrawer`);
+      if (f.open) {
+        drawer.innerHTML = `<div class="ins-head"><span class="ins-score-sub"><span class="acc-spin" style="display:inline-block;vertical-align:middle;"></span>Scanning ${base.length - missing.length} / ${base.length} games...</span></div>`;
+      }
+
+      const toPersist = [];
+      const CHUNK = 32;
+      for (let i = 0; i < missing.length; i += CHUNK) {
+        if (f.scanToken !== token) return;
+        const end = Math.min(i + CHUNK, missing.length);
+        for (let j = i; j < end; j++) {
+          const { g, insKey } = missing[j];
+          const { mySide, outcome } = getGameSideAndOutcome(g, focusLower, source);
+          const ins = extractGameInsights(g.pgn, mySide, outcome) || {
+            eco: '', openingName: '', openingFamily: 'Other', bookPlies: 0,
+            fullMoves: g.moves || 0, decidedIn: 'mid', structure: 'semi-open',
+            zeitnot: false, uncastled: false, earlyQueenTrade: false,
+            collapse: false, comeback: false, maxMyLead: 0, maxOppLead: 0,
+          };
+          g._ins = ins;
+          g._insUser = focusLower;
+          if (insKey) toPersist.push({ key: insKey, data: ins });
+        }
+        if (f.open && end < missing.length) {
+          drawer.innerHTML = `<div class="ins-head"><span class="ins-score-sub"><span class="acc-spin" style="display:inline-block;vertical-align:middle;"></span>Scanning ${base.length - missing.length + end} / ${base.length} games...</span></div>`;
+        }
+        await new Promise((r) => setTimeout(r, 0));
+      }
+
+      if (f.scanToken !== token) return;
+      if (toPersist.length) saveCachedInsightsBatch(toPersist).catch(() => {});
+      renderInsightsDrawer(source);
+      if (f.opening || f.phase || f.tag) rerenderVisibleGamesList({ source });
+    }
+
+    function renderInsightsDrawer(source) {
+      const f = state.filters[source];
+      const drawer = $(`${source}InsightsDrawer`);
+      if (!f.open) return;
+
+      const base = getSourceBaseGames(source);
+      const focusLower = (source === 'lichess' ? $('lichessUserInput').value : $('chesscomUserInput').value).trim().toLowerCase();
+      if (!base.length) {
+        drawer.innerHTML = `<div class="ins-score-sub">No games match the selected time control.</div>`;
+        return;
+      }
+
+      let wins = 0, losses = 0, draws = 0;
+      const opW = new Map(), opB = new Map();
+      const phases = { early: { n: 0, pts: 0 }, mid: { n: 0, pts: 0 }, endgame: { n: 0, pts: 0 } };
+      const sig = {
+        zeitnot: { n: 0, pts: 0 }, noZeitnot: { n: 0, pts: 0 },
+        collapse: { n: 0, pts: 0 }, comeback: { n: 0, pts: 0 },
+        uncastled: { n: 0, pts: 0 }, earlyQ: { n: 0, pts: 0 },
+      };
+
+      for (const g of base) {
+        const { mySide, outcome } = getGameSideAndOutcome(g, focusLower, source);
+        const pts = outcome === 'win' ? 1 : outcome === 'draw' ? 0.5 : 0;
+        if (outcome === 'win') wins++; else if (outcome === 'loss') losses++; else draws++;
+
+        const ins = g._ins;
+        if (!ins) continue;
+
+        const map = mySide === 'w' ? opW : opB;
+        const fam = ins.openingFamily || 'Other';
+        if (!map.has(fam)) map.set(fam, { family: fam, n: 0, pts: 0 });
+        const rec = map.get(fam);
+        rec.n++; rec.pts += pts;
+
+        if (phases[ins.decidedIn]) { phases[ins.decidedIn].n++; phases[ins.decidedIn].pts += pts; }
+        if (ins.zeitnot) { sig.zeitnot.n++; sig.zeitnot.pts += pts; }
+        else { sig.noZeitnot.n++; sig.noZeitnot.pts += pts; }
+        if (ins.collapse) { sig.collapse.n++; }
+        if (ins.comeback) { sig.comeback.n++; }
+        if (ins.uncastled) { sig.uncastled.n++; sig.uncastled.pts += pts; }
+        if (ins.earlyQueenTrade) { sig.earlyQ.n++; sig.earlyQ.pts += pts; }
+      }
+
+      const overallPct = Math.round(((wins + 0.5 * draws) / base.length) * 1000) / 10;
+      const scoreColor = (pct) => pct >= 54 ? '#81b64c' : pct >= 48 ? '#f7c631' : '#fa412d';
+
+      const topOps = (map, side) => [...map.values()]
+        .filter((r) => r.family !== 'Other' || map.size <= 3)
+        .sort((a, b) => b.n - a.n)
+        .slice(0, 3)
+        .map((r) => {
+          const pct = Math.round((r.pts / r.n) * 100);
+          const col = scoreColor(pct);
+          const isAct = f.opening && f.opening.side === side && f.opening.family === r.family;
+          return `
+            <button type="button" class="ins-op-btn ${isAct ? 'active' : ''}" data-ins-op-side="${side}" data-ins-op-fam="${escapeHtml(r.family)}" title="${escapeHtml(r.family)} · ${pct}% (${r.n} games)">
+              <span class="ins-op-name">${escapeHtml(r.family)}</span>
+              <span class="ins-op-stat" style="color:${col}">${pct}% · ${r.n}</span>
+              <span class="ins-op-bar" style="width:${Math.max(8, pct)}%;background:${col}"></span>
+            </button>
+          `;
+        }).join('') || `<div class="ins-score-sub" style="padding:4px 2px;">—</div>`;
+
+      // Actionable Leaks & Strengths chips (clickable!)
+      const chips = [];
+      if (sig.zeitnot.n >= 2) {
+        const zPct = Math.round((sig.zeitnot.pts / sig.zeitnot.n) * 100);
+        chips.push({ key: 'zeitnot', tone: zPct < 45 ? 'warn' : '', label: `⏱ Zeitnot ${zPct}% · ${sig.zeitnot.n}` });
+      }
+      if (sig.collapse.n >= 1) chips.push({ key: 'collapse', tone: 'warn', label: `💥 Collapse · ${sig.collapse.n}` });
+      if (sig.comeback.n >= 1) chips.push({ key: 'comeback', tone: 'good', label: `🔥 Comeback · ${sig.comeback.n}` });
+      if (sig.earlyQ.n >= 3) {
+        const qPct = Math.round((sig.earlyQ.pts / sig.earlyQ.n) * 100);
+        chips.push({ key: 'earlyQ', tone: qPct >= 52 ? 'good' : '', label: `♛ Early Q-trade ${qPct}%` });
+      }
+      if (sig.uncastled.n >= 4) {
+        const uPct = Math.round((sig.uncastled.pts / sig.uncastled.n) * 100);
+        if (uPct < overallPct - 2) chips.push({ key: 'uncastled', tone: 'warn', label: `♔ Uncastled ${uPct}%` });
+      }
+
+      const tcLabel = f.tcs.size ? [...f.tcs].map((t) => t[0].toUpperCase() + t.slice(1)).join('+') : 'All';
+
+      drawer.innerHTML = `
+        <div class="ins-head">
+          <span class="ins-score-line">${base.length} ${tcLabel} · <b style="color:${scoreColor(overallPct)}">${overallPct.toFixed(1)}%</b></span>
+          <span class="ins-score-sub">${wins}W · ${losses}L · ${draws}D</span>
+        </div>
+        ${chips.length ? `
+          <div class="ins-chips">
+            ${chips.map((c) => `<button type="button" class="ins-chip ${c.tone} ${f.tag === c.key ? 'active' : ''}" data-ins-tag="${c.key}">${c.label}</button>`).join('')}
+          </div>
+        ` : ''}
+        <div class="ins-op-cols">
+          <div class="ins-op-col">
+            <div class="ins-col-lbl">White · Top 3</div>
+            ${topOps(opW, 'w')}
+          </div>
+          <div class="ins-op-col">
+            <div class="ins-col-lbl">Black · Top 3</div>
+            ${topOps(opB, 'b')}
+          </div>
+        </div>
+        <div class="ins-phase-row">
+          <span class="ins-phase-lbl">Decided in:</span>
+          ${[
+            { k: 'early', lbl: 'Early <20', d: phases.early },
+            { k: 'mid', lbl: 'Mid', d: phases.mid },
+            { k: 'endgame', lbl: 'Endgame', d: phases.endgame },
+          ].map((p) => {
+            const pct = p.d.n ? Math.round((p.d.pts / p.d.n) * 100) : 0;
+            return `<button type="button" class="ins-chip ${f.phase === p.k ? 'active' : ''}" data-ins-phase="${p.k}">${p.lbl} <b>${p.d.n}</b>${p.d.n ? ` · ${pct}%` : ''}</button>`;
+          }).join('')}
+        </div>
+      `;
+
+      drawer.querySelectorAll('[data-ins-op-fam]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const side = btn.dataset.insOpSide;
+          const fam = btn.dataset.insOpFam;
+          f.opening = (f.opening && f.opening.side === side && f.opening.family === fam) ? null : { side, family: fam };
+          applyFiltersAndRender(source);
+        });
+      });
+      drawer.querySelectorAll('[data-ins-tag]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tag = btn.dataset.insTag;
+          f.tag = f.tag === tag ? null : tag;
+          applyFiltersAndRender(source);
+        });
+      });
+      drawer.querySelectorAll('[data-ins-phase]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ph = btn.dataset.insPhase;
+          f.phase = f.phase === ph ? null : ph;
+          applyFiltersAndRender(source);
+        });
+      });
+    }
+
+    function applyFiltersAndRender(source) {
+      state.filters[source].domLimit = 60;
+      syncFilterToolbarUI(source);
+      if (state.filters[source].open) renderInsightsDrawer(source);
+      rerenderVisibleGamesList({ source });
+      cancelBgAccuracyQueue();
+      scheduleVisibleAccuracyQueue(source);
+    }
+
+    async function ensureGamesCountLoaded(source, targetCount) {
+      const f = state.filters[source];
+      f.count = targetCount;
+      f.domLimit = 60;
+      savePrefs({ analyzeCount: targetCount });
+      syncFilterToolbarUI(source);
+      const countLbl = targetCount >= 5000 ? 'all' : String(targetCount);
+
+      if (source === 'lichess') {
+        const pg = state.lichessPager;
+        if (!pg.user) return;
+        if (state.cachedLichessGames.length < targetCount && !pg.exhausted && !pg.loading) {
+          pg.loading = true;
+          $('lichessUserStatus').textContent = `Loading ${countLbl} games...`;
+          try {
+            const needed = targetCount - state.cachedLichessGames.length;
+            const oldest = state.cachedLichessGames[state.cachedLichessGames.length - 1];
+            const untilMs = oldest ? (oldest.endTime * 1000) - 1000 : null;
+            const more = await fetchLichessUserGames(pg.user, { max: needed, until: untilMs, token: state.lichessAuth?.token || null });
+            const ids = new Set(state.cachedLichessGames.map((g) => g.id));
+            const fresh = more.filter((g) => !ids.has(g.id));
+            state.cachedLichessGames = state.cachedLichessGames.concat(fresh);
+            pg.exhausted = fresh.length < needed;
+          } catch (_) {} finally {
+            pg.loading = false;
+            $('lichessUserStatus').textContent = '';
+          }
+        }
+      } else {
+        const pg = state.chesscomPager;
+        if (!pg?.user) return;
+        if (state.cachedGames.length < targetCount && !pg.exhausted && !pg.loading) {
+          pg.loading = true;
+          $('chesscomStatus').textContent = `Loading ${countLbl} games...`;
+          try {
+            if (pg.viaLocalProxy && isLocalDevHost()) {
+              const res = await fetch(`/chesscom/player/${encodeURIComponent(pg.user.toLowerCase())}?max=${targetCount}`);
+              const data = await res.json();
+              if (res.ok && data.games?.length) {
+                state.cachedGames = data.games;
+                pg.exhausted = !data.hasMore;
+              }
+            } else {
+              const needed = targetCount - state.cachedGames.length;
+              const more = await pullChessComBatch(pg, needed, (loaded) => {
+                $('chesscomStatus').textContent = `Loading ${state.cachedGames.length + loaded} games...`;
+              });
+              const ids = new Set(state.cachedGames.map((g) => g.id));
+              const fresh = more.filter((g) => !ids.has(g.id));
+              state.cachedGames = state.cachedGames.concat(fresh);
+            }
+          } catch (_) {} finally {
+            pg.loading = false;
+            $('chesscomStatus').textContent = '';
+          }
+        }
+      }
+
+      applyFiltersAndRender(source);
+      if (f.open || f.opening || f.phase || f.tag) await ensureInsightsScanned(source);
+    }
+
+    // Bind Variant A filter controls for both Lichess & Chess.com
+    for (const source of ['lichess', 'chesscom']) {
+      document.querySelectorAll(`[data-count-src="${source}"] .count-seg-btn`).forEach((btn) => {
+        btn.addEventListener('click', () => ensureGamesCountLoaded(source, Number(btn.dataset.count)));
+      });
+      document.querySelectorAll(`[data-tc-src="${source}"] .tc-pill`).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const f = state.filters[source];
+          const tc = btn.dataset.tc;
+          if (f.tcs.has(tc)) f.tcs.delete(tc);
+          else f.tcs.add(tc);
+          if (f.tcs.size === 3) f.tcs.clear(); // All 3 selected == All
+          applyFiltersAndRender(source);
+          if (f.open) ensureInsightsScanned(source);
+        });
+      });
+      $(`${source}InsightsBtn`).addEventListener('click', () => {
+        const f = state.filters[source];
+        f.open = !f.open;
+        syncFilterToolbarUI(source);
+        if (f.open) ensureInsightsScanned(source);
+      });
+      $(`${source}ActiveFilterBtn`).addEventListener('click', () => {
+        const f = state.filters[source];
+        f.opening = null; f.phase = null; f.tag = null;
+        applyFiltersAndRender(source);
+      });
+    }
+
     function rerenderVisibleGamesList(appendInfo = null) {
       if (state.cachedLichessGames.length && (!appendInfo || appendInfo.source === 'lichess')) {
         const clean = $('lichessUserInput').value.trim();
+        const filtered = getSourceFilteredGames('lichess');
+        state.displayedLichessGames = filtered;
+        syncFilterToolbarUI('lichess');
+        const domLim = state.filters.lichess.domLimit || 60;
         renderChessComStyleList(
           $('lichessGamesList'), $('lichessListHead'), $('lichessListCount'),
-          state.cachedLichessGames, clean, 'lichess',
-          appendInfo?.source === 'lichess' ? appendInfo.fromIdx : 0
+          filtered, clean, 'lichess',
+          appendInfo?.source === 'lichess' ? (appendInfo.fromIdx || 0) : 0,
+          domLim
         );
+        $('lichessLoadMore').classList.toggle('hidden', filtered.length <= domLim);
+        $('lichessLoadMore').textContent = filtered.length > domLim ? `Scroll for more (${domLim}/${filtered.length})` : '';
       }
       if (state.cachedGames.length && (!appendInfo || appendInfo.source === 'chesscom')) {
         const raw = $('chesscomUserInput').value.trim();
+        const filtered = getSourceFilteredGames('chesscom');
+        state.displayedGames = filtered;
+        syncFilterToolbarUI('chesscom');
+        const domLim = state.filters.chesscom.domLimit || 60;
         renderChessComStyleList(
           $('chesscomGamesList'), $('chesscomListHead'), $('chesscomListCount'),
-          state.cachedGames, raw, 'chesscom',
-          appendInfo?.source === 'chesscom' ? appendInfo.fromIdx : 0
+          filtered, raw, 'chesscom',
+          appendInfo?.source === 'chesscom' ? (appendInfo.fromIdx || 0) : 0,
+          domLim
         );
+        $('chesscomLoadMore').classList.toggle('hidden', filtered.length <= domLim);
+        $('chesscomLoadMore').textContent = filtered.length > domLim ? `Scroll for more (${domLim}/${filtered.length})` : '';
       }
     }
 
@@ -4918,20 +5611,24 @@
       savePrefs({ lichessUser: clean });
       recordRecentList('recentLichessUsers', clean, 10);
       state.lichessPager = { user: clean, loading: true, exhausted: false };
-      $('lichessUserStatus').textContent = 'Loading...';
+      state.filters.lichess.opening = null; state.filters.lichess.phase = null; state.filters.lichess.tag = null;
+      const targetMax = state.filters.lichess.count || 100;
+      $('lichessUserStatus').textContent = `Loading ${targetMax} games...`;
       $('lichessLoadMore').classList.add('hidden');
       try {
-        const games = await fetchLichessUserGames(clean, { max: 15, token: state.lichessAuth?.token || null });
+        const games = await fetchLichessUserGames(clean, { max: targetMax, token: state.lichessAuth?.token || null });
         state.cachedLichessGames = games;
-        state.lichessPager = { user: clean, loading: false, exhausted: games.length < 15 };
+        state.lichessPager = { user: clean, loading: false, exhausted: games.length < targetMax };
         if (!games.length) {
           $('lichessListHead').classList.add('hidden');
+          $('lichessFilterBar').classList.add('hidden');
           $('lichessUserStatus').textContent = 'No games found.';
           $('lichessGamesList').innerHTML = '';
           return false;
         }
         $('lichessUserStatus').textContent = '';
         rerenderVisibleGamesList();
+        if (state.filters.lichess.open) ensureInsightsScanned('lichess');
         $('lichessLoadMore').classList.toggle('hidden', state.lichessPager.exhausted);
         $('lichessLoadMore').textContent = state.lichessPager.exhausted ? '' : 'Scroll for more games';
         if (state.mode === 'analyse' && state.analyseSub === 'picker') syncUrl();
@@ -4939,7 +5636,7 @@
           state.focusUsername = clean; state.playerAvatar = null;
           await reviewPgn(games[0].pgn, { focusUser: clean, autoFlip: true, gameRef: { type: 'lichess', id: games[0].id } });
         } else {
-          queueBackgroundAccuracies(games, clean, 'lichess', 0);
+          queueBackgroundAccuracies(state.displayedLichessGames, clean, 'lichess', 0, BG_ACC_BATCH);
         }
         return true;
       } catch (err) {
@@ -4986,7 +5683,7 @@
       };
     }
 
-    async function pullChessComBatch(pager, batchSize = 15) {
+    async function pullChessComBatch(pager, batchSize = 50, onProgress = null) {
       const out = [];
       while (out.length < batchSize) {
         if (pager.buffer.length) {
@@ -4997,18 +5694,24 @@
           pager.exhausted = true;
           break;
         }
-        const archUrl = pager.archives[pager.archiveIdx--];
-        const r = await fetch(archUrl);
-        if (!r.ok) continue;
-        const data = await r.json();
-        const list = (data.games || []).filter((g) => g.pgn && g.rules === 'chess').reverse();
-        pager.buffer.push(...list);
+        const par = batchSize >= 500 ? 4 : 2;
+        const urls = [];
+        for (let k = 0; k < par && pager.archiveIdx >= 0; k++) urls.push(pager.archives[pager.archiveIdx--]);
+        const resps = await Promise.all(
+          urls.map((u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null))
+        );
+        for (const data of resps) {
+          if (!data?.games) continue;
+          const list = data.games.filter((g) => g.pgn && g.rules === 'chess').reverse();
+          pager.buffer.push(...list);
+        }
+        if (onProgress) onProgress(out.length + Math.min(pager.buffer.length, batchSize - out.length));
       }
       if (!pager.buffer.length && pager.archiveIdx < 0) pager.exhausted = true;
       return out;
     }
 
-    async function fetchChessComPlayerDirect(username) {
+    async function fetchChessComPlayerDirect(username, initialCount = 100) {
       const clean = username.toLowerCase().replace(/[^a-z0-9_-]/g, '');
       const [profileRes, archRes] = await Promise.all([
         fetch(`https://api.chess.com/pub/player/${encodeURIComponent(clean)}`),
@@ -5018,7 +5721,7 @@
       const profile = profileRes.ok ? await profileRes.json() : { username: clean };
       const { archives = [] } = await archRes.json();
       const pager = { user: username, archives, archiveIdx: archives.length - 1, buffer: [], loading: false, exhausted: archives.length === 0 };
-      const games = await pullChessComBatch(pager, 15);
+      const games = await pullChessComBatch(pager, initialCount);
       return { player: { username: profile.username || username, avatar: profile.avatar || null }, games, pager };
     }
 
@@ -5028,6 +5731,7 @@
       cancelBgAccuracyQueue();
       if (!raw) {
         $('chesscomListHead').classList.add('hidden');
+        $('chesscomFilterBar').classList.add('hidden');
         $('chesscomLoadMore').classList.add('hidden');
         $('chesscomStatus').textContent = 'Enter a Chess.com username to load recent games.';
         $('chesscomGamesList').innerHTML = '';
@@ -5036,35 +5740,41 @@
       savePrefs({ chesscomUser: raw });
       recordRecentList('recentChesscomUsers', raw, 10);
       state.focusUsername = raw;
-      $('chesscomStatus').textContent = 'Loading...';
+      state.filters.chesscom.opening = null; state.filters.chesscom.phase = null; state.filters.chesscom.tag = null;
+      const targetMax = state.filters.chesscom.count || 100;
+      $('chesscomStatus').textContent = `Loading ${targetMax} games...`;
       $('chesscomLoadMore').classList.add('hidden');
       try {
         let data;
-        try { data = await fetchChessComPlayerDirect(raw); }
+        let viaLocalProxy = false;
+        try { data = await fetchChessComPlayerDirect(raw, targetMax); }
         catch (directErr) {
           if (!isLocalDevHost()) throw directErr;
-          const res = await fetch(`/chesscom/player/${encodeURIComponent(raw.toLowerCase())}`);
+          viaLocalProxy = true;
+          const res = await fetch(`/chesscom/player/${encodeURIComponent(raw.toLowerCase())}?max=${targetMax}`);
           data = await res.json();
           if (!res.ok) throw new Error(data.error || `Chess.com HTTP ${res.status}`);
         }
         if (!data.games?.length) {
           $('chesscomListHead').classList.add('hidden');
+          $('chesscomFilterBar').classList.add('hidden');
           $('chesscomStatus').textContent = 'No games found.';
           $('chesscomGamesList').innerHTML = '';
           return false;
         }
         state.playerAvatar = data.player?.avatar || null;
         state.cachedGames = data.games;
-        state.chesscomPager = data.pager || { user: raw, archives: [], archiveIdx: -1, buffer: [], loading: false, exhausted: true };
+        state.chesscomPager = data.pager || { user: raw, archives: [], archiveIdx: -1, buffer: [], loading: false, exhausted: !data.hasMore, viaLocalProxy };
         $('chesscomStatus').textContent = '';
         rerenderVisibleGamesList();
+        if (state.filters.chesscom.open) ensureInsightsScanned('chesscom');
         $('chesscomLoadMore').classList.toggle('hidden', state.chesscomPager.exhausted);
         $('chesscomLoadMore').textContent = state.chesscomPager.exhausted ? '' : 'Scroll for more games';
         if (state.mode === 'analyse' && state.analyseSub === 'picker') syncUrl();
         if (autoAnalyzeLatest && data.games[0]) {
           await reviewPgn(data.games[0].pgn, { focusUser: raw, gameRef: chesscomRefFromUrl(data.games[0].url) });
         } else {
-          queueBackgroundAccuracies(data.games, raw, 'chesscom', 0);
+          queueBackgroundAccuracies(state.displayedGames, raw, 'chesscom', 0, BG_ACC_BATCH);
         }
         return true;
       } catch (err) {
@@ -5244,7 +5954,7 @@
       pickerScrollDebounce = setTimeout(() => {
         if (state.mode !== 'analyse' || state.analyseSub !== 'picker' || state.sourceTab !== source) return;
         const listEl = source === 'lichess' ? $('lichessGamesList') : $('chesscomGamesList');
-        const games = source === 'lichess' ? state.cachedLichessGames : state.cachedGames;
+        const games = source === 'lichess' ? state.displayedLichessGames : state.displayedGames;
         const user = (source === 'lichess' ? $('lichessUserInput').value : $('chesscomUserInput').value).trim();
         if (!games.length) return;
         const pvRect = $('pickerView').getBoundingClientRect();
@@ -5256,8 +5966,8 @@
             break;
           }
         }
-        queueBackgroundAccuracies(games, user, source, firstVisIdx, 15);
-      }, 320);
+        queueBackgroundAccuracies(games, user, source, firstVisIdx, BG_ACC_BATCH);
+      }, 280);
     }
 
     $('pickerView').addEventListener('scroll', () => {
@@ -5269,10 +5979,18 @@
       const el = $('pickerView');
       if (el.scrollHeight - el.scrollTop - el.clientHeight > 220) return;
       const now = performance.now();
-      if (now - lastLoadMoreAt < 180) return;
+      if (now - lastLoadMoreAt < 200) return;
       lastLoadMoreAt = now;
-      if (state.sourceTab === 'lichess') loadMoreLichessGames();
-      else if (state.sourceTab === 'chesscom') loadMoreChessComGames();
+      if (state.sourceTab === 'lichess' || state.sourceTab === 'chesscom') {
+        const src = state.sourceTab;
+        const displayed = src === 'lichess' ? state.displayedLichessGames : state.displayedGames;
+        const f = state.filters[src];
+        if (f.domLimit < displayed.length) {
+          const prev = f.domLimit;
+          f.domLimit = Math.min(displayed.length, f.domLimit + 60);
+          rerenderVisibleGamesList({ source: src, fromIdx: prev });
+        }
+      }
     }, { passive: true });
 
     async function openCachedReview(cached, { focusUser = '', autoFlip = true, jumpPly = null, exploreFen = null, gameRef = null, cacheKey = null } = {}) {
