@@ -470,6 +470,7 @@ function openCacheDb() {
 function dehydrateAnalysis(analysis) {
   return {
     meta: analysis.meta,
+    sfRefined: Boolean(analysis.sfRefined),
     positions: analysis.positions.map((p) => ({
       ply: p.ply,
       fen: p.fen,
@@ -505,6 +506,7 @@ function dehydrateAnalysis(analysis) {
       bestMoveSan: m.bestMoveSan,
       bestMoveProb: Math.round((m.bestMoveProb || 0) * 1000) / 1000,
       playedHumanProb: Math.round((m.playedHumanProb || 0) * 1000) / 1000,
+      ...(m.pvSan?.length ? { pvSan: m.pvSan, pvUci: m.pvUci } : {}),
     })),
     summary: analysis.summary,
   };
@@ -513,6 +515,7 @@ function dehydrateAnalysis(analysis) {
 function hydrateAnalysis(raw) {
   return {
     meta: raw.meta,
+    sfRefined: Boolean(raw.sfRefined),
     positions: raw.positions,
     whiteWinPct: Float32Array.from(raw.whiteWinPct || []),
     moves: (raw.moves || []).map((m) => ({
@@ -1091,7 +1094,7 @@ export function extractPgnMeta(pgnText) {
   };
 }
 
-function classifyChessComStyle({
+export function classifyChessComStyle({
   isBook,
   winDrop,
   beforeForMover,

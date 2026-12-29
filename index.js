@@ -6,6 +6,7 @@ import { bindBoardEvents, renderBoard } from '/board.js';
 import { initPlay } from '/play.js';
 import { initReview } from '/review.js';
 import { initInsights } from '/insights.js';
+import { initPuzzles } from '/puzzles.js';
 
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -47,7 +48,7 @@ const prefs = loadPrefs();
 const state = {
   webgpuSupported: false, session: null, sessionPromise: null, modelKey: 'maia3-5m',
   analysis: null, activeGameRef: null, fenEval: null, fenHistory: [], fenMoves: [],
-  fenReturnTo: 'picker', fenSelectedSq: null, stepSelectedSq: null,
+  fenReturnTo: 'picker', fenSelectedSq: null, stepSelectedSq: null, puzzleSession: null,
   branchFens: [], branchMoves: [], branchEval: null,
   mode: 'play', analyseSub: 'picker', sourceTab: prefs.sourceTab || 'lichess',
   ply: 0, flipped: false, autoPlayTimer: null,
@@ -193,7 +194,7 @@ document.querySelectorAll('[data-close-sheet]').forEach((b) => b.addEventListene
 $('userSheet').addEventListener('click', (e) => { if (e.target === $('userSheet')) closeAllSheets(); });
 
 // Wire modules
-let playApi, reviewApi, insightsApi;
+let playApi, reviewApi, insightsApi, puzzlesApi;
 
 function syncViews() {
   reviewApi.stopAutoPlay();
@@ -204,11 +205,12 @@ function syncViews() {
   const isSum = !isPlay && state.analyseSub === 'summary' && !!state.analysis;
   const isStep = !isPlay && state.analyseSub === 'step' && !!state.analysis;
   const isFen = !isPlay && state.analyseSub === 'fen' && !!state.fenEval;
+  const isPuzzle = !isPlay && state.analyseSub === 'puzzle' && !!state.puzzleSession;
 
-  $('appRoot').classList.toggle('mobile-hide-board', !(hasLive || isStep || isFen));
-  $('boardStage').classList.toggle('idle-board', !(hasLive || isSum || isStep || isFen));
+  $('appRoot').classList.toggle('mobile-hide-board', !(hasLive || isStep || isFen || isPuzzle));
+  $('boardStage').classList.toggle('idle-board', !(hasLive || isSum || isStep || isFen || isPuzzle));
 
-  const showBack = (isSum || isStep || isFen);
+  const showBack = (isSum || isStep || isFen || isPuzzle);
   $('appTopbar').classList.toggle('show-back', showBack);
 
   const showChart = isSum || isStep;
@@ -216,7 +218,8 @@ function syncViews() {
   $('mobileTopSlot').classList.toggle('has-chart-above', isStep);
   $('mTopPlayer').classList.toggle('hidden', !hasLive);
   $('mBottomPlayer').classList.toggle('hidden', !hasLive);
-  $('mTopReview').classList.toggle('hidden', !(isStep || isFen));
+  $('mTopReview').classList.toggle('hidden', !(isStep || isFen || isPuzzle));
+  if (!isPuzzle) $('mEvalBar').style.visibility = '';
 
   $('playView').classList.toggle('hidden', !isPlay);
   $('loadingView').classList.toggle('hidden', !isLoad);
@@ -224,12 +227,14 @@ function syncViews() {
   $('summaryView').classList.toggle('hidden', !isSum);
   $('stepView').classList.toggle('hidden', !isStep);
   $('fenView').classList.toggle('hidden', !isFen);
+  $('puzzleView').classList.toggle('hidden', !isPuzzle);
   $('summaryFooter').classList.toggle('hidden', !isSum);
   $('stepFooter').classList.toggle('hidden', !isStep);
   $('playFooter').classList.toggle('hidden', !(hasLive && state.liveGame.status === 'started'));
   $('evalBar').style.visibility = hasLive ? 'hidden' : '';
 
   if (hasLive) playApi.renderPlayBoardAndBars();
+  else if (isPuzzle) { puzzlesApi.renderPuzzleBoard(); puzzlesApi.renderPuzzlePanel(); }
   else if (isFen) reviewApi.renderFenBoard();
   else if (isSum || isStep) { reviewApi.renderBoardAndBars(); reviewApi.renderCharts(); }
   else renderBoard($, state);
@@ -273,16 +278,18 @@ function setSourceTab(src, { autoLoad = true } = {}) {
 const ctx = {
   $, state, escapeHtml, showToast, loadPrefs, savePrefs, recordRecentList, closeAllSheets,
   ensureSession, syncViews, syncUrl, cancelBgAccuracyQueue,
-  getPlay: () => playApi, getReview: () => reviewApi, getInsights: () => insightsApi,
+  getPlay: () => playApi, getReview: () => reviewApi, getInsights: () => insightsApi, getPuzzles: () => puzzlesApi,
 };
 playApi = initPlay(ctx);
 reviewApi = initReview(ctx);
 insightsApi = initInsights(ctx);
+puzzlesApi = initPuzzles(ctx);
 
 // Shared Navigation, Flip, Settings & Keyboard/Swipe Events
 function toggleFlip() {
   state.flipped = !state.flipped;
   if (state.mode === 'play' && state.liveGame) playApi.renderPlayBoardAndBars();
+  else if (state.analyseSub === 'puzzle' && state.puzzleSession) puzzlesApi.renderPuzzleBoard();
   else if (state.analyseSub === 'fen' && state.fenEval) reviewApi.renderFenBoard();
   else reviewApi.renderBoardAndBars();
 }
@@ -315,6 +322,7 @@ $('fenBackBtn').addEventListener('click', () => {
 });
 $('mobileBackBtn').addEventListener('click', () => {
   if (state.analyseSub === 'step') { state.ply = 0; state.analyseSub = 'summary'; syncViews(); }
+  else if (state.analyseSub === 'puzzle') puzzlesApi.exitPuzzles();
   else if (state.analyseSub === 'fen') $('fenBackBtn').click();
   else backToPicker();
 });
@@ -330,6 +338,7 @@ window.addEventListener('keydown', (e) => {
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
   if (e.key === 'f' || e.key === 'F') { toggleFlip(); return; }
   if (state.mode !== 'analyse') return;
+  if (state.analyseSub === 'puzzle') { puzzlesApi.handleKey(e); return; }
   if (state.analyseSub === 'fen') { if (e.key === 'ArrowLeft') reviewApi.undoFenExplorer(); return; }
   if (e.key === 'ArrowRight') {
     if (state.analyseSub === 'summary' && state.analysis) { state.analyseSub = 'step'; syncViews(); reviewApi.selectPly(1); }

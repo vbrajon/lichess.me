@@ -1,5 +1,5 @@
 // Service Worker for lichess.me PWA
-const CACHE_NAME = 'lichess-me-pwa-v10';
+const CACHE_NAME = 'lichess-me-pwa-v11';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -9,7 +9,11 @@ const APP_SHELL = [
   '/play.js',
   '/review.js',
   '/insights.js',
+  '/puzzles.js',
+  '/stockfish.js',
   '/analyzer.js',
+  '/engine/stockfish-19-lite-single.js',
+  '/engine/stockfish-19-lite-single.wasm',
   '/lichess.js',
   '/pieces.js',
   '/manifest.webmanifest',

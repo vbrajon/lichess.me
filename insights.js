@@ -12,6 +12,7 @@ const BOT_ICON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none
 const LOCAL_ICON_SVG = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#9a968f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`;
 const PAUSE_SVG = `<svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="2.5" width="3.6" height="11" rx="1"/><rect x="9.4" y="2.5" width="3.6" height="11" rx="1"/></svg>`;
 const PLAY_SVG = `<svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor"><path d="M4.2 2.6a.9.9 0 0 1 1.35-.77l8.2 5.4a.9.9 0 0 1 0 1.54l-8.2 5.4A.9.9 0 0 1 4.2 13.4V2.6z"/></svg>`;
+const INS_CHEV_SVG = `<svg class="ins-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`;
 const CHEV_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`;
 const PAWN_W_SVG = `<svg viewBox="0 0 45 45"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#ffffff" stroke="#e4e1db" stroke-width="2.4" stroke-linecap="round"/></svg>`;
 const PAWN_B_SVG = `<svg viewBox="0 0 45 45"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#23211e" stroke="#e4e1db" stroke-width="2.4" stroke-linecap="round"/></svg>`;
@@ -167,7 +168,7 @@ async function fetchChessComPlayerDirect(username, initialCount = 100) {
 }
 
 export function initInsights(ctx) {
-  const { $, state, escapeHtml, showToast, loadPrefs, savePrefs, recordRecentList, ensureSession, syncUrl, cancelBgAccuracyQueue, getReview, getPlay } = ctx;
+  const { $, state, escapeHtml, showToast, loadPrefs, savePrefs, recordRecentList, ensureSession, syncUrl, cancelBgAccuracyQueue, getReview, getPlay, getPuzzles } = ctx;
 
   const getCachedList = (src) => (src === 'lichess' ? state.cachedLichessGames : state.cachedGames);
   const getUserInput = (src) => (src === 'lichess' ? $('lichessUserInput') : $('chesscomUserInput')).value.trim();
@@ -199,11 +200,14 @@ export function initInsights(ctx) {
 
   function updateInsightsBtnStatus(source = state.sourceTab) {
     if (source !== state.sourceTab || (source !== 'lichess' && source !== 'chesscom')) return;
-    const f = state.filter, btn = $('analyzeInsightsBtn'), barWrap = $('analyzeInsightsBarWrap'), barFill = $('analyzeInsightsBar'), pauseBtn = $('analyzeBgPauseBtn');
+    const f = state.filter, btn = $('analyzeInsightsBtn'), barWrap = $('analyzeInsightsBarWrap'), barFill = $('analyzeInsightsBar'), slot = $('analyzeInsightsSlot');
+    const setChev = () => {
+      if (slot.dataset.pauseToggle) { delete slot.dataset.pauseToggle; slot.classList.remove('paused'); slot.title = ''; slot.innerHTML = INS_CHEV_SVG; }
+    };
     if (f.scanning && f.scanTotal > 0) {
       const pct = Math.max(2, Math.min(99, Math.floor((f.scanDone / f.scanTotal) * 100)));
       barWrap.classList.remove('hidden'); barFill.className = 'ins-btn-bar-fill scanning'; barFill.style.width = `${pct}%`;
-      btn.title = `Scanning ${f.scanDone} / ${f.scanTotal} games (${pct}%)`; pauseBtn.classList.add('hidden'); return;
+      btn.title = `Scanning ${f.scanDone} / ${f.scanTotal} games (${pct}%)`; setChev(); return;
     }
     const games = getSourceFilteredGames(source);
     let tot = 0, done = 0;
@@ -217,11 +221,17 @@ export function initInsights(ctx) {
       const pct = Math.max(2, Math.min(99, Math.floor((done / tot) * 100)));
       barWrap.classList.remove('hidden'); barFill.className = `ins-btn-bar-fill${state.bgAccPaused ? ' paused' : ''}`; barFill.style.width = `${pct}%`;
       btn.title = `${state.bgAccPaused ? 'Paused' : 'Scoring'} ${done} / ${tot} games (${pct}%)`;
-      pauseBtn.classList.remove('hidden'); pauseBtn.classList.toggle('paused', state.bgAccPaused);
-      pauseBtn.title = state.bgAccPaused ? `Resume scoring (${done}/${tot})` : `Pause scoring (${done}/${tot})`;
-      pauseBtn.innerHTML = state.bgAccPaused ? PLAY_SVG : PAUSE_SVG; return;
+      const wantMode = state.bgAccPaused ? 'play' : 'pause';
+      if (slot.dataset.pauseToggle !== '1' || slot.dataset.iconMode !== wantMode) {
+        slot.dataset.pauseToggle = '1';
+        slot.dataset.iconMode = wantMode;
+        slot.classList.toggle('paused', state.bgAccPaused);
+        slot.innerHTML = state.bgAccPaused ? PLAY_SVG : PAUSE_SVG;
+      }
+      slot.title = state.bgAccPaused ? `Resume scoring (${done}/${tot})` : `Pause scoring (${done}/${tot})`;
+      return;
     }
-    barWrap.classList.add('hidden'); barFill.style.width = '0%'; btn.title = 'Toggle Insights'; pauseBtn.classList.add('hidden');
+    barWrap.classList.add('hidden'); barFill.style.width = '0%'; btn.title = 'Toggle Insights'; setChev();
   }
 
   function syncFilterToolbarUI(source = state.sourceTab) {
@@ -968,22 +978,28 @@ export function initInsights(ctx) {
     if (f.opening && next !== 'all' && f.opening.side !== next) f.opening = null;
     applyFiltersAndRender(src);
   }));
-  $('analyzeInsightsBtn').addEventListener('click', () => {
+  $('analyzeInsightsBtn').addEventListener('click', (e) => {
     const src = state.sourceTab; if (src !== 'lichess' && src !== 'chesscom') return;
+    if (e.target.closest?.('#analyzeInsightsSlot[data-pause-toggle="1"]')) {
+      state.bgAccPaused = !state.bgAccPaused;
+      if (state.bgAccPaused) cancelBgAccuracyQueue();
+      else scheduleVisibleAccuracyQueue(src);
+      updateInsightsBtnStatus(src);
+      return;
+    }
     state.filter.open = !state.filter.open; syncFilterToolbarUI(src); syncUrl();
     if (state.filter.open) { ensureInsightsScanned(src); if (!state.bgAccPaused && !state.bgAccRunning) scheduleVisibleAccuracyQueue(src); }
-  });
-  $('analyzeBgPauseBtn').addEventListener('click', () => {
-    state.bgAccPaused = !state.bgAccPaused;
-    if (state.bgAccPaused) cancelBgAccuracyQueue();
-    else if (state.sourceTab === 'lichess' || state.sourceTab === 'chesscom') scheduleVisibleAccuracyQueue(state.sourceTab);
-    updateInsightsBtnStatus(state.sourceTab);
   });
   $('analyzeActiveFilterBtn').addEventListener('click', () => {
     const src = state.sourceTab; if (src !== 'lichess' && src !== 'chesscom') return;
     state.filter.opening = null; state.filter.phase = null; state.filter.tag = null;
     if (!state.filter.open) state.filter.side = 'all';
     applyFiltersAndRender(src);
+  });
+  $('analyzePuzzlesBtn').addEventListener('click', () => {
+    const src = state.sourceTab; if (src !== 'lichess' && src !== 'chesscom') return;
+    const games = src === 'lichess' ? state.displayedLichessGames : state.displayedGames;
+    getPuzzles().startFromProfile(src, games, getUserInput(src));
   });
   $('fetchLichessUserBtn').addEventListener('click', () => loadProfileGames('lichess', $('lichessUserInput').value, false));
   $('lichessUserInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadProfileGames('lichess', $('lichessUserInput').value, false); });

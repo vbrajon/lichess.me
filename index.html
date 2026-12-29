@@ -164,10 +164,11 @@
               <button type="button" class="pill dim side-pill" data-side="b" title="Black games"><svg width="20" height="20" viewBox="0 0 45 45"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#23211e" stroke="#e4e1db" stroke-width="2.4" stroke-linecap="round"/></svg></button>
             </div>
             <div class="insights-btn-group">
-              <button type="button" class="pill hidden" id="analyzeBgPauseBtn" style="min-width:26px;" title="Pause scoring"></button>
               <button type="button" class="pill text" id="analyzeInsightsBtn">
                 <span>Insights</span>
-                <svg class="ins-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+                <span class="ins-slot" id="analyzeInsightsSlot">
+                  <svg class="ins-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+                </span>
                 <span class="ins-btn-bar hidden" id="analyzeInsightsBarWrap"><span class="ins-btn-bar-fill" id="analyzeInsightsBar"></span></span>
               </button>
             </div>
@@ -179,7 +180,10 @@
               <span class="chip" id="analyzeListCount">0</span>
               <button type="button" class="chip green hidden" id="analyzeActiveFilterBtn" title="Clear filter"></button>
             </div>
-            <span class="games-acc-head">Accuracy</span>
+            <button type="button" class="btn subtle sm green-tint" id="analyzePuzzlesBtn" title="Practice puzzles from your blunders">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>
+              <span>Puzzles</span>
+            </button>
           </div>
           <div id="analyzeUserStatus" style="font-size:0.78rem;color:var(--text-muted);"></div>
           <div class="game-list" id="analyzeGamesList"></div>
@@ -223,6 +227,10 @@
         <button class="turning-btn hidden" id="turningPointBtn">
           <span id="turningPointText">Key moment</span>
           <span style="color:var(--text-muted);font-size:0.75rem;">Jump →</span>
+        </button>
+        <button class="turning-btn green-cta hidden" id="summaryPuzzlesBtn">
+          <span id="summaryPuzzlesText">Practice mistakes</span>
+          <span style="color:var(--green-hi);font-size:0.75rem;">Play →</span>
         </button>
         <div class="breakdown" id="breakdownList"></div>
       </div>
@@ -281,6 +289,42 @@
         <div style="display:flex;gap:7px;">
           <button class="btn subtle" id="fenUndoBtn" style="flex:1;">← Undo</button>
           <button class="btn subtle" id="fenCopyBtn" style="flex:1;">Copy FEN</button>
+        </div>
+      </div>
+
+      <!-- ANALYZE: Blunder Puzzles Trainer -->
+      <div class="panel-body hidden" id="puzzleView">
+        <div class="desktop-only-back" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <button class="btn subtle" id="puzzleBackBtn">← Back</button>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="chip" id="puzzleCounter">1 / 1</span>
+            <span class="chip" id="puzzleScorePill">✓ 0 · ✗ 0</span>
+          </div>
+        </div>
+        <div id="puzzleActiveWrap" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="puzzle-banner" id="puzzleBanner">
+            <div class="puzzle-prompt-title" id="puzzlePromptTitle">Find a better move</div>
+            <div class="puzzle-prompt-sub" id="puzzlePromptSub"></div>
+            <div class="puzzle-meta-line" id="puzzleMetaLine"></div>
+          </div>
+          <div class="puzzle-actions" id="puzzleAskActions">
+            <button class="btn subtle" id="puzzleHintBtn" style="flex:1;">Hint</button>
+            <button class="btn subtle" id="puzzleRevealBtn" style="flex:1;">Show best</button>
+            <button class="btn subtle" id="puzzleSkipBtn">Skip →</button>
+          </div>
+          <div class="puzzle-actions hidden" id="puzzleSolvedActions">
+            <button class="btn subtle" id="puzzleOpenGameBtn" style="flex:1;">Open game</button>
+            <button class="btn green" id="puzzleNextBtn" style="flex:1.4;">Next puzzle →</button>
+          </div>
+        </div>
+        <div id="puzzleDoneWrap" class="card hidden" style="align-items:center;text-align:center;padding:20px 14px;gap:10px;">
+          <div style="font-size:1.05rem;font-weight:800;">Session complete</div>
+          <div id="puzzleDoneScore" style="font-size:0.92rem;font-weight:700;color:var(--green-hi);"></div>
+          <div id="puzzleDoneSub" style="font-size:0.78rem;color:var(--text-muted);"></div>
+          <div style="display:flex;gap:8px;width:100%;margin-top:6px;">
+            <button class="btn subtle" id="puzzleDoneBackBtn" style="flex:1;">← Back</button>
+            <button class="btn green" id="puzzleRetryBtn" style="flex:1.3;">Practice again</button>
+          </div>
         </div>
       </div>
 

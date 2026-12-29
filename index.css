@@ -205,6 +205,10 @@ html, body {
 .pill.paused { color: var(--warn); border-color: rgba(229, 184, 75, 0.35); }
 .pill.text { padding: 0 9px; background: var(--bg-card); color: #d6d3ce; }
 .pill.text.open { border-color: rgba(129, 182, 76, 0.55); background: rgba(129, 182, 76, 0.14); color: var(--green-hi); }
+.pill .ins-slot { width: 16px; height: 16px; display: inline-grid; place-items: center; flex-shrink: 0; border-radius: 4px; }
+.pill .ins-slot[data-pause-toggle="1"] { color: var(--green-hi); }
+.pill .ins-slot[data-pause-toggle="1"].paused { color: var(--warn); }
+.pill .ins-slot[data-pause-toggle="1"]:hover { background: rgba(255, 255, 255, 0.12); }
 .pill .ins-chev { transition: transform 0.18s ease; flex-shrink: 0; }
 .pill.open .ins-chev { transform: rotate(180deg); }
 .ins-btn-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(255, 255, 255, 0.06); pointer-events: none; }
@@ -620,6 +624,23 @@ textarea { width: 100%; min-height: 72px; font-family: ui-monospace, SFMono-Regu
 .turning-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: var(--r-md); background: rgba(250, 65, 45, 0.1); border: 1px solid rgba(250, 65, 45, 0.28); color: var(--text); font: inherit; font-size: 0.79rem; font-weight: 600; cursor: pointer; }
 .turning-btn:hover { background: rgba(250, 65, 45, 0.18); }
 .turning-btn b { color: #ff8e80; }
+.turning-btn.green-cta { background: var(--green-tint); border-color: var(--green-border); }
+.turning-btn.green-cta:hover { background: rgba(129, 182, 76, 0.22); }
+.turning-btn.green-cta b { color: var(--green-hi); }
+
+.puzzle-banner { display: flex; flex-direction: column; gap: 4px; padding: 11px 12px; border-radius: var(--r-md); background: var(--bg-card); border: 1px solid var(--border); }
+.puzzle-banner.ok { background: rgba(129, 182, 76, 0.13); border-color: var(--green-border); }
+.puzzle-banner.err { background: rgba(250, 65, 45, 0.13); border-color: rgba(250, 65, 45, 0.4); }
+.puzzle-banner.warn { background: rgba(255, 164, 89, 0.12); border-color: rgba(255, 164, 89, 0.38); }
+.puzzle-prompt-title { font-size: 0.92rem; font-weight: 800; color: var(--text); }
+.puzzle-banner.ok .puzzle-prompt-title { color: var(--green-hi); }
+.puzzle-banner.err .puzzle-prompt-title { color: #ff8e80; }
+.puzzle-banner.warn .puzzle-prompt-title { color: #ffc387; }
+.puzzle-prompt-sub { font-size: 0.8rem; color: var(--text-2); line-height: 1.35; }
+.puzzle-prompt-sub .pz-drop { color: #ff8e80; font-weight: 700; }
+.puzzle-prompt-sub .pz-line { margin-top: 4px; font-size: 0.74rem; color: var(--green-hi); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.puzzle-meta-line { font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; }
+.puzzle-actions { display: flex; gap: 7px; }
 .breakdown { display: flex; flex-direction: column; gap: 1px; }
 .bd-row { display: grid; grid-template-columns: 1fr 50px 30px 50px; align-items: center; padding: 4px 8px; border-radius: 7px; cursor: pointer; }
 .bd-row:hover { background: var(--bg-hover); }

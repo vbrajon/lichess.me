@@ -7,6 +7,8 @@ import {
   playChessSound, soundForSan, updateEvalBar, computeCapturedFromFen,
   renderCapturedHtml, applyPlayerBars, renderBoard,
 } from '/board.js';
+import { extractPuzzlesFromAnalysis } from '/puzzles.js';
+import { refineAnalysisWithStockfish } from '/stockfish.js';
 
 const ICON_AUTOPLAY = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5.5 3.5L10 15.5V8.5z" fill="currentColor" stroke="none"/></svg>`;
 const ICON_PAUSE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><rect x="8.8" y="8.2" width="2.4" height="7.6" rx="0.7" fill="currentColor" stroke="none"/><rect x="12.8" y="8.2" width="2.4" height="7.6" rx="0.7" fill="currentColor" stroke="none"/></svg>`;
@@ -16,10 +18,11 @@ const BADGE_CLASSES = new Set(['brilliant', 'great', 'tricky', 'book', 'inaccura
 const COLOR_CLASSES = new Set(['brilliant', 'tricky', 'mistake', 'miss', 'blunder']);
 
 export function initReview(ctx) {
-  const { $, state, escapeHtml, showToast, ensureSession, syncViews, syncUrl, cancelBgAccuracyQueue, getInsights } = ctx;
+  const { $, state, escapeHtml, showToast, ensureSession, syncViews, syncUrl, cancelBgAccuracyQueue, getInsights, getPuzzles } = ctx;
 
   let keyStepTimer = null;
   let keyStepTarget = null;
+  let sfPassToken = 0;
 
   function stopKeyStepAnim() {
     if (keyStepTimer) { clearTimeout(keyStepTimer); keyStepTimer = null; }
@@ -245,17 +248,25 @@ export function initReview(ctx) {
     const isDraw = inBranch ? state.branchEval.isDraw : curPos?.isDraw;
     const turn = inBranch ? state.branchEval.turn : curPos?.turn;
 
+    const curMove = state.ply > 0 ? state.analysis.moves[state.ply - 1] : null;
+    const showSfPv = !inBranch && curMove && BAD_MOVE_CLASSES.has(curMove.classification?.key) && curMove.pvSan?.length > 1;
     $('inlineExploreTitle').classList.toggle('hidden', inBranch);
-    $('inlineBranchLine').classList.toggle('hidden', !inBranch);
+    $('inlineBranchLine').classList.toggle('hidden', !(inBranch || showSfPv));
     $('inlineBranchActions').classList.toggle('hidden', !inBranch);
     if (inBranch) {
       $('inlineBranchLine').textContent = state.branchMoves.join(' ');
+      $('inlineBranchLine').title = '';
       $('mStripSan').textContent = 'Branch';
       $('mStripBest').innerHTML = state.branchEval.bestMove ? `· Best: <b>${state.branchEval.bestMove.san}</b>` : '';
       $('mStripEvalPill').textContent = state.branchEval.evalText;
       $('mStripEvalPill').className = `eval-pill ${state.branchEval.whiteWinPct < 45 ? 'dark' : ''}`;
+    } else if (showSfPv) {
+      $('inlineExploreTitle').textContent = 'SF19 best';
+      $('inlineBranchLine').textContent = curMove.pvSan.slice(0, 5).join(' ');
+      $('inlineBranchLine').title = `Stockfish 19 line: ${curMove.pvSan.join(' ')}`;
     } else {
-      $('inlineExploreTitle').textContent = isMate ? 'Checkmate' : isDraw ? 'Draw' : `Explore · ${turn === 'w' ? 'White' : 'Black'} top moves`;
+      const sfTag = state.analysis.sfRefined ? ' · SF19' : '';
+      $('inlineExploreTitle').textContent = isMate ? 'Checkmate' : isDraw ? 'Draw' : `Explore${sfTag} · ${turn === 'w' ? 'White' : 'Black'}`;
     }
 
     if (!topMoves.length) {
@@ -363,6 +374,15 @@ export function initReview(ctx) {
     if (tp) {
       $('turningPointText').innerHTML = `Turning point: <b>${tp.moveNumber}${tp.side === 'w' ? '.' : '...'} ${tp.san}</b> (−${tp.winDrop.toFixed(0)}%)`;
       $('turningPointBtn').onclick = () => { state.analyseSub = 'step'; syncViews(); selectPly(tp.ply); };
+    }
+
+    const focusSide = focusLow && meta.white.toLowerCase() === focusLow ? 'w'
+      : (focusLow && meta.black.toLowerCase() === focusLow ? 'b' : null);
+    const pzItems = extractPuzzlesFromAnalysis(state.analysis, { side: focusSide, maxPerGame: 8 });
+    $('summaryPuzzlesBtn').classList.toggle('hidden', !pzItems.length);
+    if (pzItems.length) {
+      $('summaryPuzzlesText').innerHTML = `Practice <b>${pzItems.length} mistake${pzItems.length > 1 ? 's' : ''}</b> from this game`;
+      $('summaryPuzzlesBtn').onclick = () => getPuzzles().startFromCurrentAnalysis();
     }
 
     $('breakdownList').innerHTML = CLASSIFICATION_ORDER.map((k) => {
@@ -493,9 +513,36 @@ export function initReview(ctx) {
     }
   }
 
+  // Silent Pass 2: Stockfish 19 Lite WASM refinement in background Web Worker (~0.8-1.2s)
+  async function scheduleStockfishPass2(analysis, cacheKey) {
+    if (!analysis || analysis.sfRefined) return;
+    const myToken = ++sfPassToken;
+    try {
+      const refined = await refineAnalysisWithStockfish(analysis, {
+        nodes: 18000,
+        shouldAbort: () => sfPassToken !== myToken || state.analysis !== analysis,
+      });
+      if (!refined || sfPassToken !== myToken || state.analysis !== analysis) return;
+      if (cacheKey) {
+        saveCachedAnalysis(cacheKey, refined, { opened: true })
+          .then(() => getInsights().rerenderVisibleGamesList())
+          .catch(() => {});
+      }
+      renderSummary();
+      renderMoveList();
+      renderCharts();
+      if (state.analyseSub === 'step' && !state.branchMoves.length) {
+        selectPly(state.ply, { silent: true });
+      } else if (state.analyseSub === 'summary') {
+        renderBoardAndBars();
+      }
+    } catch (_) {}
+  }
+
   // Unified presentation helper (replaces duplicate cached/fresh/openCachedReview branches!)
   async function presentAnalysis(analysis, { focusUser = '', autoFlip = true, jumpPly = null, exploreFen = null, gameRef = null, cacheKey = null, avatars = null } = {}) {
     cancelBgAccuracyQueue();
+    sfPassToken++;
     state.mode = 'analyse';
     state.activeGameRef = gameRef || { type: 'pgn' };
     if (avatars !== undefined) state.gameAvatars = avatars;
@@ -513,6 +560,7 @@ export function initReview(ctx) {
     } else {
       state.ply = 0; state.analyseSub = 'summary'; syncViews();
     }
+    if (!analysis.sfRefined) scheduleStockfishPass2(analysis, cacheKey);
   }
 
   async function reviewPgn(pgnText, { focusUser = state.focusUsername, jumpPly = null, autoFlip = true, gameRef = null, exploreFen = null, avatars = null } = {}) {
@@ -534,7 +582,7 @@ export function initReview(ctx) {
       const avgElo = Math.max(600, Math.min(2600, Math.round((wElo + bElo) / 2)));
       const analysis = await analyzeGame(session, pgnText, avgElo);
       if (cacheKey) saveCachedAnalysis(cacheKey, analysis, { opened: true }).then(() => getInsights().rerenderVisibleGamesList()).catch(() => {});
-      await presentAnalysis(analysis, { focusUser, autoFlip, jumpPly, exploreFen, gameRef: state.activeGameRef, avatars });
+      await presentAnalysis(analysis, { focusUser, autoFlip, jumpPly, exploreFen, gameRef: state.activeGameRef, cacheKey, avatars });
     } catch (err) {
       showToast(err.message, '#fa412d'); state.analyseSub = 'picker'; syncViews();
     }
