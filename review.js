@@ -31,12 +31,7 @@ export function initReview(ctx) {
 
   function stopAutoPlay() {
     stopKeyStepAnim();
-    if (state.autoPlayTimer) {
-      clearInterval(state.autoPlayTimer);
-      state.autoPlayTimer = null;
-      $('navPlay').innerHTML = ICON_AUTOPLAY;
-      $('navPlay').classList.remove('active-toggle');
-    }
+    if (state.autoPlayTimer) { clearInterval(state.autoPlayTimer); state.autoPlayTimer = null; }
   }
 
   function renderAnalysisPlayerBars() {
@@ -286,11 +281,27 @@ export function initReview(ctx) {
     }));
   }
 
-  // --- Scrubbable Eval Chart (single unified SVG; drag far left -> Summary!) ---
+  // --- Scrubbable Eval Chart (static SVG body + direct cursor move; drag far left -> Summary!) ---
+  let lastChartAnalysis = null;
+  let lastChartSfState = false;
+  let chartCursorEl = null;
+
   function renderCharts() {
     if (!state.analysis) return;
     const vals = state.analysis.whiteWinPct, n = vals.length, w = 360, h = 62;
-    const xOf = (i) => (n <= 1 ? 0 : (i / (n - 1)) * w), yOf = (p) => h - (p / 100) * h;
+    const xOf = (i) => (n <= 1 ? 0 : (i / (n - 1)) * w);
+    const cx = xOf(state.ply).toFixed(1);
+    const sfFlag = Boolean(state.analysis.sfRefined);
+
+    if (lastChartAnalysis === state.analysis && lastChartSfState === sfFlag && chartCursorEl && chartCursorEl.isConnected) {
+      chartCursorEl.setAttribute('x1', cx);
+      chartCursorEl.setAttribute('x2', cx);
+      return;
+    }
+
+    lastChartAnalysis = state.analysis;
+    lastChartSfState = sfFlag;
+    const yOf = (p) => h - (p / 100) * h;
     let pts = '', dots = '';
     for (let i = 0; i < n; i++) pts += `${xOf(i).toFixed(1)},${yOf(vals[i]).toFixed(1)} `;
     for (const m of state.analysis.moves) {
@@ -298,16 +309,16 @@ export function initReview(ctx) {
         dots += `<circle cx="${xOf(m.ply).toFixed(1)}" cy="${yOf(m.whiteWinAfter).toFixed(1)}" r="3.1" fill="${m.classification.bg}" stroke="#201e1b" stroke-width="1"/>`;
       }
     }
-    const cx = xOf(state.ply).toFixed(1);
-    $('evalChart').innerHTML = `<rect width="${w}" height="${h}" fill="#45423e"/><polygon points="0,${h} ${pts} ${w},${h}" fill="#f5f5f5"/><line x1="0" y1="${h / 2}" x2="${w}" y2="${h / 2}" stroke="rgba(128,128,128,0.35)" stroke-dasharray="3 3"/>${dots}<line x1="${cx}" y1="0" x2="${cx}" y2="${h}" stroke="#ffa459" stroke-width="2.4"/>`;
+    $('evalChart').innerHTML = `<rect width="${w}" height="${h}" fill="#45423e"/><polygon points="0,${h} ${pts} ${w},${h}" fill="#f5f5f5"/><line x1="0" y1="${h / 2}" x2="${w}" y2="${h / 2}" stroke="rgba(128,128,128,0.35)" stroke-dasharray="3 3"/>${dots}<line id="evalChartCursor" x1="${cx}" y1="0" x2="${cx}" y2="${h}" stroke="#ffa459" stroke-width="2.4"/>`;
+    chartCursorEl = $('evalChartCursor');
   }
 
   (() => {
     const wrapEl = $('chartWrap');
-    let dragging = false, lastPly = -1, rafId = 0, pendingX = 0;
+    let dragging = false, lastPly = -1, rafId = 0, pendingX = 0, dragRect = null;
     const apply = (x) => {
       if (!state.analysis) return;
-      const r = wrapEl.getBoundingClientRect();
+      const r = dragRect || wrapEl.getBoundingClientRect();
       if (r.width <= 0) return;
       const frac = Math.max(0, Math.min(1, (x - r.left) / r.width));
       const p = frac <= 0.025 ? 0 : Math.round(frac * state.analysis.moves.length);
@@ -318,11 +329,12 @@ export function initReview(ctx) {
         return;
       }
       if (state.analyseSub !== 'step') { state.mode = 'analyse'; state.analyseSub = 'step'; syncViews(); }
-      selectPly(p, { silent: true });
+      selectPly(p, { silent: true, scrubbing: dragging });
     };
     wrapEl.addEventListener('pointerdown', (e) => {
       if (!state.analysis) return;
       e.preventDefault(); stopAutoPlay(); dragging = true; lastPly = -1;
+      dragRect = wrapEl.getBoundingClientRect();
       try { wrapEl.setPointerCapture(e.pointerId); } catch (_) {}
       apply(e.clientX);
     });
@@ -334,7 +346,9 @@ export function initReview(ctx) {
     const end = (e) => {
       if (!dragging) return;
       if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
-      apply(e.clientX); dragging = false;
+      dragging = false;
+      apply(e.clientX); dragRect = null;
+      if (state.analyseSub === 'step' && state.ply > 0) selectPly(state.ply, { silent: true, scrubbing: false });
       try { wrapEl.releasePointerCapture(e.pointerId); } catch (_) {}
     };
     wrapEl.addEventListener('pointerup', end);
@@ -421,11 +435,28 @@ export function initReview(ctx) {
     }
     $('moveList').innerHTML = html;
     $('mTickerScroll').innerHTML = tkHtml;
-    $('moveList').querySelectorAll('.mv-cell').forEach((c) => c.addEventListener('click', () => selectPly(Number(c.dataset.ply))));
-    $('mTickerScroll').querySelectorAll('.m-tk-mv').forEach((c) => c.addEventListener('click', () => selectPly(Number(c.dataset.ply))));
+    moveCellByPly.clear();
+    tickerCellByPly.clear();
+    activeMoveCell = null;
+    activeTickerCell = null;
+    $('moveList').querySelectorAll('.mv-cell').forEach((c) => {
+      const p = Number(c.dataset.ply);
+      moveCellByPly.set(p, c);
+      c.addEventListener('click', () => selectPly(p));
+    });
+    $('mTickerScroll').querySelectorAll('.m-tk-mv').forEach((c) => {
+      const p = Number(c.dataset.ply);
+      tickerCellByPly.set(p, c);
+      c.addEventListener('click', () => selectPly(p));
+    });
   }
 
-  function selectPly(ply, { silent = false } = {}) {
+  const moveCellByPly = new Map();
+  const tickerCellByPly = new Map();
+  let activeMoveCell = null;
+  let activeTickerCell = null;
+
+  function selectPly(ply, { silent = false, scrubbing = false } = {}) {
     if (!state.analysis) return;
     resetInlineBranch(false);
     const total = state.analysis.moves.length, prevPly = state.ply;
@@ -449,23 +480,34 @@ export function initReview(ctx) {
       $(eId).textContent = m.evalText; $(eId).className = evalCls;
     }
     $('mStripCounter').textContent = `${state.ply}/${total}`;
-    $('mTickerNext').disabled = isEnd; $('navNext').disabled = isEnd; $('navLast').disabled = isEnd;
+    $('mTickerNext').disabled = isEnd;
     $('mNextBtn').textContent = isEnd ? (resTag ? `Summary (${resTag})` : 'Summary') : 'Next';
     $('mNextBtn').classList.toggle('green', !isEnd);
-    $('desktopNextKeyBtn').textContent = isEnd ? 'Summary' : 'Next';
 
-    $('moveList').querySelectorAll('.mv-cell').forEach((c) => {
-      const act = Number(c.dataset.ply) === state.ply;
-      c.classList.toggle('active', act);
-      if (act) c.scrollIntoView({ block: 'nearest' });
-    });
-    const tk = $('mTickerScroll');
-    tk.querySelectorAll('.m-tk-mv').forEach((c) => {
-      const act = Number(c.dataset.ply) === state.ply;
-      c.classList.toggle('active', act);
-      if (act) tk.scrollLeft = isEnd ? tk.scrollWidth - tk.clientWidth : Math.max(0, c.offsetLeft - (tk.clientWidth - c.offsetWidth) / 2);
-    });
-    renderInlineExplore(); renderBoardAndBars(); renderCharts(); syncUrl();
+    const nextMoveCell = moveCellByPly.get(state.ply) || null;
+    if (activeMoveCell !== nextMoveCell) {
+      if (activeMoveCell) activeMoveCell.classList.remove('active');
+      if (nextMoveCell) nextMoveCell.classList.add('active');
+      activeMoveCell = nextMoveCell;
+    }
+    const nextTkCell = tickerCellByPly.get(state.ply) || null;
+    if (activeTickerCell !== nextTkCell) {
+      if (activeTickerCell) activeTickerCell.classList.remove('active');
+      if (nextTkCell) nextTkCell.classList.add('active');
+      activeTickerCell = nextTkCell;
+    }
+
+    renderBoardAndBars();
+    renderCharts();
+    if (!scrubbing) {
+      renderInlineExplore();
+      if (activeMoveCell && activeMoveCell.offsetParent !== null) activeMoveCell.scrollIntoView({ block: 'nearest' });
+      if (activeTickerCell) {
+        const tk = $('mTickerScroll');
+        tk.scrollLeft = isEnd ? tk.scrollWidth - tk.clientWidth : Math.max(0, activeTickerCell.offsetLeft - (tk.clientWidth - activeTickerCell.offsetWidth) / 2);
+      }
+      syncUrl();
+    }
   }
 
   function findKeyPly(fromPly, dir) {
@@ -598,21 +640,8 @@ export function initReview(ctx) {
   $('branchResetBtn').addEventListener('click', () => { resetInlineBranch(false); selectPly(state.ply); });
   $('mPrevBtn').addEventListener('click', () => animateToPly(keyStepTimer && keyStepTarget !== null ? keyStepTarget : findKeyPly(state.ply, -1)));
   $('mNextBtn').addEventListener('click', jumpToNextKey);
-  $('desktopNextKeyBtn').addEventListener('click', jumpToNextKey);
   $('mTickerNext').addEventListener('click', () => { stopKeyStepAnim(); selectPly(state.ply + 1); });
   $('mTickerPrev').addEventListener('click', () => { stopKeyStepAnim(); selectPly(state.ply - 1); });
-  $('navFirst').addEventListener('click', () => { stopAutoPlay(); selectPly(0); });
-  $('navPrev').addEventListener('click', () => { stopAutoPlay(); selectPly(state.ply - 1); });
-  $('navNext').addEventListener('click', () => { stopAutoPlay(); selectPly(state.ply + 1); });
-  $('navLast').addEventListener('click', () => { stopAutoPlay(); selectPly(state.analysis?.moves.length || 0); });
-  $('navPlay').addEventListener('click', () => {
-    if (state.autoPlayTimer) { stopAutoPlay(); return; }
-    $('navPlay').innerHTML = ICON_PAUSE; $('navPlay').classList.add('active-toggle');
-    state.autoPlayTimer = setInterval(() => {
-      if (!state.analysis || state.ply >= state.analysis.moves.length) stopAutoPlay();
-      else selectPly(state.ply + 1);
-    }, 900);
-  });
 
   return {
     reviewPgn, openCachedReview: presentAnalysis, openFenAnalysis,

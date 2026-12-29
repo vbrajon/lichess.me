@@ -453,25 +453,43 @@ export async function verifyPuzzleWithStockfish(puzzle, { nodes = 22000 } = {}) 
 }
 
 /**
- * Quick (~12ms) check for an alternative move on step 2/3 of a multi-move puzzle.
+ * Quick (~12ms) Stockfish 19 grading of ANY player attempt in a puzzle.
+ * Returns { grade: 'best'|'alt'|'close'|'mistake'|'blunder', winDrop, evalText, winW }.
  */
-export async function isAcceptableFollowUp(fen, moveUci, side, expectedBestUci) {
-  if (!fen || !moveUci) return false;
-  if (moveUci === expectedBestUci) return true;
+export async function evaluatePuzzleTry(fen, moveUci, side, expectedBestUci, expectedBestWinW = null) {
+  if (!fen || !moveUci) return { grade: 'mistake', winDrop: 15, evalText: '0.00', winW: 50 };
+  const sign = side === 'w' ? 1 : -1;
   try {
-    const sign = side === 'w' ? 1 : -1;
-    const cBest = new Chess(fen);
-    const mb = cBest.move({ from: expectedBestUci.slice(0, 2), to: expectedBestUci.slice(2, 4), promotion: expectedBestUci[4] || undefined });
     const cTry = new Chess(fen);
     const mt = cTry.move({ from: moveUci.slice(0, 2), to: moveUci.slice(2, 4), promotion: moveUci[4] || undefined });
-    if (!mb || !mt) return false;
-    if (cTry.isCheckmate()) return true;
-    const evBest = cBest.isCheckmate() ? (cBest.turn() === 'w' ? 0 : 100) : (await evalFenWithStockfish(cBest.fen(), { nodes: 10000 })).winW;
-    const evTry = (await evalFenWithStockfish(cTry.fen(), { nodes: 10000 })).winW;
-    const winBest = sign > 0 ? evBest : 100 - evBest;
-    const winTry = sign > 0 ? evTry : 100 - evTry;
-    return (winBest - winTry) <= 4.5;
+    if (!mt) return { grade: 'mistake', winDrop: 15, evalText: '0.00', winW: 50 };
+    if (moveUci === expectedBestUci || cTry.isCheckmate()) {
+      const wW = cTry.isCheckmate() ? (cTry.turn() === 'w' ? 0 : 100) : (expectedBestWinW ?? 50);
+      return { grade: 'best', winDrop: 0, evalText: cTry.isCheckmate() ? (side === 'w' ? '+M0' : '-M0') : '', winW: wW };
+    }
+
+    let bestWinW = expectedBestWinW;
+    if (bestWinW === null || bestWinW === undefined) {
+      const cBest = new Chess(fen);
+      const mb = expectedBestUci ? cBest.move({ from: expectedBestUci.slice(0, 2), to: expectedBestUci.slice(2, 4), promotion: expectedBestUci[4] || undefined }) : null;
+      if (mb && cBest.isCheckmate()) bestWinW = cBest.turn() === 'w' ? 0 : 100;
+      else if (mb) bestWinW = (await evalFenWithStockfish(cBest.fen(), { nodes: 10000 })).winW;
+      else bestWinW = (await evalFenWithStockfish(fen, { nodes: 10000 })).winW;
+    }
+
+    const evTry = cTry.isDraw()
+      ? { winW: 50, evalText: '0.00' }
+      : await evalFenWithStockfish(cTry.fen(), { nodes: 12000 });
+    const winBest = sign > 0 ? bestWinW : 100 - bestWinW;
+    const winTry = sign > 0 ? evTry.winW : 100 - evTry.winW;
+    const winDrop = Math.max(0, winBest - winTry);
+
+    const grade = winDrop <= 5.0 ? 'alt'
+      : winDrop <= 11.5 ? 'close'
+      : winDrop <= 18.5 ? 'mistake'
+      : 'blunder';
+    return { grade, winDrop: Math.round(winDrop), evalText: evTry.evalText, winW: evTry.winW };
   } catch {
-    return false;
+    return { grade: 'mistake', winDrop: 15, evalText: '0.00', winW: 50 };
   }
 }

@@ -2,10 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#1d1b18" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="lichess.me" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
@@ -250,10 +251,7 @@
       <div class="panel-body hidden" id="stepView">
         <div class="desktop-only-step" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
           <button class="btn subtle" id="backToSummaryBtn">← Summary</button>
-          <div style="display:flex;gap:6px;">
-            <button class="btn green sm" id="desktopNextKeyBtn">Next</button>
-            <button class="btn subtle" id="stepBackToListBtn">Games</button>
-          </div>
+          <button class="btn subtle" id="stepBackToListBtn">Games</button>
         </div>
         <div class="move-strip desktop-only-step">
           <div class="move-strip-left">
@@ -280,10 +278,6 @@
           </div>
           <div class="top3-grid" id="inlineTopMoves"></div>
         </div>
-        <div class="mobile-ticker-bar" style="gap:8px;">
-          <button class="btn" id="mPrevBtn">Prev</button>
-          <button class="btn green" id="mNextBtn">Next</button>
-        </div>
       </div>
 
       <!-- ANALYZE: FEN Explorer -->
@@ -296,10 +290,6 @@
         <div class="card">
           <div class="card-head"><span id="fenTurnLabel">White to move</span><small>Top moves</small></div>
           <div class="cand-list" id="fenCandList"></div>
-        </div>
-        <div style="display:flex;gap:7px;">
-          <button class="btn subtle" id="fenUndoBtn" style="flex:1;">← Undo</button>
-          <button class="btn subtle" id="fenCopyBtn" style="flex:1;">Copy FEN</button>
         </div>
       </div>
 
@@ -319,6 +309,7 @@
                 <span class="pz-clk" id="dPzClk"></span>
               </span>
             </div>
+            <div class="pz-ev-edge off" id="dPzEvEdge"><div class="pz-ev-edge-fill" id="dPzEvFill"></div></div>
           </div>
           <div class="pz-c-body" id="puzzleBanner">
             <div class="pz-kicker-row">
@@ -331,17 +322,6 @@
             </div>
             <div class="pz-ticker" id="puzzleTicker"></div>
             <div class="pz-vs-line trunc" id="puzzlePromptSub"></div>
-          </div>
-          <div class="puzzle-actions" id="puzzleAskActions">
-            <button class="btn subtle pz-icon-btn" id="puzzleHintBtn" title="Hint (H)">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
-            </button>
-            <button class="btn subtle" id="puzzleRevealBtn" style="flex:1;">Solution</button>
-            <button class="btn pz-ghost-btn" id="puzzleSkipBtn">Skip →</button>
-          </div>
-          <div class="puzzle-actions hidden" id="puzzleSolvedActions">
-            <button class="btn subtle" id="puzzleOpenGameBtn" style="flex:1;">Open game</button>
-            <button class="btn green" id="puzzleNextBtn" style="flex:1.4;">Next →</button>
           </div>
         </div>
         <div id="puzzleDoneWrap" class="card hidden" style="align-items:center;text-align:center;padding:20px 14px;gap:10px;">
@@ -470,11 +450,6 @@
               </div>
             </div>
           </div>
-
-          <div style="display:flex;flex-direction:column;gap:8px;padding-top:6px;">
-            <button class="btn green hero" id="mainPlayBtn">Play Bot · 1400</button>
-            <div class="seek-status-line" id="seekStatus"></div>
-          </div>
         </div>
 
         <div id="playActiveGame" class="hidden" style="display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;">
@@ -503,15 +478,44 @@
         </div>
       </div>
 
-      <!-- Footers -->
+      <!-- Always-Pinned Footers (never scrolled off-screen!) -->
+      <div class="panel-footer" id="playLobbyFooter">
+        <div class="seek-status-line" id="seekStatus"></div>
+        <button class="btn green hero" id="mainPlayBtn">Play Bot · 1400</button>
+      </div>
       <div class="panel-footer hidden" id="summaryFooter"><button class="btn green lg" id="startReviewBtn">Start Review</button></div>
       <div class="panel-footer hidden" id="stepFooter">
-        <div class="transport">
-          <button class="btn" id="navFirst" title="Back to Summary"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="5" width="2.5" height="14" rx="1"/><path d="M18.5 5.5L9.5 12l9 6.5V5.5z"/></svg></button>
-          <button class="btn" id="navPrev" title="Previous move (←)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-          <button class="btn" id="navPlay" title="Auto-play (Space)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5.5 3.5L10 15.5V8.5z" fill="currentColor" stroke="none"/></svg></button>
-          <button class="btn" id="navNext" title="Next move (→)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
-          <button class="btn" id="navLast" title="Last move"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M5.5 5.5L14.5 12l-9 6.5V5.5z"/><rect x="17.5" y="5" width="2.5" height="14" rx="1"/></svg></button>
+        <div class="step-nav-row">
+          <button class="btn" id="mPrevBtn">Prev</button>
+          <button class="btn green" id="mNextBtn">Next</button>
+        </div>
+      </div>
+      <div class="panel-footer hidden" id="puzzleFooter">
+        <div class="puzzle-actions" id="puzzleAskActions">
+          <button class="btn subtle pz-icon-btn" id="puzzleHintBtn" title="Hint (H)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
+          </button>
+          <button class="btn subtle pz-icon-btn" id="puzzleExploreAskBtn" title="Explore position">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+          </button>
+          <button class="btn subtle" id="puzzleRevealBtn" style="flex:1;">Solution</button>
+          <button class="btn pz-ghost-btn" id="puzzleSkipBtn">Skip →</button>
+        </div>
+        <div class="puzzle-actions hidden" id="puzzleSolvedActions">
+          <button class="btn subtle" id="puzzleExploreBtn" style="flex:1;">Explore</button>
+          <button class="btn subtle" id="puzzleOpenGameBtn">Game</button>
+          <button class="btn green" id="puzzleNextBtn" style="flex:1.3;">Next →</button>
+        </div>
+        <div class="puzzle-actions hidden" id="puzzleExploreActions">
+          <button class="btn subtle" id="puzzleExpUndoBtn" style="flex:1;">← Undo</button>
+          <button class="btn subtle" id="puzzleExpRedoBtn" style="flex:1;">↺ Redo</button>
+          <button class="btn green" id="puzzleExpNextBtn" style="flex:1.2;">Next →</button>
+        </div>
+      </div>
+      <div class="panel-footer hidden" id="fenFooter">
+        <div style="display:flex;gap:8px;">
+          <button class="btn subtle" id="fenUndoBtn" style="flex:1;">← Undo</button>
+          <button class="btn subtle" id="fenCopyBtn" style="flex:1;">Copy FEN</button>
         </div>
       </div>
       <div class="panel-footer hidden" id="playFooter">

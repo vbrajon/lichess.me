@@ -9,6 +9,7 @@ import {
 import {
   CLOCK_ICON_SVG, playChessSound, soundForSan, computeCapturedFromFen,
   renderCapturedHtml, applyPlayerBars, renderBoard, openPromoPicker,
+  formatClockSec, computeIdealMoveSec, paceLevel,
 } from '/board.js';
 
 const BOT_GAMES_KEY = 'lichess_me_bot_games_v1';
@@ -188,35 +189,84 @@ export function initPlay(ctx) {
     state.liveGame.clockTimer = null;
   }
 
-  function setClockEl(el, text, cls, withIcon = false) {
+  function setClockEl(el, text, cls, withIcon = false, pacePct = 0) {
     if (!el) return;
-    el.className = cls;
-    if (withIcon) el.innerHTML = `${CLOCK_ICON_SVG}<span>${text}</span>`;
-    else el.textContent = text;
+    const key = `${cls}|${text}|${withIcon ? 1 : 0}`;
+    if (el._clkKey !== key) {
+      el._clkKey = key;
+      el.className = cls;
+      if (withIcon) el.innerHTML = `${CLOCK_ICON_SVG}<span>${text}</span>`;
+      else el.textContent = text;
+    }
+    const pctRounded = pacePct > 0 ? Math.min(100, Math.round(pacePct)) : 0;
+    if (el._clkPct !== pctRounded) {
+      el._clkPct = pctRounded;
+      el.style.setProperty('--pace-pct', pctRounded ? `${pctRounded}%` : '0%');
+    }
   }
 
   function renderLiveClocksOnly() {
     const lg = state.liveGame;
     if (!lg || state.mode !== 'play') return;
+    const turn = lg.chess.turn();
+    const myTurn = lg.status === 'started' && turn === lg.myColor;
+
     if (lg.isLocalBot) {
-      const topVal = lg.status === 'started' ? '—' : (lg.winner === (state.flipped ? 'white' : 'black') ? '1' : lg.winner ? '0' : '½');
-      const botVal = lg.status === 'started' ? '—' : (lg.winner === (state.flipped ? 'black' : 'white') ? '1' : lg.winner ? '0' : '½');
-      for (const id of ['topResult', 'mTopResult']) setClockEl($(id), topVal, 'result-pill');
-      for (const id of ['bottomResult', 'mBotResult']) setClockEl($(id), botVal, 'result-pill');
+      if (lg.status !== 'started') {
+        const topVal = lg.winner === (state.flipped ? 'white' : 'black') ? '1' : lg.winner ? '0' : '½';
+        const botVal = lg.winner === (state.flipped ? 'black' : 'white') ? '1' : lg.winner ? '0' : '½';
+        for (const id of ['topResult', 'mTopResult']) setClockEl($(id), topVal, 'result-pill');
+        for (const id of ['bottomResult', 'mBotResult']) setClockEl($(id), botVal, 'result-pill');
+        return;
+      }
+      const thinkSec = Math.max(0, (performance.now() - (lg.turnStartedAt || lg.lastSyncAt)) / 1000);
+      const idealSec = computeIdealMoveSec({ timeClass: '' });
+      const pace = paceLevel(thinkSec, idealSec);
+      const pacePct = myTurn ? (thinkSec / idealSec) * 100 : 0;
+      const rem = idealSec - thinkSec;
+      const myClkTxt = rem >= 0 ? formatClockSec(Math.ceil(rem)) : `+${formatClockSec(Math.floor(-rem))}`;
+      const myCls = `result-pill clock${myTurn ? ` active pace-${pace}` : ''}`;
+      const myOnTop = (state.flipped && lg.myColor === 'w') || (!state.flipped && lg.myColor === 'b');
+      for (const id of ['topResult', 'mTopResult']) {
+        if (myOnTop) setClockEl($(id), myClkTxt, myCls, myTurn, pacePct);
+        else setClockEl($(id), '—', 'result-pill');
+      }
+      for (const id of ['bottomResult', 'mBotResult']) {
+        if (!myOnTop) setClockEl($(id), myClkTxt, myCls, myTurn, pacePct);
+        else setClockEl($(id), '—', 'result-pill');
+      }
       return;
     }
-    const elapsed = lg.status === 'started' && lg.movesUci.length >= 2 ? (performance.now() - lg.lastSyncAt) : 0;
-    const turn = lg.chess.turn();
+
+    const clocksRunning = lg.status === 'started' && lg.movesUci.length >= 2;
+    const elapsed = clocksRunning ? (performance.now() - lg.lastSyncAt) : 0;
     const wMs = turn === 'w' ? Math.max(0, lg.wtime - elapsed) : lg.wtime;
     const bMs = turn === 'b' ? Math.max(0, lg.btime - elapsed) : lg.btime;
     const topW = state.flipped;
     const topMs = topW ? wMs : bMs, botMs = topW ? bMs : wMs;
     const topAct = lg.status === 'started' && (topW ? turn === 'w' : turn === 'b');
     const botAct = lg.status === 'started' && (topW ? turn === 'b' : turn === 'w');
-    const topCls = `result-pill clock${topAct ? ' active' : ''}${topAct && topMs < 20000 ? ' low' : ''}`;
-    const botCls = `result-pill clock${botAct ? ' active' : ''}${botAct && botMs < 20000 ? ' low' : ''}`;
-    for (const id of ['topResult', 'mTopResult']) setClockEl($(id), formatClock(topMs), topCls, topAct);
-    for (const id of ['bottomResult', 'mBotResult']) setClockEl($(id), formatClock(botMs), botCls, botAct);
+    const topIsMe = topW ? lg.myColor === 'w' : lg.myColor === 'b';
+    const botIsMe = !topIsMe;
+
+    let paceCls = '', pacePct = 0;
+    if (myTurn && clocksRunning) {
+      const thinkSec = Math.max(0, elapsed / 1000);
+      const myStartMs = lg.myColor === 'w' ? lg.wtime : lg.btime;
+      const myIncMs = lg.myColor === 'w' ? (lg.winc || 0) : (lg.binc || 0);
+      const moveNum = Math.floor(lg.movesUci.length / 2) + 1;
+      const idealSec = computeIdealMoveSec({ remSec: myStartMs / 1000, incSec: myIncMs / 1000, moveNumber: moveNum });
+      const pace = paceLevel(thinkSec, idealSec);
+      paceCls = ` pace-${pace}`;
+      pacePct = (thinkSec / idealSec) * 100;
+    }
+
+    const topLow = topAct && topMs < 20000;
+    const botLow = botAct && botMs < 20000;
+    const topCls = `result-pill clock${topAct ? ' active' : ''}${topAct && topIsMe && !topLow ? paceCls : ''}${topLow ? ' low' : ''}`;
+    const botCls = `result-pill clock${botAct ? ' active' : ''}${botAct && botIsMe && !botLow ? paceCls : ''}${botLow ? ' low' : ''}`;
+    for (const id of ['topResult', 'mTopResult']) setClockEl($(id), formatClock(topMs), topCls, topAct, topAct && topIsMe && !topLow ? pacePct : 0);
+    for (const id of ['bottomResult', 'mBotResult']) setClockEl($(id), formatClock(botMs), botCls, botAct, botAct && botIsMe && !botLow ? pacePct : 0);
   }
 
   function renderPlayBoardAndBars() {
@@ -232,7 +282,7 @@ export function initPlay(ctx) {
     }, { syncMobile: true });
     renderLiveClocksOnly();
 
-    const chess = lg.chess, myTurn = lg.status === 'started' && chess.turn() === lg.myColor;
+    const chess = lg.chess, myTurn = lg.status === 'started' && !lg.isAutoPlay && chess.turn() === lg.myColor;
     const lastUci = lg.movesUci[lg.movesUci.length - 1] || '';
     renderBoard($, state, {
       fen: chess.fen(),
@@ -245,12 +295,16 @@ export function initPlay(ctx) {
 
     $('liveTurnBanner').classList.toggle('my-turn', myTurn);
     $('liveTurnText').textContent = lg.status === 'started'
-      ? (myTurn ? 'Your turn' : `${lg.myColor === 'w' ? lg.black.name : lg.white.name} thinking...`)
+      ? (lg.isAutoPlay
+        ? `${lg.autoPaused ? 'Paused' : 'Auto-play'} · ${chess.turn() === 'w' ? lg.white.name : lg.black.name} (${lg.movesUci.length})`
+        : (myTurn ? 'Your turn' : `${lg.myColor === 'w' ? lg.black.name : lg.white.name} thinking...`))
       : `Game over (${lg.status})`;
     $('liveLichessLink').classList.toggle('hidden', Boolean(lg.isLocalBot));
     if (!lg.isLocalBot) $('liveLichessLink').href = `https://lichess.org/${lg.id}`;
-    $('liveDrawAbortBtn').textContent = lg.isLocalBot ? '← Takeback' : (lg.movesUci.length < 2 ? 'Abort' : '½ Draw');
-    $('liveResignBtn').textContent = lg.resignConfirm ? 'Confirm resign?' : 'Resign';
+    $('liveDrawAbortBtn').textContent = lg.isAutoPlay
+      ? (lg.autoPaused ? '▶ Resume' : '⏸ Pause')
+      : (lg.isLocalBot ? '← Takeback' : (lg.movesUci.length < 2 ? 'Abort' : '½ Draw'));
+    $('liveResignBtn').textContent = lg.isAutoPlay ? 'Stop' : (lg.resignConfirm ? 'Confirm resign?' : 'Resign');
 
     const hist = chess.history();
     let mvHtml = '', tkHtml = '';
@@ -279,6 +333,7 @@ export function initPlay(ctx) {
   function finishLocalBotGame(status, winner = null) {
     const lg = state.liveGame;
     if (!lg || !lg.isLocalBot) return;
+    if (lg.clockTimer) { clearInterval(lg.clockTimer); lg.clockTimer = null; }
     lg.status = status; lg.winner = winner; lg.resignConfirm = false;
     if (lg.movesUci.length > 0) {
       const resTag = winner === 'white' ? '1-0' : winner === 'black' ? '0-1' : '1/2-1/2';
@@ -309,19 +364,51 @@ export function initPlay(ctx) {
 
   async function triggerLocalBotReply() {
     const lg = state.liveGame;
-    if (!lg?.isLocalBot || lg.status !== 'started' || lg.chess.turn() === lg.myColor) return;
+    if (!lg?.isLocalBot || lg.status !== 'started') return;
+    if (!lg.isAutoPlay && lg.chess.turn() === lg.myColor) return;
+    if (lg.isAutoPlay && lg.autoPaused) return;
     const runId = lg.id, t0 = performance.now();
     try {
       const session = await ensureSession();
       const move = await pickBotMove(session, lg.chess.fen(), lg.botElo);
-      const waitMs = Math.max(0, 260 - (performance.now() - t0));
+      const minDelay = lg.isAutoPlay ? (lg.autoDelayMs ?? 240) : 260;
+      const waitMs = Math.max(0, minDelay - (performance.now() - t0));
       if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
-      if (state.liveGame?.id !== runId || state.liveGame.status !== 'started') return;
+      if (state.liveGame?.id !== runId || state.liveGame.status !== 'started' || state.liveGame.autoPaused) return;
       if (!move) { checkLocalBotGameOver(); return; }
       const botMv = lg.chess.move({ from: move.from, to: move.to, promotion: move.promotion || undefined });
       lg.movesUci.push(move.uci);
-      if (!checkLocalBotGameOver()) { playChessSound(state, soundForSan(botMv?.san)); renderPlayBoardAndBars(); }
+      lg.turnStartedAt = performance.now();
+      if (lg.isAutoPlay && lg.maxPlies && lg.movesUci.length >= lg.maxPlies) {
+        finishLocalBotGame('complete', null);
+        return;
+      }
+      if (!checkLocalBotGameOver()) {
+        playChessSound(state, soundForSan(botMv?.san));
+        renderPlayBoardAndBars();
+        if (lg.isAutoPlay) triggerLocalBotReply();
+      }
     } catch (err) { showToast(err.message, '#fa412d'); }
+  }
+
+  async function startAutoPlayGame({ elo = 1400, delayMs = 240, maxPlies = 0 } = {}) {
+    if (state.cancelSeek) { state.cancelSeek(); state.cancelSeek = null; syncPlayPresetUI(); $('seekStatus').textContent = ''; }
+    stopLiveGameResources(); closeAllSheets();
+    const botElo = Math.max(600, Math.min(2600, Number(elo) || 1400));
+    state.liveGame = {
+      id: `auto-${Date.now()}`, isLocalBot: true, isAutoPlay: true, autoPaused: false,
+      autoDelayMs: Math.max(0, Number(delayMs) || 0), maxPlies: Math.max(0, Number(maxPlies) || 0),
+      botElo, myColor: 'w',
+      white: { name: `Maia ${botElo} W`, rating: botElo },
+      black: { name: `Maia ${botElo} B`, rating: botElo },
+      chess: new Chess(), movesUci: [], wtime: 0, btime: 0, winc: 0, binc: 0,
+      lastSyncAt: performance.now(), turnStartedAt: performance.now(),
+      status: 'started', winner: null, selectedSq: null, stopStream: null, clockTimer: null, resignConfirm: false,
+    };
+    state.flipped = false;
+    enterLiveScreen();
+    state.liveGame.clockTimer = setInterval(renderLiveClocksOnly, 200);
+    await triggerLocalBotReply();
   }
 
   function enterLiveScreen() {
@@ -343,11 +430,13 @@ export function initPlay(ctx) {
       id: `bot-${Date.now()}`, isLocalBot: true, botElo, myColor,
       white: myColor === 'w' ? { name: myName, rating: 0 } : { name: botName, rating: botElo },
       black: myColor === 'b' ? { name: myName, rating: 0 } : { name: botName, rating: botElo },
-      chess: new Chess(), movesUci: [], wtime: 0, btime: 0, lastSyncAt: performance.now(),
+      chess: new Chess(), movesUci: [], wtime: 0, btime: 0, winc: 0, binc: 0,
+      lastSyncAt: performance.now(), turnStartedAt: performance.now(),
       status: 'started', winner: null, selectedSq: null, stopStream: null, clockTimer: null, resignConfirm: false,
     };
     state.flipped = myColor === 'b';
     enterLiveScreen();
+    state.liveGame.clockTimer = setInterval(renderLiveClocksOnly, 200);
     if (myColor === 'b') await triggerLocalBotReply();
     else ensureSession().catch(() => {});
   }
@@ -358,7 +447,7 @@ export function initPlay(ctx) {
     const uci = from + to + promotion;
     try {
       const mv = lg.chess.move({ from, to, promotion: promotion || undefined });
-      lg.movesUci.push(uci); lg.selectedSq = null;
+      lg.movesUci.push(uci); lg.selectedSq = null; lg.turnStartedAt = performance.now();
       playChessSound(state, soundForSan(mv?.san));
       renderPlayBoardAndBars();
     } catch { return; }
@@ -404,6 +493,8 @@ export function initPlay(ctx) {
     if (ucis.length > prevLen && prevLen > 0) playChessSound(state, soundForSan(lastSan));
     const wasStarted = lg.status === 'started';
     lg.wtime = st.wtime ?? lg.wtime; lg.btime = st.btime ?? lg.btime;
+    if (st.winc !== undefined) lg.winc = st.winc;
+    if (st.binc !== undefined) lg.binc = st.binc;
     lg.lastSyncAt = performance.now(); lg.status = st.status || 'started'; lg.winner = st.winner || null; lg.resignConfirm = false;
     if (lg.status !== 'started') {
       if (wasStarted) playChessSound(state, 'end');
@@ -420,7 +511,7 @@ export function initPlay(ctx) {
     const myId = (state.lichessAuth.user?.id || state.lichessAuth.user?.username || '').toLowerCase();
     state.liveGame = {
       id: gameId, myColor: 'w', white: { name: 'White', rating: 0 }, black: { name: 'Black', rating: 0 },
-      chess: new Chess(), movesUci: [], wtime: 300000, btime: 300000, lastSyncAt: performance.now(),
+      chess: new Chess(), movesUci: [], wtime: 300000, btime: 300000, winc: 0, binc: 0, lastSyncAt: performance.now(),
       status: 'started', winner: null, selectedSq: null, stopStream: null, clockTimer: null, resignConfirm: false,
     };
     enterLiveScreen();
@@ -431,6 +522,7 @@ export function initPlay(ctx) {
         if (!lg || lg.id !== gameId) return;
         lg.white = { name: full.white?.name || (full.white?.aiLevel ? `Stockfish Lv.${full.white.aiLevel}` : 'White'), rating: full.white?.rating || 0, id: (full.white?.id || '').toLowerCase() };
         lg.black = { name: full.black?.name || (full.black?.aiLevel ? `Stockfish Lv.${full.black.aiLevel}` : 'Black'), rating: full.black?.rating || 0, id: (full.black?.id || '').toLowerCase() };
+        if (full.clock?.increment !== undefined) { lg.winc = full.clock.increment; lg.binc = full.clock.increment; }
         lg.myColor = lg.black.id === myId ? 'b' : 'w';
         state.flipped = lg.myColor === 'b';
         syncLiveGameState(full.state || {});
@@ -585,11 +677,18 @@ export function initPlay(ctx) {
   $('liveDrawAbortBtn').addEventListener('click', async () => {
     const lg = state.liveGame;
     if (!lg) return;
+    if (lg.isAutoPlay) {
+      if (lg.status !== 'started') return;
+      lg.autoPaused = !lg.autoPaused;
+      renderPlayBoardAndBars();
+      if (!lg.autoPaused) triggerLocalBotReply();
+      return;
+    }
     if (lg.isLocalBot) {
       if (lg.status !== 'started') return;
       const pops = lg.chess.turn() === lg.myColor && lg.movesUci.length >= 2 ? 2 : (lg.chess.turn() !== lg.myColor && lg.movesUci.length >= 1 ? 1 : 0);
       for (let i = 0; i < pops; i++) { lg.chess.undo(); lg.movesUci.pop(); }
-      lg.selectedSq = null; renderPlayBoardAndBars(); return;
+      lg.selectedSq = null; lg.turnStartedAt = performance.now(); renderPlayBoardAndBars(); return;
     }
     if (!state.lichessAuth?.token) return;
     try {
@@ -600,6 +699,7 @@ export function initPlay(ctx) {
   $('liveResignBtn').addEventListener('click', async () => {
     const lg = state.liveGame;
     if (!lg) return;
+    if (lg.isAutoPlay) { finishLocalBotGame('stopped', null); return; }
     if (!lg.resignConfirm) {
       lg.resignConfirm = true; renderPlayBoardAndBars();
       setTimeout(() => { if (state.liveGame === lg && lg.resignConfirm) { lg.resignConfirm = false; renderPlayBoardAndBars(); } }, 3500);
@@ -637,5 +737,5 @@ export function initPlay(ctx) {
   renderFriendsLobbyTiles();
   syncBotModeUI();
 
-  return { renderPlayBoardAndBars, updateLichessAuthUI, syncLichessFollowing, connectLichessLiveStream, getTopFriendsList };
+  return { renderPlayBoardAndBars, updateLichessAuthUI, syncLichessFollowing, connectLichessLiveStream, getTopFriendsList, startAutoPlayGame };
 }

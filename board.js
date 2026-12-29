@@ -193,6 +193,34 @@ export function formatClockSec(sec) {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
 }
 
+export function computeIdealMoveSec({ remSec = null, incSec = 0, moveNumber = 15, phase = '', timeClass = '', isCritical = false, steps = 1 } = {}) {
+  let base;
+  if (Number.isFinite(remSec) && remSec >= 0) {
+    const movesLeft = phase === 'opening' || moveNumber <= 10
+      ? 30
+      : (phase === 'endgame' || moveNumber > 30 ? 15 : Math.max(16, 40 - moveNumber));
+    const phaseMult = (phase === 'opening' || moveNumber <= 10) ? 0.75 : 1.0;
+    base = (remSec / movesLeft) * phaseMult + (incSec || 0) * 0.75;
+  } else {
+    base = timeClass === 'bullet' ? 4 : timeClass === 'blitz' ? 8 : timeClass === 'rapid' ? 18 : 15;
+  }
+  if (isCritical) {
+    const target = base * 1.5 + Math.max(0, steps - 1) * 3;
+    const minSec = Number.isFinite(remSec) && remSec < 25 ? 4 : 5;
+    return Math.round(Math.max(minSec, Math.min(60, target)));
+  }
+  return Math.round(Math.max(3, Math.min(45, base)));
+}
+
+export function paceLevel(elapsedSec, targetSec) {
+  if (!targetSec || targetSec <= 0) return 'good';
+  const r = elapsedSec / targetSec;
+  if (r <= 0.75) return 'good';
+  if (r <= 1.05) return 'warn';
+  if (r <= 1.55) return 'slow';
+  return 'over';
+}
+
 export function applyPlayerBars($, state, white, black, { syncMobile = false } = {}) {
   const top = state.flipped ? white : black;
   const bot = state.flipped ? black : white;
@@ -223,8 +251,34 @@ export function applyPlayerBars($, state, white, black, { syncMobile = false } =
   }
 }
 
-// Single unified 64-square board renderer used by Play, Review, Inline Explore, and FEN!
+// Single unified 64-square diffed board renderer used by Play, Review, Puzzles, Explore, and FEN!
 let activeSquareClickHandler = null;
+let boardCells = null;
+let prevSqKeys = null;
+let prevArrowKey = '';
+let cachedCheckFen = '', cachedCheckTurn = 'w', cachedInCheck = false;
+
+function ensureBoardCells($) {
+  const gridEl = $('boardGrid');
+  if (boardCells && boardCells[0]?.parentNode === gridEl) return boardCells;
+  const existing = gridEl.children;
+  if (existing.length === 64 && existing[0].classList.contains('sq')) {
+    boardCells = Array.from(existing);
+  } else {
+    const frag = document.createDocumentFragment();
+    boardCells = new Array(64);
+    for (let i = 0; i < 64; i++) {
+      const div = document.createElement('div');
+      div.className = 'sq';
+      boardCells[i] = div;
+      frag.appendChild(div);
+    }
+    gridEl.textContent = '';
+    gridEl.appendChild(frag);
+  }
+  prevSqKeys = new Array(64).fill('');
+  return boardCells;
+}
 
 export function bindBoardEvents($, onSwipe) {
   $('boardGrid').addEventListener('click', (e) => {
@@ -255,42 +309,76 @@ export function renderBoard($, state, {
   interactive = false,
   onSquareClick = null,
 } = {}) {
-  let legalTargets = new Set(), captureTargets = new Set(), inCheck = false, turn = 'w';
-  if (selectedSq || showCheck) {
+  let legalTargets = null, captureTargets = null, inCheck = false, turn = 'w';
+  if (selectedSq) {
     try {
       const c = new Chess(fen);
       turn = c.turn();
       inCheck = showCheck && c.inCheck();
-      if (selectedSq) {
-        for (const lm of c.moves({ square: selectedSq, verbose: true })) {
-          legalTargets.add(lm.to);
-          if (lm.captured) captureTargets.add(lm.to);
-        }
+      cachedCheckFen = fen; cachedCheckTurn = turn; cachedInCheck = inCheck;
+      legalTargets = new Set();
+      captureTargets = new Set();
+      for (const lm of c.moves({ square: selectedSq, verbose: true })) {
+        legalTargets.add(lm.to);
+        if (lm.captured) captureTargets.add(lm.to);
       }
     } catch (_) {}
-  }
-
-  const tintSet = tintSquares ? new Set(tintSquares) : null;
-  const grid = parseFen(fen);
-  const files = 'abcdefgh';
-  let html = '';
-
-  for (let vr = 0; vr < 8; vr++) {
-    for (let vc = 0; vc < 8; vc++) {
-      const r = state.flipped ? 7 - vr : vr;
-      const f = state.flipped ? 7 - vc : vc;
-      const sq = files[f] + String(8 - r);
-      const p = grid[r][f];
-      const isKingCheck = inCheck && p && p.toLowerCase() === 'k' && ((turn === 'w' && p === 'K') || (turn === 'b' && p === 'k'));
-      const tintHtml = tintSet?.has(sq) ? `<div class="tint" style="background:${tintColor}"></div>` : '';
-      const badgeHtml = badge && badge.sq === sq ? `<div class="sq-badge" style="background:${badge.bg}">${badge.iconSvg}</div>` : '';
-      const legalHtml = legalTargets.has(sq) ? (captureTargets.has(sq) ? `<div class="legal-ring"></div>` : `<div class="legal-dot"></div>`) : '';
-      html += `<div class="sq ${(r + f) % 2 === 0 ? 'light' : 'dark'}${selectedSq === sq ? ' selected' : ''}${isKingCheck ? ' in-check' : ''}${interactive ? ' interactive' : ''}" data-sq="${sq}">${tintHtml}${state.showCoords && vc === 0 ? `<span class="coord-rank">${8 - r}</span>` : ''}${state.showCoords && vr === 7 ? `<span class="coord-file">${files[f]}</span>` : ''}${p ? `<div class="piece">${PIECE_SVG[p]}</div>` : ''}${legalHtml}${badgeHtml}</div>`;
+  } else if (showCheck) {
+    if (fen === cachedCheckFen) {
+      turn = cachedCheckTurn;
+      inCheck = cachedInCheck;
+    } else {
+      try {
+        const c = new Chess(fen);
+        turn = c.turn();
+        inCheck = c.inCheck();
+        cachedCheckFen = fen; cachedCheckTurn = turn; cachedInCheck = inCheck;
+      } catch (_) {}
     }
   }
 
-  $('boardGrid').innerHTML = html;
-  $('boardOverlay').innerHTML = arrow ? arrowSvg(arrow.from, arrow.to, arrow.color || '#81b64c', state.flipped) : '';
+  const cells = ensureBoardCells($);
+  const tintSet = tintSquares ? (tintSquares instanceof Set ? tintSquares : new Set(tintSquares)) : null;
+  const grid = parseFen(fen);
+  const files = 'abcdefgh';
+  const flipped = Boolean(state.flipped);
+  const showCoords = Boolean(state.showCoords);
+
+  for (let vr = 0; vr < 8; vr++) {
+    for (let vc = 0; vc < 8; vc++) {
+      const idx = vr * 8 + vc;
+      const r = flipped ? 7 - vr : vr;
+      const f = flipped ? 7 - vc : vc;
+      const sq = files[f] + String(8 - r);
+      const p = grid[r][f];
+      const isLight = (r + f) % 2 === 0;
+      const isSel = selectedSq === sq;
+      const isKingCheck = inCheck && p && p.toLowerCase() === 'k' && ((turn === 'w' && p === 'K') || (turn === 'b' && p === 'k'));
+      const hasTint = Boolean(tintSet?.has(sq));
+      const hasBadge = Boolean(badge && badge.sq === sq);
+      const legalKind = legalTargets?.has(sq) ? (captureTargets.has(sq) ? 'r' : 'd') : '';
+      const rankLbl = showCoords && vc === 0 ? String(8 - r) : '';
+      const fileLbl = showCoords && vr === 7 ? files[f] : '';
+
+      const key = `${sq}|${isLight ? 1 : 0}|${p || ''}|${isSel ? 1 : 0}|${isKingCheck ? 1 : 0}|${interactive ? 1 : 0}|${hasTint ? tintColor : ''}|${legalKind}|${hasBadge ? badge.bg : ''}|${rankLbl}|${fileLbl}`;
+      if (key === prevSqKeys[idx]) continue;
+      prevSqKeys[idx] = key;
+
+      const cell = cells[idx];
+      cell.className = `sq ${isLight ? 'light' : 'dark'}${isSel ? ' selected' : ''}${isKingCheck ? ' in-check' : ''}${interactive ? ' interactive' : ''}`;
+      cell.dataset.sq = sq;
+      const tintHtml = hasTint ? `<div class="tint" style="background:${tintColor}"></div>` : '';
+      const badgeHtml = hasBadge ? `<div class="sq-badge" style="background:${badge.bg}">${badge.iconSvg}</div>` : '';
+      const legalHtml = legalKind === 'r' ? `<div class="legal-ring"></div>` : legalKind === 'd' ? `<div class="legal-dot"></div>` : '';
+      cell.innerHTML = `${tintHtml}${rankLbl ? `<span class="coord-rank">${rankLbl}</span>` : ''}${fileLbl ? `<span class="coord-file">${fileLbl}</span>` : ''}${p ? `<div class="piece">${PIECE_SVG[p]}</div>` : ''}${legalHtml}${badgeHtml}`;
+    }
+  }
+
+  const arrowKey = arrow ? `${arrow.from}|${arrow.to}|${arrow.color || '#81b64c'}|${flipped ? 1 : 0}` : '';
+  if (arrowKey !== prevArrowKey) {
+    prevArrowKey = arrowKey;
+    $('boardOverlay').innerHTML = arrow ? arrowSvg(arrow.from, arrow.to, arrow.color || '#81b64c', flipped) : '';
+  }
   activeSquareClickHandler = interactive ? onSquareClick : null;
 }
 

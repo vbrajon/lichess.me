@@ -1398,32 +1398,44 @@ export async function analyzeGame(session, pgnText, targetElo = 1200, { shouldAb
   const plyClocks = extractPgnClocks(pgnText, verboseMoves.length);
 
   const replay = meta.fen ? new Chess(meta.fen) : new Chess();
+  const P = verboseMoves.length + 1;
+  const N = verboseMoves.length;
+  const boardTokens = new Float32Array(P * 64 * 12);
   const positions = [];
-  for (let i = 0; i <= verboseMoves.length; i++) {
+  for (let i = 0; i < P; i++) {
     if (shouldAbort && i > 0 && i % 12 === 0) {
       await new Promise((r) => setTimeout(r, 0));
       checkAbort();
     }
     const turn = replay.turn();
+    writeBoardTokens(replay, boardTokens, i * 64 * 12);
     const legalMoves = replay.moves({ verbose: true }).map((m) => {
       const uci = m.from + m.to + (m.promotion || '');
       const canonical = turn === 'w' ? uci : mirrorMoveUci(uci);
       return { uci, san: m.san, idx: MOVE_TO_IDX.get(canonical) ?? 0 };
     });
 
+    const fen = replay.fen();
+    const isNoMoves = legalMoves.length === 0;
+    const isCheckmate = isNoMoves && replay.inCheck();
+    const isDraw = (isNoMoves && !isCheckmate)
+      || replay.isInsufficientMaterial()
+      || replay.isThreefoldRepetition()
+      || Number(fen.split(' ')[4]) >= 100;
+
     positions.push({
       ply: i,
-      fen: replay.fen(),
+      fen,
       turn,
-      isCheckmate: replay.isCheckmate(),
-      isDraw: replay.isDraw(),
+      isCheckmate,
+      isDraw,
       material: computeMaterial(replay),
       clocks: plyClocks ? plyClocks[i] : null,
       legalMoves,
       topMoves: [],
     });
 
-    if (i < verboseMoves.length) replay.move(verboseMoves[i]);
+    if (i < N) replay.move(verboseMoves[i]);
   }
 
   // Official Lichess ECO Opening Book lookup (3,865 openings, transposition-aware, lazy-loaded)
@@ -1437,19 +1449,9 @@ export async function analyzeGame(session, pgnText, targetElo = 1200, { shouldAb
   }
   meta.bookPlies = bookInfo.bookPlies;
 
-  const P = positions.length;
-  const N = verboseMoves.length;
   // Single pass at 2600 Elo (~2x faster everywhere, zero wasted GPU pass)
   // Smaller chunks for abortable background queue so foreground clicks preempt in <30ms
   const chunkSize = IS_IOS ? 8 : IS_MOBILE ? 16 : (shouldAbort ? 32 : 64);
-
-  // Pre-encode board tokens once (small: P * 768 * 4 bytes ≈ 250 KB)
-  const boardTokens = new Float32Array(P * 64 * 12);
-  const replayEncode = meta.fen ? new Chess(meta.fen) : new Chess();
-  for (let i = 0; i < P; i++) {
-    writeBoardTokens(replayEncode, boardTokens, i * 64 * 12);
-    if (i < N) replayEncode.move(verboseMoves[i]);
-  }
 
   const whiteWinPct = new Float32Array(P);
   const strongPolicies = new Array(P);

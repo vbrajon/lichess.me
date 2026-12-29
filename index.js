@@ -248,8 +248,11 @@ function syncViews() {
   $('stepView').classList.toggle('hidden', !isStep);
   $('fenView').classList.toggle('hidden', !isFen);
   $('puzzleView').classList.toggle('hidden', !isPuzzle);
+  $('playLobbyFooter').classList.toggle('hidden', !(isPlay && !hasLive));
   $('summaryFooter').classList.toggle('hidden', !isSum);
   $('stepFooter').classList.toggle('hidden', !isStep);
+  $('puzzleFooter').classList.toggle('hidden', !(isPuzzle && state.puzzleSession.idx < state.puzzleSession.items.length));
+  $('fenFooter').classList.toggle('hidden', !isFen);
   $('playFooter').classList.toggle('hidden', !(hasLive && state.liveGame.status === 'started'));
   $('evalBar').style.visibility = hasLive ? 'hidden' : '';
 
@@ -365,7 +368,7 @@ window.addEventListener('keydown', (e) => {
     else if (state.analyseSub === 'step') reviewApi.selectPly(state.ply + 1);
   } else if (e.key === 'ArrowLeft' && state.analyseSub === 'step') {
     state.branchMoves.length ? reviewApi.undoInlineBranch() : reviewApi.selectPly(state.ply - 1);
-  } else if (e.key === ' ') { e.preventDefault(); if (state.analyseSub === 'step') $('navPlay').click(); }
+  } else if (e.key === ' ') { e.preventDefault(); if (state.analyseSub === 'step') $('mNextBtn').click(); }
 });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -436,4 +439,18 @@ else if (params.get('tab') === 'analyze') {
   else await bootProfileRoute(src, params.get('user') || '');
 } else if (params.get('lichessUser')) await bootProfileRoute('lichess', params.get('lichessUser'));
 else if (params.get('chesscom')) await bootProfileRoute('chesscom', params.get('chesscom'));
-else { state.mode = 'play'; state.analyseSub = 'picker'; syncViews(); }
+else if (params.get('autoplay') === '1') {
+  playApi.startAutoPlayGame({
+    elo: Number(params.get('elo')) || 1400,
+    delayMs: params.has('delay') ? Number(params.get('delay')) : 240,
+    maxPlies: Number(params.get('maxPlies')) || 0,
+  });
+} else {
+  state.mode = 'play'; state.analyseSub = 'picker'; syncViews();
+  // Silently pre-warm Maia-3 WebGPU on idle (desktop/Android) so Play Bot / Analyze / Puzzles start instantly
+  if (!IS_IOS) {
+    const warm = () => { if (!state.session && !state.sessionPromise) ensureSession().catch(() => {}); };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 1800 });
+    else setTimeout(warm, 900);
+  }
+}
