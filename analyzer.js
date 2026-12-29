@@ -1,6 +1,16 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.1.0/+esm';
 import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.mjs';
-import { lookupOpeningBook } from './openings.js';
+
+// Lazy-load 268 KB ECO opening book only when analyzing or scanning insights (0 KB on Play boot!)
+let _lookupOpeningBook = null;
+let _openingsPromise = null;
+export async function ensureOpeningBook() {
+  if (_lookupOpeningBook) return _lookupOpeningBook;
+  if (!_openingsPromise) {
+    _openingsPromise = import('./openings.js').then((m) => { _lookupOpeningBook = m.lookupOpeningBook; return _lookupOpeningBook; });
+  }
+  return _openingsPromise;
+}
 
 ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
 ort.env.wasm.numThreads = 1;
@@ -1413,9 +1423,10 @@ export async function analyzeGame(session, pgnText, targetElo = 1200, { shouldAb
     if (i < verboseMoves.length) replay.move(verboseMoves[i]);
   }
 
-  // Official Lichess ECO Opening Book lookup (3,865 openings, transposition-aware)
+  // Official Lichess ECO Opening Book lookup (3,865 openings, transposition-aware, lazy-loaded)
   const isStdStart = !meta.fen || meta.fen.startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -');
-  const bookInfo = isStdStart ? lookupOpeningBook(positions) : { bookPlies: 0, opening: null };
+  const lookupBook = isStdStart ? await ensureOpeningBook() : null;
+  const bookInfo = lookupBook ? lookupBook(positions) : { bookPlies: 0, opening: null };
   if (bookInfo.opening) {
     meta.eco = bookInfo.opening.eco;
     meta.openingName = bookInfo.opening.name;
@@ -1714,7 +1725,7 @@ export function extractGameInsights(pgnText, mySide = 'w', outcome = 'draw') {
   }
 
   if (!plies) return null;
-  const book = lookupOpeningBook(bookPositions);
+  const book = _lookupOpeningBook ? _lookupOpeningBook(bookPositions) : { bookPlies: 0, opening: null };
   const fullMoves = Math.ceil(plies / 2);
   const endgamePlies = endgameStartPly ? (plies - endgameStartPly) : 0;
   const decidedIn = fullMoves < 20 ? 'early' : (endgamePlies >= 12 || fullMoves >= 44) ? 'endgame' : 'mid';

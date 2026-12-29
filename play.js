@@ -1,0 +1,641 @@
+import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.1.0/+esm';
+import { pickBotMove } from '/analyzer.js';
+import {
+  startLichessLogin, logoutLichess, startLichessEventStream,
+  fetchLichessGamePgn, fetchLichessFollowing, startBoardSeek,
+  streamBoardGame, sendBoardMove, resignBoardGame, abortBoardGame,
+  offerDrawBoardGame, challengeUser, challengeAi, acceptChallenge, declineChallenge,
+} from '/lichess.js';
+import {
+  CLOCK_ICON_SVG, playChessSound, soundForSan, computeCapturedFromFen,
+  renderCapturedHtml, applyPlayerBars, renderBoard, openPromoPicker,
+} from '/board.js';
+
+const BOT_GAMES_KEY = 'lichess_me_bot_games_v1';
+const INLINE_DRAWERS = ['botMoreInline', 'friendsMoreInline', 'rapidMoreInline'];
+const USER_ICON_SVG = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
+
+export function loadBotGamesHistory() {
+  try { return JSON.parse(localStorage.getItem(BOT_GAMES_KEY) || '[]'); } catch { return []; }
+}
+
+function saveBotGameToHistory(entry) {
+  const list = loadBotGamesHistory().filter((g) => g.id !== entry.id);
+  list.unshift(entry);
+  try { localStorage.setItem(BOT_GAMES_KEY, JSON.stringify(list.slice(0, 50))); } catch (_) {}
+}
+
+function formatClock(ms) {
+  const c = Math.max(0, ms), sTot = Math.floor(c / 1000);
+  const m = Math.floor(sTot / 60), s = sTot % 60;
+  return sTot < 20
+    ? `${m}:${String(s).padStart(2, '0')}.${Math.floor((c % 1000) / 100)}`
+    : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+export function initPlay(ctx) {
+  const { $, state, escapeHtml, showToast, loadPrefs, savePrefs, recordRecentList, closeAllSheets, ensureSession, syncViews, getReview } = ctx;
+
+  const getChallengeTcLabel = () => {
+    const [sec, inc] = ($('challengeTcSelect').value || '180,2').split(',').map(Number);
+    return `${Math.round(sec / 60)}+${inc}`;
+  };
+
+  function toggleInlineDrawer(targetId, forceOpen = null) {
+    const targetEl = $(targetId);
+    if (!targetEl) return;
+    const shouldOpen = forceOpen !== null ? forceOpen : targetEl.classList.contains('hidden');
+    for (const id of INLINE_DRAWERS) {
+      const open = id === targetId && shouldOpen;
+      $(id).classList.toggle('hidden', !open);
+      const btn = document.querySelector(`[data-inline-drawer="${id}"]`);
+      if (btn) { btn.classList.toggle('open', open); btn.setAttribute('aria-expanded', String(open)); }
+    }
+  }
+  document.querySelectorAll('[data-inline-drawer]').forEach((btn) =>
+    btn.addEventListener('click', () => toggleInlineDrawer(btn.dataset.inlineDrawer))
+  );
+
+  function getTopFriendsList() {
+    const p = loadPrefs(), seen = new Set(), out = [];
+    const push = (name, meta = {}) => {
+      const clean = (name || '').trim();
+      if (!clean || seen.has(clean.toLowerCase())) return;
+      seen.add(clean.toLowerCase());
+      out.push({ username: clean, ...meta });
+    };
+    for (const u of (p.recentChallenged || [])) push(u, { tag: 'Recent' });
+    for (const u of (p.pinnedFriends || [])) push(u, { tag: 'Friend' });
+    for (const f of state.lichessFriends) push(f.username, { tag: f.online ? 'Online' : (f.rating ? `${f.rating}` : 'Following'), online: f.online, rating: f.rating });
+    return out;
+  }
+
+  function syncPlayPresetUI() {
+    const sel = state.playSelection || { kind: 'bot', elo: 1400 };
+    document.querySelectorAll('.preset-tile').forEach((tile) => {
+      const k = tile.dataset.playKind;
+      const match = k && sel.kind === k && (
+        k === 'bot' ? Number(tile.dataset.elo) === Number(sel.elo)
+        : k === 'friend' ? (tile.dataset.friend || '').toLowerCase() === (sel.friend || '').toLowerCase()
+        : Number(tile.dataset.time) === Number(sel.time) && Number(tile.dataset.inc) === Number(sel.inc)
+      );
+      tile.classList.toggle('selected', Boolean(match));
+    });
+    $('seekTcGrid').querySelectorAll('.tc-btn').forEach((btn) =>
+      btn.classList.toggle('selected', sel.kind === 'rapid' && Number(btn.dataset.time) === Number(sel.time) && Number(btn.dataset.inc) === Number(sel.inc))
+    );
+    if (state.cancelSeek) return;
+    if (sel.kind === 'bot') {
+      if (state.botOnline) {
+        const lv = Number($('aiLevelSelect').value) || 2;
+        const [s, inc] = ($('aiTcSelect').value || '300,3').split(',').map(Number);
+        $('mainPlayBtn').textContent = `Play Stockfish Lv.${lv} · ${Math.round(s / 60)}+${inc}`;
+      } else {
+        $('mainPlayBtn').textContent = `Play Bot · ${sel.elo}`;
+      }
+    } else if (sel.kind === 'friend' && sel.friend) {
+      $('mainPlayBtn').textContent = `Challenge ${sel.friend} · ${getChallengeTcLabel()}`;
+    } else {
+      $('mainPlayBtn').textContent = `Play Rapid · ${sel.time || 10}+${sel.inc || 0}`;
+    }
+  }
+
+  function syncBotModeUI() {
+    const online = Boolean(state.botOnline);
+    $('botModeToggle').querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', (b.dataset.botMode === 'online') === online));
+    $('botOfflineFields').classList.toggle('hidden', online);
+    $('botOnlineFields').classList.toggle('hidden', !online);
+    $('botSepSub').textContent = online ? 'Stockfish · Online' : 'Maia-3 · Offline';
+    syncPlayPresetUI();
+  }
+
+  function renderFriendsLobbyTiles() {
+    const grid = $('friendsPresetGrid'), tcLabel = getChallengeTcLabel(), friends = getTopFriendsList();
+    $('friendsSepSub').textContent = `Lichess · ${tcLabel}`;
+    const top3 = friends.slice(0, 3);
+    grid.innerHTML = top3.map((f) => `
+      <button class="preset-tile friend-tile" data-play-kind="friend" data-friend="${escapeHtml(f.username)}">
+        <span class="preset-main">${escapeHtml(f.username)}</span>
+        <span class="preset-sub">${f.online ? '● Online' : escapeHtml(f.tag || tcLabel)}</span>
+      </button>
+    `).join('') + `<button class="preset-tile dashed" data-add-friend="1"><span class="preset-main" style="font-size:1rem;">+</span><span class="preset-sub">Add friend</span></button>`.repeat(3 - top3.length);
+
+    grid.querySelectorAll('.preset-tile[data-play-kind="friend"]').forEach((t) => t.addEventListener('click', () => {
+      state.playSelection = { kind: 'friend', friend: t.dataset.friend };
+      savePrefs({ playSelection: state.playSelection });
+      syncPlayPresetUI();
+    }));
+    grid.querySelectorAll('[data-add-friend]').forEach((t) => t.addEventListener('click', () => {
+      toggleInlineDrawer('friendsMoreInline', true);
+      setTimeout(() => $('challengeUserInput').focus(), 40);
+    }));
+    syncPlayPresetUI();
+
+    $('friendListCard').classList.toggle('hidden', !friends.length);
+    if (friends.length) {
+      $('friendListCount').textContent = String(friends.length);
+      $('friendSheetList').innerHTML = friends.slice(0, 12).map((f) =>
+        `<button type="button" class="chip friend" data-pick-friend="${escapeHtml(f.username)}">${f.online ? '<span class="online-pip"></span>' : ''}<span>${escapeHtml(f.username)}</span></button>`
+      ).join('');
+      $('friendSheetList').querySelectorAll('[data-pick-friend]').forEach((b) => b.addEventListener('click', () => {
+        $('challengeUserInput').value = b.dataset.pickFriend;
+        state.playSelection = { kind: 'friend', friend: b.dataset.pickFriend };
+        savePrefs({ playSelection: state.playSelection });
+        syncPlayPresetUI();
+      }));
+    }
+  }
+
+  async function syncLichessFollowing() {
+    if (!state.lichessAuth?.token) {
+      state.lichessFriends = []; state.needFollowReauth = false;
+      renderFriendsLobbyTiles();
+      return;
+    }
+    const res = await fetchLichessFollowing(state.lichessAuth.token);
+    state.needFollowReauth = Boolean(res.needReauth);
+    state.lichessFriends = res.users || [];
+    $('friendSyncHint').classList.toggle('hidden', !state.needFollowReauth);
+    renderFriendsLobbyTiles();
+  }
+
+  function updateLichessAuthUI() {
+    const auth = state.lichessAuth, loggedIn = Boolean(auth?.user);
+    const initial = auth?.user?.username?.[0]?.toUpperCase() || '';
+    $('userBtn').classList.toggle('logged-in', loggedIn);
+    $('userBtn').innerHTML = loggedIn ? `${initial}<span class="user-online-dot"></span>` : USER_ICON_SVG;
+    $('userAuthStatus').textContent = loggedIn ? 'Connected' : 'Signed out';
+    $('userSignedOutBox').classList.toggle('hidden', loggedIn);
+    $('userSignedInBox').classList.toggle('hidden', !loggedIn);
+    $('friendNeedLogin').classList.toggle('hidden', loggedIn);
+    $('friendSyncHint').classList.toggle('hidden', !loggedIn || !state.needFollowReauth);
+    if (loggedIn) {
+      $('sheetUserName').textContent = `@${auth.user.username}`;
+      $('rapidSepSub').textContent = `Lichess · @${auth.user.username}`;
+      if (!$('lichessUserInput').value.trim()) $('lichessUserInput').value = auth.user.username;
+    } else {
+      $('rapidSepSub').textContent = 'Lichess · Online';
+    }
+    renderFriendsLobbyTiles();
+    syncBotModeUI();
+  }
+
+  function stopLiveGameResources() {
+    if (!state.liveGame) return;
+    if (state.liveGame.stopStream) state.liveGame.stopStream();
+    if (state.liveGame.clockTimer) clearInterval(state.liveGame.clockTimer);
+    state.liveGame.stopStream = null;
+    state.liveGame.clockTimer = null;
+  }
+
+  function setClockEl(el, text, cls, withIcon = false) {
+    if (!el) return;
+    el.className = cls;
+    if (withIcon) el.innerHTML = `${CLOCK_ICON_SVG}<span>${text}</span>`;
+    else el.textContent = text;
+  }
+
+  function renderLiveClocksOnly() {
+    const lg = state.liveGame;
+    if (!lg || state.mode !== 'play') return;
+    if (lg.isLocalBot) {
+      const topVal = lg.status === 'started' ? '—' : (lg.winner === (state.flipped ? 'white' : 'black') ? '1' : lg.winner ? '0' : '½');
+      const botVal = lg.status === 'started' ? '—' : (lg.winner === (state.flipped ? 'black' : 'white') ? '1' : lg.winner ? '0' : '½');
+      for (const id of ['topResult', 'mTopResult']) setClockEl($(id), topVal, 'result-pill');
+      for (const id of ['bottomResult', 'mBotResult']) setClockEl($(id), botVal, 'result-pill');
+      return;
+    }
+    const elapsed = lg.status === 'started' && lg.movesUci.length >= 2 ? (performance.now() - lg.lastSyncAt) : 0;
+    const turn = lg.chess.turn();
+    const wMs = turn === 'w' ? Math.max(0, lg.wtime - elapsed) : lg.wtime;
+    const bMs = turn === 'b' ? Math.max(0, lg.btime - elapsed) : lg.btime;
+    const topW = state.flipped;
+    const topMs = topW ? wMs : bMs, botMs = topW ? bMs : wMs;
+    const topAct = lg.status === 'started' && (topW ? turn === 'w' : turn === 'b');
+    const botAct = lg.status === 'started' && (topW ? turn === 'b' : turn === 'w');
+    const topCls = `result-pill clock${topAct ? ' active' : ''}${topAct && topMs < 20000 ? ' low' : ''}`;
+    const botCls = `result-pill clock${botAct ? ' active' : ''}${botAct && botMs < 20000 ? ' low' : ''}`;
+    for (const id of ['topResult', 'mTopResult']) setClockEl($(id), formatClock(topMs), topCls, topAct);
+    for (const id of ['bottomResult', 'mBotResult']) setClockEl($(id), formatClock(botMs), botCls, botAct);
+  }
+
+  function renderPlayBoardAndBars() {
+    const lg = state.liveGame;
+    if (!lg) return;
+    const cap = computeCapturedFromFen(lg.chess.fen());
+    applyPlayerBars($, state, {
+      name: lg.white.name, elo: lg.white.rating ? `(${lg.white.rating})` : '',
+      capHtml: renderCapturedHtml(cap.byWhite, cap.diff > 0 ? cap.diff : 0, 'b'), skipResult: true,
+    }, {
+      name: lg.black.name, elo: lg.black.rating ? `(${lg.black.rating})` : '',
+      capHtml: renderCapturedHtml(cap.byBlack, cap.diff < 0 ? -cap.diff : 0, 'w'), skipResult: true,
+    }, { syncMobile: true });
+    renderLiveClocksOnly();
+
+    const chess = lg.chess, myTurn = lg.status === 'started' && chess.turn() === lg.myColor;
+    const lastUci = lg.movesUci[lg.movesUci.length - 1] || '';
+    renderBoard($, state, {
+      fen: chess.fen(),
+      selectedSq: myTurn ? lg.selectedSq : null,
+      tintSquares: lastUci ? [lastUci.slice(0, 2), lastUci.slice(2, 4)] : null,
+      showCheck: true,
+      interactive: myTurn,
+      onSquareClick: handleLiveSquareClick,
+    });
+
+    $('liveTurnBanner').classList.toggle('my-turn', myTurn);
+    $('liveTurnText').textContent = lg.status === 'started'
+      ? (myTurn ? 'Your turn' : `${lg.myColor === 'w' ? lg.black.name : lg.white.name} thinking...`)
+      : `Game over (${lg.status})`;
+    $('liveLichessLink').classList.toggle('hidden', Boolean(lg.isLocalBot));
+    if (!lg.isLocalBot) $('liveLichessLink').href = `https://lichess.org/${lg.id}`;
+    $('liveDrawAbortBtn').textContent = lg.isLocalBot ? '← Takeback' : (lg.movesUci.length < 2 ? 'Abort' : '½ Draw');
+    $('liveResignBtn').textContent = lg.resignConfirm ? 'Confirm resign?' : 'Resign';
+
+    const hist = chess.history();
+    let mvHtml = '', tkHtml = '';
+    for (let i = 0; i < hist.length; i += 2) {
+      const n = Math.floor(i / 2) + 1;
+      mvHtml += `<div class="mv-pair"><div class="mv-num">${n}.</div><div class="mv-cell${i === hist.length - 1 ? ' active' : ''}">${hist[i] || ''}</div><div class="mv-cell${i + 1 === hist.length - 1 ? ' active' : ''}">${hist[i + 1] || ''}</div></div>`;
+      tkHtml += `<span class="m-tk-num">${n}.</span>`;
+      if (hist[i]) tkHtml += `<span class="m-tk-mv${i === hist.length - 1 ? ' active' : ''}">${hist[i]}</span>`;
+      if (hist[i + 1]) tkHtml += `<span class="m-tk-mv${i + 1 === hist.length - 1 ? ' active' : ''}">${hist[i + 1]}</span>`;
+    }
+    if (lg.status !== 'started') tkHtml += `<span class="m-tk-res">${lg.winner === 'white' ? '1–0' : lg.winner === 'black' ? '0–1' : '½–½'}</span>`;
+    $('liveMoveList').innerHTML = mvHtml;
+    $('liveMoveList').scrollTop = $('liveMoveList').scrollHeight;
+    $('mLiveTickerScroll').innerHTML = tkHtml || `<span style="font-size:0.78rem;color:var(--text-muted);padding:2px 4px;">Make a move...</span>`;
+    $('mLiveTickerScroll').scrollLeft = $('mLiveTickerScroll').scrollWidth;
+  }
+
+  function showLiveFinishedUI(lg) {
+    $('playFooter').classList.add('hidden');
+    $('liveFinishedBox').classList.remove('hidden');
+    $('playActiveGame').classList.add('game-finished');
+    const won = (lg.winner === 'white' && lg.myColor === 'w') || (lg.winner === 'black' && lg.myColor === 'b');
+    $('liveResultText').textContent = lg.winner ? (won ? `Victory · ${lg.status}` : `Defeat · ${lg.status}`) : `Draw · ${lg.status}`;
+  }
+
+  function finishLocalBotGame(status, winner = null) {
+    const lg = state.liveGame;
+    if (!lg || !lg.isLocalBot) return;
+    lg.status = status; lg.winner = winner; lg.resignConfirm = false;
+    if (lg.movesUci.length > 0) {
+      const resTag = winner === 'white' ? '1-0' : winner === 'black' ? '0-1' : '1/2-1/2';
+      lg.chess.header('White', lg.white.name, 'Black', lg.black.name, 'Result', resTag);
+      if (lg.white.rating) lg.chess.header('WhiteElo', String(lg.white.rating));
+      if (lg.black.rating) lg.chess.header('BlackElo', String(lg.black.rating));
+      saveBotGameToHistory({
+        id: lg.id, endTime: Math.floor(Date.now() / 1000), myColor: lg.myColor, botElo: lg.botElo,
+        white: lg.white, black: lg.black, result: resTag, moves: Math.ceil(lg.movesUci.length / 2), pgn: lg.chess.pgn(),
+      });
+    }
+    playChessSound(state, 'end');
+    showLiveFinishedUI(lg);
+    renderPlayBoardAndBars();
+  }
+
+  function checkLocalBotGameOver() {
+    const lg = state.liveGame;
+    if (!lg?.isLocalBot) return false;
+    const c = lg.chess;
+    if (c.isCheckmate()) { finishLocalBotGame('checkmate', c.turn() === 'w' ? 'black' : 'white'); return true; }
+    if (c.isStalemate()) { finishLocalBotGame('stalemate', null); return true; }
+    if (c.isThreefoldRepetition()) { finishLocalBotGame('repetition', null); return true; }
+    if (c.isInsufficientMaterial()) { finishLocalBotGame('insufficient material', null); return true; }
+    if (c.isDraw()) { finishLocalBotGame('draw', null); return true; }
+    return false;
+  }
+
+  async function triggerLocalBotReply() {
+    const lg = state.liveGame;
+    if (!lg?.isLocalBot || lg.status !== 'started' || lg.chess.turn() === lg.myColor) return;
+    const runId = lg.id, t0 = performance.now();
+    try {
+      const session = await ensureSession();
+      const move = await pickBotMove(session, lg.chess.fen(), lg.botElo);
+      const waitMs = Math.max(0, 260 - (performance.now() - t0));
+      if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
+      if (state.liveGame?.id !== runId || state.liveGame.status !== 'started') return;
+      if (!move) { checkLocalBotGameOver(); return; }
+      const botMv = lg.chess.move({ from: move.from, to: move.to, promotion: move.promotion || undefined });
+      lg.movesUci.push(move.uci);
+      if (!checkLocalBotGameOver()) { playChessSound(state, soundForSan(botMv?.san)); renderPlayBoardAndBars(); }
+    } catch (err) { showToast(err.message, '#fa412d'); }
+  }
+
+  function enterLiveScreen() {
+    $('playLobby').classList.add('hidden');
+    $('playActiveGame').classList.remove('hidden', 'game-finished');
+    $('liveFinishedBox').classList.add('hidden');
+    state.mode = 'play';
+    syncViews();
+  }
+
+  async function startLocalBotGame(overrideElo = null, overrideColor = null) {
+    if (state.cancelSeek) { state.cancelSeek(); state.cancelSeek = null; syncPlayPresetUI(); $('seekStatus').textContent = ''; }
+    stopLiveGameResources(); closeAllSheets();
+    const botElo = Number(overrideElo || $('botEloSelect').value) || 1400;
+    const cChoice = overrideColor || $('botColorSelect').value || 'w';
+    const myColor = cChoice === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : cChoice;
+    const myName = state.lichessAuth?.user?.username || 'You', botName = `Maia ${botElo}`;
+    state.liveGame = {
+      id: `bot-${Date.now()}`, isLocalBot: true, botElo, myColor,
+      white: myColor === 'w' ? { name: myName, rating: 0 } : { name: botName, rating: botElo },
+      black: myColor === 'b' ? { name: myName, rating: 0 } : { name: botName, rating: botElo },
+      chess: new Chess(), movesUci: [], wtime: 0, btime: 0, lastSyncAt: performance.now(),
+      status: 'started', winner: null, selectedSq: null, stopStream: null, clockTimer: null, resignConfirm: false,
+    };
+    state.flipped = myColor === 'b';
+    enterLiveScreen();
+    if (myColor === 'b') await triggerLocalBotReply();
+    else ensureSession().catch(() => {});
+  }
+
+  async function submitLiveMove(from, to, promotion = '') {
+    const lg = state.liveGame;
+    if (!lg) return;
+    const uci = from + to + promotion;
+    try {
+      const mv = lg.chess.move({ from, to, promotion: promotion || undefined });
+      lg.movesUci.push(uci); lg.selectedSq = null;
+      playChessSound(state, soundForSan(mv?.san));
+      renderPlayBoardAndBars();
+    } catch { return; }
+    if (lg.isLocalBot) { if (!checkLocalBotGameOver()) triggerLocalBotReply(); return; }
+    if (!state.lichessAuth?.token) return;
+    try { await sendBoardMove(state.lichessAuth.token, lg.id, uci); }
+    catch (err) {
+      showToast(`Move rejected: ${err.message}`, '#fca5a5');
+      lg.chess.undo(); lg.movesUci.pop(); renderPlayBoardAndBars();
+    }
+  }
+
+  function handleLiveSquareClick(sq) {
+    const lg = state.liveGame;
+    if (!lg || lg.status !== 'started' || lg.chess.turn() !== lg.myColor) return;
+    if (!lg.selectedSq) {
+      const p = lg.chess.get(sq);
+      if (p && p.color === lg.myColor) { lg.selectedSq = sq; renderPlayBoardAndBars(); }
+      return;
+    }
+    if (lg.selectedSq === sq) { lg.selectedSq = null; renderPlayBoardAndBars(); return; }
+    const legal = lg.chess.moves({ square: lg.selectedSq, verbose: true }).filter((m) => m.to === sq);
+    if (legal.length) {
+      const from = lg.selectedSq; lg.selectedSq = null;
+      if (legal.some((m) => m.promotion)) openPromoPicker($, lg.myColor, (promo) => submitLiveMove(from, sq, promo));
+      else submitLiveMove(from, sq);
+      return;
+    }
+    const p = lg.chess.get(sq);
+    lg.selectedSq = p && p.color === lg.myColor ? sq : null;
+    renderPlayBoardAndBars();
+  }
+
+  function syncLiveGameState(st) {
+    const lg = state.liveGame;
+    if (!lg) return;
+    const prevLen = lg.movesUci.length;
+    const ucis = (st.moves || '').trim() ? st.moves.trim().split(/\s+/) : [];
+    const chess = new Chess();
+    let lastSan = '';
+    for (const u of ucis) { try { const mv = chess.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined }); if (mv) lastSan = mv.san; } catch (_) {} }
+    lg.chess = chess; lg.movesUci = ucis;
+    if (ucis.length > prevLen && prevLen > 0) playChessSound(state, soundForSan(lastSan));
+    const wasStarted = lg.status === 'started';
+    lg.wtime = st.wtime ?? lg.wtime; lg.btime = st.btime ?? lg.btime;
+    lg.lastSyncAt = performance.now(); lg.status = st.status || 'started'; lg.winner = st.winner || null; lg.resignConfirm = false;
+    if (lg.status !== 'started') {
+      if (wasStarted) playChessSound(state, 'end');
+      showLiveFinishedUI(lg);
+      if (lg.clockTimer) { clearInterval(lg.clockTimer); lg.clockTimer = null; }
+    }
+    renderPlayBoardAndBars();
+  }
+
+  function attachLiveBoardGame(gameId) {
+    if (!state.lichessAuth?.token || (state.liveGame?.id === gameId && state.liveGame.stopStream)) return;
+    if (state.cancelSeek) { state.cancelSeek(); state.cancelSeek = null; syncPlayPresetUI(); $('seekStatus').textContent = ''; }
+    closeAllSheets(); stopLiveGameResources();
+    const myId = (state.lichessAuth.user?.id || state.lichessAuth.user?.username || '').toLowerCase();
+    state.liveGame = {
+      id: gameId, myColor: 'w', white: { name: 'White', rating: 0 }, black: { name: 'Black', rating: 0 },
+      chess: new Chess(), movesUci: [], wtime: 300000, btime: 300000, lastSyncAt: performance.now(),
+      status: 'started', winner: null, selectedSq: null, stopStream: null, clockTimer: null, resignConfirm: false,
+    };
+    enterLiveScreen();
+    state.liveGame.clockTimer = setInterval(renderLiveClocksOnly, 200);
+    state.liveGame.stopStream = streamBoardGame(state.lichessAuth.token, gameId, {
+      onFull(full) {
+        const lg = state.liveGame;
+        if (!lg || lg.id !== gameId) return;
+        lg.white = { name: full.white?.name || (full.white?.aiLevel ? `Stockfish Lv.${full.white.aiLevel}` : 'White'), rating: full.white?.rating || 0, id: (full.white?.id || '').toLowerCase() };
+        lg.black = { name: full.black?.name || (full.black?.aiLevel ? `Stockfish Lv.${full.black.aiLevel}` : 'Black'), rating: full.black?.rating || 0, id: (full.black?.id || '').toLowerCase() };
+        lg.myColor = lg.black.id === myId ? 'b' : 'w';
+        state.flipped = lg.myColor === 'b';
+        syncLiveGameState(full.state || {});
+      },
+      onState(st) { if (state.liveGame?.id === gameId) syncLiveGameState(st); },
+      onError(err) { showToast(err.message, '#f7c631'); },
+    });
+  }
+
+  function beginLichessSeek(timeMin, increment, rated) {
+    if (!state.lichessAuth?.token) { showToast('Sign in with Lichess to play online', '#7dd3fc'); startLichessLogin(); return; }
+    if (state.cancelSeek) { state.cancelSeek(); state.cancelSeek = null; $('seekStatus').textContent = ''; syncPlayPresetUI(); return; }
+    closeAllSheets();
+    $('mainPlayBtn').textContent = `Cancel (${timeMin}+${increment})...`;
+    $('seekStatus').style.color = '#7dd3fc';
+    $('seekStatus').textContent = `Searching Lichess ${timeMin}+${increment}...`;
+    state.cancelSeek = startBoardSeek(state.lichessAuth.token, { timeMin, increment, rated }, {
+      onError(err) { state.cancelSeek = null; syncPlayPresetUI(); $('seekStatus').style.color = '#ffa459'; $('seekStatus').textContent = `Lichess: ${err.message}`; },
+      onClosed() { state.cancelSeek = null; syncPlayPresetUI(); $('seekStatus').textContent = ''; },
+    });
+  }
+
+  async function sendFriendChallenge(targetName) {
+    const target = (targetName || '').trim();
+    if (!target) { showToast('Enter a friend username', '#f7c631'); return; }
+    recordRecentList('recentChallenged', target, 12); renderFriendsLobbyTiles();
+    if (!state.lichessAuth?.token) { showToast('Sign in with Lichess to challenge friends', '#7dd3fc'); startLichessLogin(); return; }
+    savePrefs({ challengeUser: target });
+    const [limitSec, increment] = $('challengeTcSelect').value.split(',').map(Number);
+    $('sendChallengeBtn').disabled = true;
+    try {
+      await challengeUser(state.lichessAuth.token, target, { limitSec, increment, rated: $('challengeRatedCheck').checked });
+      closeAllSheets();
+      showToast(`Challenge sent to ${target} (${getChallengeTcLabel()})`, '#7dd3fc');
+    } catch (err) { showToast(err.message, '#fca5a5'); }
+    finally { $('sendChallengeBtn').disabled = false; }
+  }
+
+  async function launchOnlineStockfish() {
+    if (!state.lichessAuth?.token) { showToast('Sign in with Lichess to play Stockfish online', '#7dd3fc'); startLichessLogin(); return; }
+    const level = Number($('aiLevelSelect').value) || 2;
+    const [limitSec, increment] = ($('aiTcSelect').value || '300,3').split(',').map(Number);
+    $('mainPlayBtn').disabled = true;
+    try {
+      const res = await challengeAi(state.lichessAuth.token, { level, limitSec, increment });
+      if (res?.id) attachLiveBoardGame(res.id);
+    } catch (err) { showToast(err.message, '#fca5a5'); }
+    finally { $('mainPlayBtn').disabled = false; }
+  }
+
+  function connectLichessLiveStream() {
+    if (state.stopLichessStream) { state.stopLichessStream(); state.stopLichessStream = null; }
+    if (!state.lichessAuth?.token) return;
+    const myName = state.lichessAuth.user?.username || '';
+    state.stopLichessStream = startLichessEventStream(state.lichessAuth.token, {
+      onChallenge(ch) {
+        if (ch.challenger?.name?.toLowerCase() === myName.toLowerCase()) return;
+        state.incomingChallenge = ch;
+        $('incomingChallengeText').textContent = `Challenge from ${ch.challenger?.name} (${ch.challenger?.rating || '?'}) · ${ch.timeControl?.show || ''}`;
+        $('incomingChallengeBox').classList.remove('hidden');
+        state.mode = 'play'; syncViews();
+      },
+      onChallengeCanceled(ch) {
+        if (state.incomingChallenge?.id === ch.id) { state.incomingChallenge = null; $('incomingChallengeBox').classList.add('hidden'); }
+      },
+      onGameStart(g) { if (g.compat?.board !== false) attachLiveBoardGame(g.gameId || g.id); },
+      async onGameFinish(g) {
+        if (g.status?.name === 'aborted') return;
+        const gid = g.gameId || g.id;
+        try {
+          await new Promise((r) => setTimeout(r, 700));
+          const pgn = await fetchLichessGamePgn(gid, state.lichessAuth.token);
+          stopLiveGameResources(); state.liveGame = null;
+          $('playActiveGame').classList.add('hidden'); $('playLobby').classList.remove('hidden');
+          state.focusUsername = myName; state.playerAvatar = null;
+          await getReview().reviewPgn(pgn, { focusUser: myName, autoFlip: true, gameRef: { type: 'lichess', id: gid } });
+        } catch (_) {}
+      },
+    });
+  }
+
+  // Bind Lobby & Live Controls
+  document.querySelectorAll('.preset-tile[data-play-kind="bot"], .preset-tile[data-play-kind="rapid"]').forEach((t) =>
+    t.addEventListener('click', () => {
+      if (t.dataset.playKind === 'bot') {
+        const elo = Number(t.dataset.elo);
+        state.playSelection = { kind: 'bot', elo };
+        $('botEloSelect').value = String(elo);
+        if (state.botOnline) {
+          const lv = { 1000: 2, 1400: 3, 1800: 5 }[elo];
+          if (lv) { $('aiLevelSelect').value = String(lv); savePrefs({ aiLevel: lv }); }
+        }
+      } else {
+        state.playSelection = { kind: 'rapid', time: Number(t.dataset.time), inc: Number(t.dataset.inc) };
+      }
+      savePrefs({ playSelection: state.playSelection }); syncPlayPresetUI();
+    })
+  );
+  $('botModeToggle').querySelectorAll('.seg-btn').forEach((b) => b.addEventListener('click', () => {
+    state.botOnline = b.dataset.botMode === 'online';
+    state.playSelection = { kind: 'bot', elo: Number($('botEloSelect').value) || 1400 };
+    savePrefs({ botOnline: state.botOnline, playSelection: state.playSelection }); syncBotModeUI();
+  }));
+  $('mainPlayBtn').addEventListener('click', () => {
+    if (state.cancelSeek) { state.cancelSeek(); state.cancelSeek = null; $('seekStatus').textContent = ''; syncPlayPresetUI(); return; }
+    const sel = state.playSelection || { kind: 'bot', elo: 1400 };
+    if (sel.kind === 'bot') state.botOnline ? launchOnlineStockfish() : startLocalBotGame(sel.elo, $('botColorSelect').value || 'w');
+    else if (sel.kind === 'friend' && sel.friend) sendFriendChallenge(sel.friend);
+    else beginLichessSeek(sel.time || 10, sel.inc || 0, $('seekRatedCheck').checked);
+  });
+  $('seekTcGrid').querySelectorAll('.tc-btn').forEach((b) => b.addEventListener('click', () => {
+    state.playSelection = { kind: 'rapid', time: Number(b.dataset.time), inc: Number(b.dataset.inc) };
+    savePrefs({ moreSeekTime: state.playSelection.time, moreSeekInc: state.playSelection.inc, playSelection: state.playSelection });
+    syncPlayPresetUI();
+  }));
+  $('seekRatedCheck').addEventListener('change', () => savePrefs({ seekRated: $('seekRatedCheck').checked }));
+  $('challengeTcSelect').addEventListener('change', () => { savePrefs({ challengeTc: $('challengeTcSelect').value }); renderFriendsLobbyTiles(); });
+  $('challengeRatedCheck').addEventListener('change', () => savePrefs({ challengeRated: $('challengeRatedCheck').checked }));
+  $('aiLevelSelect').addEventListener('change', () => { savePrefs({ aiLevel: Number($('aiLevelSelect').value) }); state.playSelection = { kind: 'bot', elo: Number($('botEloSelect').value) || 1400 }; syncPlayPresetUI(); });
+  $('aiTcSelect').addEventListener('change', () => { savePrefs({ aiTc: $('aiTcSelect').value }); state.playSelection = { kind: 'bot', elo: Number($('botEloSelect').value) || 1400 }; syncPlayPresetUI(); });
+  $('botEloSelect').addEventListener('change', () => { const elo = Number($('botEloSelect').value) || 1400; state.playSelection = { kind: 'bot', elo }; savePrefs({ botElo: elo, playSelection: state.playSelection }); syncPlayPresetUI(); });
+  $('botColorSelect').addEventListener('change', () => savePrefs({ botColor: $('botColorSelect').value }));
+
+  for (const id of ['sheetLoginBtn', 'friendLoginBtn', 'friendResyncBtn']) $(id).addEventListener('click', () => startLichessLogin());
+  $('sheetLogoutBtn').addEventListener('click', async () => {
+    if (state.stopLichessStream) state.stopLichessStream();
+    state.stopLichessStream = null;
+    await logoutLichess(state.lichessAuth?.token);
+    state.lichessAuth = null; state.lichessFriends = []; state.needFollowReauth = false;
+    updateLichessAuthUI(); showToast('Signed out of Lichess');
+  });
+  $('pinFriendBtn').addEventListener('click', () => {
+    const target = $('challengeUserInput').value.trim();
+    if (!target) { showToast('Enter a Lichess username', '#f7c631'); return; }
+    recordRecentList('pinnedFriends', target, 12);
+    state.playSelection = { kind: 'friend', friend: target };
+    savePrefs({ playSelection: state.playSelection, challengeUser: target });
+    renderFriendsLobbyTiles(); toggleInlineDrawer('friendsMoreInline', false);
+    showToast(`Added ${target} to Friends`);
+  });
+  $('sendChallengeBtn').addEventListener('click', () => sendFriendChallenge($('challengeUserInput').value));
+  $('acceptChallengeBtn').addEventListener('click', async () => {
+    if (!state.incomingChallenge || !state.lichessAuth?.token) return;
+    const id = state.incomingChallenge.id; $('incomingChallengeBox').classList.add('hidden'); state.incomingChallenge = null;
+    try { await acceptChallenge(state.lichessAuth.token, id); } catch (err) { showToast(err.message, '#fca5a5'); }
+  });
+  $('declineChallengeBtn').addEventListener('click', async () => {
+    if (!state.incomingChallenge || !state.lichessAuth?.token) return;
+    const id = state.incomingChallenge.id; $('incomingChallengeBox').classList.add('hidden'); state.incomingChallenge = null;
+    try { await declineChallenge(state.lichessAuth.token, id); } catch (_) {}
+  });
+  $('liveDrawAbortBtn').addEventListener('click', async () => {
+    const lg = state.liveGame;
+    if (!lg) return;
+    if (lg.isLocalBot) {
+      if (lg.status !== 'started') return;
+      const pops = lg.chess.turn() === lg.myColor && lg.movesUci.length >= 2 ? 2 : (lg.chess.turn() !== lg.myColor && lg.movesUci.length >= 1 ? 1 : 0);
+      for (let i = 0; i < pops; i++) { lg.chess.undo(); lg.movesUci.pop(); }
+      lg.selectedSq = null; renderPlayBoardAndBars(); return;
+    }
+    if (!state.lichessAuth?.token) return;
+    try {
+      if (lg.movesUci.length < 2) { await abortBoardGame(state.lichessAuth.token, lg.id); showToast('Game aborted'); }
+      else { await offerDrawBoardGame(state.lichessAuth.token, lg.id, true); showToast('Draw offered'); }
+    } catch (err) { showToast(err.message, '#fca5a5'); }
+  });
+  $('liveResignBtn').addEventListener('click', async () => {
+    const lg = state.liveGame;
+    if (!lg) return;
+    if (!lg.resignConfirm) {
+      lg.resignConfirm = true; renderPlayBoardAndBars();
+      setTimeout(() => { if (state.liveGame === lg && lg.resignConfirm) { lg.resignConfirm = false; renderPlayBoardAndBars(); } }, 3500);
+      return;
+    }
+    if (lg.isLocalBot) { finishLocalBotGame('resign', lg.myColor === 'w' ? 'black' : 'white'); return; }
+    if (!state.lichessAuth?.token) return;
+    try { await resignBoardGame(state.lichessAuth.token, lg.id); } catch (err) { showToast(err.message, '#fca5a5'); }
+  });
+  $('reviewFinishedLiveBtn').addEventListener('click', async () => {
+    const lg = state.liveGame;
+    if (!lg) return;
+    const myName = lg.myColor === 'w' ? lg.white.name : lg.black.name;
+    let pgn = '', gameRef = { type: 'pgn' };
+    if (lg.isLocalBot) {
+      const resTag = lg.winner === 'white' ? '1-0' : lg.winner === 'black' ? '0-1' : '1/2-1/2';
+      lg.chess.header('White', lg.white.name, 'Black', lg.black.name, 'Result', resTag);
+      if (lg.white.rating) lg.chess.header('WhiteElo', String(lg.white.rating));
+      if (lg.black.rating) lg.chess.header('BlackElo', String(lg.black.rating));
+      pgn = lg.chess.pgn();
+    } else {
+      gameRef = { type: 'lichess', id: lg.id };
+      pgn = await fetchLichessGamePgn(lg.id, state.lichessAuth?.token || null);
+    }
+    stopLiveGameResources(); state.liveGame = null;
+    $('playActiveGame').classList.add('hidden'); $('playLobby').classList.remove('hidden');
+    await getReview().reviewPgn(pgn, { focusUser: myName, autoFlip: true, gameRef });
+  });
+  $('backToLobbyBtn').addEventListener('click', () => {
+    stopLiveGameResources(); state.liveGame = null;
+    $('playActiveGame').classList.add('hidden'); $('playLobby').classList.remove('hidden');
+    syncViews();
+  });
+
+  renderFriendsLobbyTiles();
+  syncBotModeUI();
+
+  return { renderPlayBoardAndBars, updateLichessAuthUI, syncLichessFollowing, connectLichessLiveStream, getTopFriendsList };
+}

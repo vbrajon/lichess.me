@@ -1,10 +1,15 @@
 // Service Worker for lichess.me PWA
-const CACHE_NAME = 'lichess-me-pwa-v9';
+const CACHE_NAME = 'lichess-me-pwa-v10';
 const APP_SHELL = [
   '/',
   '/index.html',
+  '/index.css',
+  '/index.js',
+  '/board.js',
+  '/play.js',
+  '/review.js',
+  '/insights.js',
   '/analyzer.js',
-  '/openings.js',
   '/lichess.js',
   '/pieces.js',
   '/manifest.webmanifest',
@@ -12,6 +17,9 @@ const APP_SHELL = [
   '/icon-192.png',
   '/icon-512.png',
   '/apple-touch-icon.png',
+  '/sounds/move.mp3',
+  '/sounds/capture.mp3',
+  '/sounds/end.mp3',
 ];
 
 self.addEventListener('install', (event) => {
