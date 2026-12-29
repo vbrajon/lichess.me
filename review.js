@@ -8,6 +8,7 @@ import {
   renderCapturedHtml, applyPlayerBars, renderBoard,
 } from '/board.js';
 import { extractPuzzlesFromAnalysis } from '/puzzles.js';
+import { compactOpeningName } from '/insights.js';
 import { refineAnalysisWithStockfish } from '/stockfish.js';
 
 const KEY_MOVE_CLASSES = new Set(['brilliant', 'great', 'tricky', 'inaccuracy', 'mistake', 'miss', 'blunder']);
@@ -410,7 +411,7 @@ export function initReview(ctx) {
     $('sumOpeningBar').classList.toggle('hidden', !meta.opening);
     if (meta.opening) {
       $('sumOpeningDot').innerHTML = CLASSIFICATIONS.book.iconSvg;
-      $('sumOpeningText').textContent = meta.opening;
+      $('sumOpeningText').textContent = compactOpeningName(meta.opening);
       $('sumOpeningBar').title = meta.opening;
     }
 

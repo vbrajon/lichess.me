@@ -28,6 +28,17 @@ export function shortOpeningName(name) {
   if (/^[A-Za-zÀ-ÿ-]+'s$/.test(s)) s = s.slice(0, -2);
   return s || name;
 }
+
+export function compactOpeningName(full) {
+  if (!full) return '';
+  const m = full.match(/^([A-E]\d{2}\s*·\s*)?(.+)$/);
+  const eco = m ? (m[1] || '') : '';
+  const [rawBase, ...rest] = (m ? m[2] : full).trim().split(':');
+  const base = shortOpeningName(rawBase.trim());
+  if (!rest.length) return `${eco}${base}`;
+  const sub = rest.join(':').split(',')[0].trim().replace(/\s+(Variation|Line)$/i, '').trim();
+  return sub ? `${eco}${base}: ${sub}` : `${eco}${base}`;
+}
 const sameOpeningName = (a, b) => shortOpeningName(a).toLowerCase() === shortOpeningName(b).toLowerCase();
 
 const isLocalDevHost = () => {
