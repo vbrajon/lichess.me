@@ -377,10 +377,7 @@ export function initReview(ctx) {
     if (!state.analysis) return;
     const { summary } = state.analysis;
     const SUMMARY_KEYS = ['brilliant', 'great', 'best', 'mistake', 'miss', 'blunder'];
-    const SUMMARY_OPTIONAL = new Set(['brilliant', 'great']);
-    const keys = breakdownExpanded
-      ? CLASSIFICATION_ORDER
-      : SUMMARY_KEYS.filter((k) => !(SUMMARY_OPTIONAL.has(k) && !summary.white[k] && !summary.black[k]));
+    const keys = breakdownExpanded ? CLASSIFICATION_ORDER : SUMMARY_KEYS;
     const btn = $('breakdownToggleBtn');
     if (btn) {
       btn.classList.toggle('open', breakdownExpanded);

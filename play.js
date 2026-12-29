@@ -14,8 +14,19 @@ import {
 } from '/board.js';
 
 const BOT_GAMES_KEY = 'lichess_me_bot_games_v1';
-const INLINE_DRAWERS = ['botMoreInline', 'friendsMoreInline', 'rapidMoreInline'];
 const USER_ICON_SVG = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
+const SF_LEVEL_ELO = { 1: '~800', 2: '~1100', 3: '~1400', 4: '~1700', 5: '~2000', 6: '~2300', 7: '~2600', 8: '~3000' };
+const ONLINE_PRESETS = {
+  rapid: [
+    { time: 8, inc: 0, sub: 'Rapid' }, { time: 10, inc: 0, sub: 'Rapid' }, { time: 10, inc: 5, sub: 'Rapid' },
+    { time: 15, inc: 0, sub: 'Rapid' }, { time: 15, inc: 10, sub: 'Rapid' }, { time: 20, inc: 10, sub: 'Rapid' },
+  ],
+  classical: [
+    { time: 30, inc: 0, sub: 'Classical' }, { time: 30, inc: 20, sub: 'Classical' }, { time: 45, inc: 0, sub: 'Classical' },
+    { time: 45, inc: 45, sub: 'Classical' }, { time: 60, inc: 0, sub: 'Classical' }, { time: 60, inc: 30, sub: 'Classical' },
+  ],
+};
+const MAIA_LABEL = (e) => (e <= 1000 ? 'Casual' : e <= 1400 ? 'Club' : e <= 1800 ? 'Strong' : e <= 2200 ? 'Master' : 'GM');
 
 export function loadBotGamesHistory() {
   try { return JSON.parse(localStorage.getItem(BOT_GAMES_KEY) || '[]'); } catch { return []; }
@@ -60,24 +71,17 @@ export function initPlay(ctx) {
   const { $, state, escapeHtml, showToast, loadPrefs, savePrefs, recordRecentList, closeAllSheets, ensureSession, syncViews, getReview } = ctx;
 
   const getChallengeTcLabel = () => {
-    const [sec, inc] = ($('challengeTcSelect').value || '180,2').split(',').map(Number);
+    const [sec, inc] = (state.challengeTc || '300,3').split(',').map(Number);
     return `${Math.round(sec / 60)}+${inc}`;
   };
 
-  function toggleInlineDrawer(targetId, forceOpen = null) {
-    const targetEl = $(targetId);
-    if (!targetEl) return;
-    const shouldOpen = forceOpen !== null ? forceOpen : targetEl.classList.contains('hidden');
-    for (const id of INLINE_DRAWERS) {
-      const open = id === targetId && shouldOpen;
-      $(id).classList.toggle('hidden', !open);
-      const btn = document.querySelector(`[data-inline-drawer="${id}"]`);
-      if (btn) { btn.classList.toggle('open', open); btn.setAttribute('aria-expanded', String(open)); }
-    }
+  function toggleFriendAddBar(forceOpen = null) {
+    const el = $('friendAddBar');
+    if (!el) return;
+    const open = forceOpen !== null ? forceOpen : el.classList.contains('hidden');
+    el.classList.toggle('hidden', !open);
+    if (open) setTimeout(() => $('challengeUserInput')?.focus(), 40);
   }
-  document.querySelectorAll('[data-inline-drawer]').forEach((btn) =>
-    btn.addEventListener('click', () => toggleInlineDrawer(btn.dataset.inlineDrawer))
-  );
 
   function getTopFriendsList() {
     const p = loadPrefs(), seen = new Set(), out = [];
@@ -93,65 +97,119 @@ export function initPlay(ctx) {
     return out;
   }
 
+  function renderBotTiles() {
+    const grid = $('botPresetGrid');
+    if (!grid) return;
+    if (state.botOnline) {
+      const base = Math.max(1, Math.min(3, (Number(state.aiCenterLv) || 3) - 2));
+      state.aiCenterLv = base + 2;
+      const lvs = [base, base + 1, base + 2, base + 3, base + 4, base + 5];
+      $('botStepDown').disabled = base <= 1;
+      $('botStepUp').disabled = base >= 3;
+      grid.innerHTML = lvs.map((lv) => `
+        <button class="preset-tile" data-play-kind="bot" data-lv="${lv}">
+          <span class="preset-main trunc">Lv.${lv}</span>
+          <span class="preset-sub">${SF_LEVEL_ELO[lv] || ''}</span>
+        </button>`).join('');
+      grid.querySelectorAll('.preset-tile').forEach((t) => t.addEventListener('click', () => {
+        const lv = Number(t.dataset.lv);
+        state.aiLevel = lv;
+        state.playSelection = { kind: 'bot', elo: lv * 300 + 500, lv };
+        savePrefs({ aiLevel: lv, playSelection: state.playSelection });
+        syncPlayPresetUI();
+      }));
+    } else {
+      const base = Math.max(600, Math.min(1600, Math.round(((Number(state.botCenterElo) || 1400) - 600) / 200) * 200));
+      state.botCenterElo = base + 600;
+      const elos = [0, 200, 400, 600, 800, 1000].map((d) => base + d);
+      $('botStepDown').disabled = base <= 600;
+      $('botStepUp').disabled = base >= 1600;
+      grid.innerHTML = elos.map((e) => `
+        <button class="preset-tile" data-play-kind="bot" data-elo="${e}">
+          <span class="preset-main trunc">${e}</span>
+          <span class="preset-sub">${MAIA_LABEL(e)}</span>
+        </button>`).join('');
+      grid.querySelectorAll('.preset-tile').forEach((t) => t.addEventListener('click', () => {
+        const elo = Number(t.dataset.elo);
+        state.playSelection = { kind: 'bot', elo };
+        savePrefs({ botElo: elo, playSelection: state.playSelection });
+        syncPlayPresetUI();
+      }));
+    }
+    syncPlayPresetUI();
+  }
+
+  function renderOnlineTiles() {
+    const grid = $('onlinePresetGrid');
+    if (!grid) return;
+    const list = ONLINE_PRESETS[state.onlineSpeed] || ONLINE_PRESETS.rapid;
+    grid.innerHTML = list.map((it) => `
+      <button class="preset-tile" data-play-kind="rapid" data-time="${it.time}" data-inc="${it.inc}">
+        <span class="preset-main">${it.time}+${it.inc}</span>
+        <span class="preset-sub">${it.sub}</span>
+      </button>`).join('');
+    grid.querySelectorAll('.preset-tile').forEach((t) => t.addEventListener('click', () => {
+      state.playSelection = { kind: 'rapid', time: Number(t.dataset.time), inc: Number(t.dataset.inc) };
+      savePrefs({ playSelection: state.playSelection });
+      syncPlayPresetUI();
+    }));
+    syncPlayPresetUI();
+  }
+
   function syncPlayPresetUI() {
     const sel = state.playSelection || { kind: 'bot', elo: 1400 };
     document.querySelectorAll('.preset-tile').forEach((tile) => {
       const k = tile.dataset.playKind;
       const match = k && sel.kind === k && (
-        k === 'bot' ? Number(tile.dataset.elo) === Number(sel.elo)
+        k === 'bot' ? (state.botOnline ? Number(tile.dataset.lv) === Number(sel.lv || state.aiLevel) : Number(tile.dataset.elo) === Number(sel.elo))
         : k === 'friend' ? (tile.dataset.friend || '').toLowerCase() === (sel.friend || '').toLowerCase()
         : Number(tile.dataset.time) === Number(sel.time) && Number(tile.dataset.inc) === Number(sel.inc)
       );
       tile.classList.toggle('selected', Boolean(match));
     });
-    $('seekTcGrid').querySelectorAll('.tc-btn').forEach((btn) =>
-      btn.classList.toggle('selected', sel.kind === 'rapid' && Number(btn.dataset.time) === Number(sel.time) && Number(btn.dataset.inc) === Number(sel.inc))
-    );
+    $('botModeToggle')?.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', (b.dataset.botMode === 'online') === Boolean(state.botOnline)));
+    $('botSideSeg')?.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.botSide === state.botColor));
+    $('friendTcSeg')?.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.ftc === state.challengeTc));
+    $('friendRatedPill')?.classList.toggle('on', Boolean(state.challengeRated));
+    $('friendRatedPill')?.setAttribute('aria-pressed', String(Boolean(state.challengeRated)));
+    $('onlineSpeedSeg')?.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.ospeed === state.onlineSpeed));
+    $('onlineRatedPill')?.classList.toggle('on', Boolean(state.seekRated));
+    $('onlineRatedPill')?.setAttribute('aria-pressed', String(Boolean(state.seekRated)));
+
     if (state.cancelSeek) return;
     if (sel.kind === 'bot') {
       if (state.botOnline) {
-        const lv = Number($('aiLevelSelect').value) || 2;
-        const [s, inc] = ($('aiTcSelect').value || '300,3').split(',').map(Number);
-        $('mainPlayBtn').textContent = `Play Stockfish Lv.${lv} · ${Math.round(s / 60)}+${inc}`;
+        const lv = Number(sel.lv || state.aiLevel) || 3;
+        $('mainPlayBtn').textContent = `Play Stockfish Lv.${lv} · 5+3`;
       } else {
-        $('mainPlayBtn').textContent = `Play Bot · ${sel.elo}`;
+        $('mainPlayBtn').textContent = `Play Maia · ${sel.elo || 1400}`;
       }
     } else if (sel.kind === 'friend' && sel.friend) {
       $('mainPlayBtn').textContent = `Challenge ${sel.friend} · ${getChallengeTcLabel()}`;
     } else {
-      $('mainPlayBtn').textContent = `Play Rapid · ${sel.time || 10}+${sel.inc || 0}`;
+      const sp = (sel.time || 10) >= 25 ? 'Classical' : 'Rapid';
+      $('mainPlayBtn').textContent = `Play ${sp} · ${sel.time || 10}+${sel.inc || 0}`;
     }
-  }
-
-  function syncBotModeUI() {
-    const online = Boolean(state.botOnline);
-    $('botModeToggle').querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', (b.dataset.botMode === 'online') === online));
-    $('botOfflineFields').classList.toggle('hidden', online);
-    $('botOnlineFields').classList.toggle('hidden', !online);
-    $('botSepSub').textContent = online ? 'Stockfish · Online' : 'Maia-3 · Offline';
-    syncPlayPresetUI();
   }
 
   function renderFriendsLobbyTiles() {
     const grid = $('friendsPresetGrid'), tcLabel = getChallengeTcLabel(), friends = getTopFriendsList();
-    $('friendsSepSub').textContent = `Lichess · ${tcLabel}`;
-    const top3 = friends.slice(0, 3);
-    grid.innerHTML = top3.map((f) => `
+    const slots = 6;
+    const shown = friends.slice(0, slots);
+    $('sepAddFriendBtn')?.classList.toggle('hidden', shown.length < slots);
+    grid.innerHTML = shown.map((f) => `
       <button class="preset-tile friend-tile" data-play-kind="friend" data-friend="${escapeHtml(f.username)}">
-        <span class="preset-main">${escapeHtml(f.username)}</span>
+        <span class="preset-main trunc">${escapeHtml(f.username)}</span>
         <span class="preset-sub">${f.online ? '● Online' : escapeHtml(f.tag || tcLabel)}</span>
       </button>
-    `).join('') + `<button class="preset-tile dashed" data-add-friend="1"><span class="preset-main">+</span><span class="preset-sub">Add friend</span></button>`.repeat(3 - top3.length);
+    `).join('') + `<button class="preset-tile dashed" data-add-friend="1"><span class="preset-main">+</span><span class="preset-sub">Add friend</span></button>`.repeat(slots - shown.length);
 
     grid.querySelectorAll('.preset-tile[data-play-kind="friend"]').forEach((t) => t.addEventListener('click', () => {
       state.playSelection = { kind: 'friend', friend: t.dataset.friend };
       savePrefs({ playSelection: state.playSelection });
       syncPlayPresetUI();
     }));
-    grid.querySelectorAll('[data-add-friend]').forEach((t) => t.addEventListener('click', () => {
-      toggleInlineDrawer('friendsMoreInline', true);
-      setTimeout(() => $('challengeUserInput').focus(), 40);
-    }));
+    grid.querySelectorAll('[data-add-friend]').forEach((t) => t.addEventListener('click', () => toggleFriendAddBar(true)));
     syncPlayPresetUI();
 
     $('friendListCard').classList.toggle('hidden', !friends.length);
@@ -164,6 +222,7 @@ export function initPlay(ctx) {
         $('challengeUserInput').value = b.dataset.pickFriend;
         state.playSelection = { kind: 'friend', friend: b.dataset.pickFriend };
         savePrefs({ playSelection: state.playSelection });
+        toggleFriendAddBar(false);
         syncPlayPresetUI();
       }));
     }
@@ -194,13 +253,10 @@ export function initPlay(ctx) {
     $('friendSyncHint').classList.toggle('hidden', !loggedIn || !state.needFollowReauth);
     if (loggedIn) {
       $('sheetUserName').textContent = `@${auth.user.username}`;
-      $('rapidSepSub').textContent = `Lichess · @${auth.user.username}`;
       if (!$('lichessUserInput').value.trim()) $('lichessUserInput').value = auth.user.username;
-    } else {
-      $('rapidSepSub').textContent = 'Lichess · Online';
     }
     renderFriendsLobbyTiles();
-    syncBotModeUI();
+    syncPlayPresetUI();
   }
 
   function stopLiveGameResources() {
@@ -256,11 +312,11 @@ export function initPlay(ctx) {
       const myOnTop = (state.flipped && lg.myColor === 'w') || (!state.flipped && lg.myColor === 'b');
       for (const id of ['topResult', 'mTopResult']) {
         if (myOnTop) setClockEl($(id), myClkTxt, myCls, myTurn, pacePct);
-        else setClockEl($(id), '—', 'result-pill');
+        else setClockEl($(id), '--:--', 'result-pill clock', true);
       }
       for (const id of ['bottomResult', 'mBotResult']) {
         if (!myOnTop) setClockEl($(id), myClkTxt, myCls, myTurn, pacePct);
-        else setClockEl($(id), '—', 'result-pill');
+        else setClockEl($(id), '--:--', 'result-pill clock', true);
       }
       return;
     }
@@ -508,8 +564,8 @@ export function initPlay(ctx) {
   async function startLocalBotGame(overrideElo = null, overrideColor = null) {
     if (state.cancelSeek) { state.cancelSeek(); state.cancelSeek = null; syncPlayPresetUI(); $('seekStatus').textContent = ''; }
     stopLiveGameResources(); closeAllSheets();
-    const botElo = Number(overrideElo || $('botEloSelect').value) || 1400;
-    const cChoice = overrideColor || $('botColorSelect').value || 'w';
+    const botElo = Number(overrideElo || state.playSelection?.elo) || 1400;
+    const cChoice = overrideColor || state.botColor || 'random';
     const myColor = cChoice === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : cChoice;
     const myName = state.lichessAuth?.user?.username || 'You', botName = 'Maia';
     state.liveGame = {
@@ -637,23 +693,21 @@ export function initPlay(ctx) {
     recordRecentList('recentChallenged', target, 12); renderFriendsLobbyTiles();
     if (!state.lichessAuth?.token) { showToast('Sign in with Lichess to challenge friends', '#7dd3fc'); startLichessLogin(); return; }
     savePrefs({ challengeUser: target });
-    const [limitSec, increment] = $('challengeTcSelect').value.split(',').map(Number);
-    $('sendChallengeBtn').disabled = true;
+    const [limitSec, increment] = (state.challengeTc || '300,3').split(',').map(Number);
     try {
-      await challengeUser(state.lichessAuth.token, target, { limitSec, increment, rated: $('challengeRatedCheck').checked });
+      await challengeUser(state.lichessAuth.token, target, { limitSec, increment, rated: Boolean(state.challengeRated) });
       closeAllSheets();
       showToast(`Challenge sent to ${target} (${getChallengeTcLabel()})`, '#7dd3fc');
     } catch (err) { showToast(err.message, '#fca5a5'); }
-    finally { $('sendChallengeBtn').disabled = false; }
   }
 
   async function launchOnlineStockfish() {
     if (!state.lichessAuth?.token) { showToast('Sign in with Lichess to play Stockfish online', '#7dd3fc'); startLichessLogin(); return; }
-    const level = Number($('aiLevelSelect').value) || 2;
-    const [limitSec, increment] = ($('aiTcSelect').value || '300,3').split(',').map(Number);
+    const level = Number(state.playSelection?.lv || state.aiLevel) || 3;
+    const limitSec = 300, increment = 3;
     $('mainPlayBtn').disabled = true;
     try {
-      const res = await challengeAi(state.lichessAuth.token, { level, limitSec, increment });
+      const res = await challengeAi(state.lichessAuth.token, { level, limitSec, increment, color: state.botColor === 'w' ? 'white' : state.botColor === 'b' ? 'black' : 'random' });
       if (res?.id) attachLiveBoardGame(res.id);
     } catch (err) { showToast(err.message, '#fca5a5'); }
     finally { $('mainPlayBtn').disabled = false; }
@@ -690,49 +744,72 @@ export function initPlay(ctx) {
     });
   }
 
-  // Bind Lobby & Live Controls
-  document.querySelectorAll('.preset-tile[data-play-kind="bot"], .preset-tile[data-play-kind="rapid"]').forEach((t) =>
-    t.addEventListener('click', () => {
-      if (t.dataset.playKind === 'bot') {
-        const elo = Number(t.dataset.elo);
-        state.playSelection = { kind: 'bot', elo };
-        $('botEloSelect').value = String(elo);
-        if (state.botOnline) {
-          const lv = { 1000: 2, 1400: 3, 1800: 5 }[elo];
-          if (lv) { $('aiLevelSelect').value = String(lv); savePrefs({ aiLevel: lv }); }
-        }
-      } else {
-        state.playSelection = { kind: 'rapid', time: Number(t.dataset.time), inc: Number(t.dataset.inc) };
-      }
-      savePrefs({ playSelection: state.playSelection }); syncPlayPresetUI();
-    })
-  );
-  $('botModeToggle').querySelectorAll('.seg-btn').forEach((b) => b.addEventListener('click', () => {
-    state.botOnline = b.dataset.botMode === 'online';
-    state.playSelection = { kind: 'bot', elo: Number($('botEloSelect').value) || 1400 };
-    savePrefs({ botOnline: state.botOnline, playSelection: state.playSelection }); syncBotModeUI();
+  // Bind Lobby Inline Controls (0 accordions!)
+  const stepBot = (dir) => {
+    if (state.botOnline) {
+      state.aiCenterLv = Math.max(3, Math.min(5, (Number(state.aiCenterLv) || 3) + dir));
+      state.aiLevel = Math.max(1, Math.min(8, (Number(state.playSelection?.lv || state.aiLevel) || 3) + dir));
+      state.playSelection = { kind: 'bot', elo: state.aiLevel * 300 + 500, lv: state.aiLevel };
+      savePrefs({ aiCenterLv: state.aiCenterLv, aiLevel: state.aiLevel, playSelection: state.playSelection });
+    } else {
+      state.botCenterElo = Math.max(1200, Math.min(2200, (Number(state.botCenterElo) || 1400) + dir * 200));
+      const curElo = Number(state.playSelection?.kind === 'bot' ? state.playSelection.elo : state.botCenterElo) || 1400;
+      const nextElo = Math.max(600, Math.min(2600, curElo + dir * 200));
+      state.playSelection = { kind: 'bot', elo: nextElo };
+      savePrefs({ botCenterElo: state.botCenterElo, botElo: nextElo, playSelection: state.playSelection });
+    }
+    renderBotTiles();
+  };
+  $('botStepDown')?.addEventListener('click', () => stepBot(-1));
+  $('botStepUp')?.addEventListener('click', () => stepBot(1));
+
+  $('botSideSeg')?.querySelectorAll('.seg-btn').forEach((b) => b.addEventListener('click', () => {
+    state.botColor = b.dataset.botSide;
+    savePrefs({ botColor: state.botColor });
+    syncPlayPresetUI();
   }));
+  $('botModeToggle')?.querySelectorAll('.seg-btn').forEach((b) => b.addEventListener('click', () => {
+    state.botOnline = b.dataset.botMode === 'online';
+    state.playSelection = state.botOnline
+      ? { kind: 'bot', elo: state.aiLevel * 300 + 500, lv: state.aiLevel }
+      : { kind: 'bot', elo: state.botCenterElo || 1400 };
+    savePrefs({ botOnline: state.botOnline, playSelection: state.playSelection });
+    renderBotTiles();
+  }));
+  $('friendTcSeg')?.querySelectorAll('.seg-btn').forEach((b) => b.addEventListener('click', () => {
+    state.challengeTc = b.dataset.ftc;
+    savePrefs({ challengeTc: state.challengeTc });
+    renderFriendsLobbyTiles();
+  }));
+  $('friendRatedPill')?.addEventListener('click', () => {
+    state.challengeRated = !state.challengeRated;
+    savePrefs({ challengeRated: state.challengeRated });
+    syncPlayPresetUI();
+  });
+  $('onlineSpeedSeg')?.querySelectorAll('.seg-btn').forEach((b) => b.addEventListener('click', () => {
+    state.onlineSpeed = b.dataset.ospeed;
+    const first = (ONLINE_PRESETS[state.onlineSpeed] || ONLINE_PRESETS.rapid)[0];
+    if (state.playSelection?.kind === 'rapid') state.playSelection = { kind: 'rapid', time: first.time, inc: first.inc };
+    savePrefs({ onlineSpeed: state.onlineSpeed, playSelection: state.playSelection });
+    renderOnlineTiles();
+  }));
+  $('onlineRatedPill')?.addEventListener('click', () => {
+    state.seekRated = !state.seekRated;
+    savePrefs({ seekRated: state.seekRated });
+    syncPlayPresetUI();
+  });
+  $('sepAddFriendBtn')?.addEventListener('click', () => toggleFriendAddBar());
+  $('closeFriendAddBtn')?.addEventListener('click', () => toggleFriendAddBar(false));
+
   $('mainPlayBtn').addEventListener('click', () => {
     if (state.cancelSeek) { state.cancelSeek(); state.cancelSeek = null; $('seekStatus').textContent = ''; syncPlayPresetUI(); return; }
     const sel = state.playSelection || { kind: 'bot', elo: 1400 };
-    if (sel.kind === 'bot') state.botOnline ? launchOnlineStockfish() : startLocalBotGame(sel.elo, $('botColorSelect').value || 'w');
+    if (sel.kind === 'bot') state.botOnline ? launchOnlineStockfish() : startLocalBotGame(sel.elo, state.botColor || 'random');
     else if (sel.kind === 'friend' && sel.friend) sendFriendChallenge(sel.friend);
-    else beginLichessSeek(sel.time || 10, sel.inc || 0, $('seekRatedCheck').checked);
+    else beginLichessSeek(sel.time || 10, sel.inc || 0, Boolean(state.seekRated));
   });
-  $('seekTcGrid').querySelectorAll('.tc-btn').forEach((b) => b.addEventListener('click', () => {
-    state.playSelection = { kind: 'rapid', time: Number(b.dataset.time), inc: Number(b.dataset.inc) };
-    savePrefs({ moreSeekTime: state.playSelection.time, moreSeekInc: state.playSelection.inc, playSelection: state.playSelection });
-    syncPlayPresetUI();
-  }));
-  $('seekRatedCheck').addEventListener('change', () => savePrefs({ seekRated: $('seekRatedCheck').checked }));
-  $('challengeTcSelect').addEventListener('change', () => { savePrefs({ challengeTc: $('challengeTcSelect').value }); renderFriendsLobbyTiles(); });
-  $('challengeRatedCheck').addEventListener('change', () => savePrefs({ challengeRated: $('challengeRatedCheck').checked }));
-  $('aiLevelSelect').addEventListener('change', () => { savePrefs({ aiLevel: Number($('aiLevelSelect').value) }); state.playSelection = { kind: 'bot', elo: Number($('botEloSelect').value) || 1400 }; syncPlayPresetUI(); });
-  $('aiTcSelect').addEventListener('change', () => { savePrefs({ aiTc: $('aiTcSelect').value }); state.playSelection = { kind: 'bot', elo: Number($('botEloSelect').value) || 1400 }; syncPlayPresetUI(); });
-  $('botEloSelect').addEventListener('change', () => { const elo = Number($('botEloSelect').value) || 1400; state.playSelection = { kind: 'bot', elo }; savePrefs({ botElo: elo, playSelection: state.playSelection }); syncPlayPresetUI(); });
-  $('botColorSelect').addEventListener('change', () => savePrefs({ botColor: $('botColorSelect').value }));
 
-  for (const id of ['sheetLoginBtn', 'friendLoginBtn', 'friendResyncBtn']) $(id).addEventListener('click', () => startLichessLogin());
+  for (const id of ['sheetLoginBtn', 'friendLoginBtn', 'friendResyncBtn']) $(id)?.addEventListener('click', () => startLichessLogin());
   $('sheetLogoutBtn').addEventListener('click', async () => {
     if (state.stopLichessStream) state.stopLichessStream();
     state.stopLichessStream = null;
@@ -740,16 +817,17 @@ export function initPlay(ctx) {
     state.lichessAuth = null; state.lichessFriends = []; state.needFollowReauth = false;
     updateLichessAuthUI(); showToast('Signed out of Lichess');
   });
-  $('pinFriendBtn').addEventListener('click', () => {
+  const addFriendFromInput = () => {
     const target = $('challengeUserInput').value.trim();
     if (!target) { showToast('Enter a Lichess username', '#f7c631'); return; }
     recordRecentList('pinnedFriends', target, 12);
     state.playSelection = { kind: 'friend', friend: target };
     savePrefs({ playSelection: state.playSelection, challengeUser: target });
-    renderFriendsLobbyTiles(); toggleInlineDrawer('friendsMoreInline', false);
+    renderFriendsLobbyTiles(); toggleFriendAddBar(false);
     showToast(`Added ${target} to Friends`);
-  });
-  $('sendChallengeBtn').addEventListener('click', () => sendFriendChallenge($('challengeUserInput').value));
+  };
+  $('pinFriendBtn').addEventListener('click', addFriendFromInput);
+  $('challengeUserInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') addFriendFromInput(); });
   $('acceptChallengeBtn').addEventListener('click', async () => {
     if (!state.incomingChallenge || !state.lichessAuth?.token) return;
     const id = state.incomingChallenge.id; $('incomingChallengeBox').classList.add('hidden'); state.incomingChallenge = null;
@@ -820,8 +898,9 @@ export function initPlay(ctx) {
     syncViews();
   });
 
+  renderBotTiles();
   renderFriendsLobbyTiles();
-  syncBotModeUI();
+  renderOnlineTiles();
 
   return { renderPlayBoardAndBars, updateLichessAuthUI, syncLichessFollowing, connectLichessLiveStream, getTopFriendsList, startAutoPlayGame };
 }

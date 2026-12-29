@@ -70,6 +70,14 @@ const state = {
   autoArrow: prefs.autoArrow !== undefined ? Boolean(prefs.autoArrow) : true,
   soundEnabled: prefs.soundEnabled !== undefined ? Boolean(prefs.soundEnabled) : true,
   botOnline: Boolean(prefs.botOnline),
+  botColor: ['w', 'b', 'random'].includes(prefs.botColor) ? prefs.botColor : 'random',
+  botCenterElo: Number(prefs.botCenterElo) || 1400,
+  aiCenterLv: Number(prefs.aiCenterLv) || 3,
+  aiLevel: Number(prefs.aiLevel) || 3,
+  challengeTc: ['180,2', '300,3', '600,5'].includes(prefs.challengeTc) ? prefs.challengeTc : '300,3',
+  challengeRated: prefs.challengeRated !== undefined ? Boolean(prefs.challengeRated) : true,
+  onlineSpeed: prefs.onlineSpeed === 'classical' ? 'classical' : 'rapid',
+  seekRated: prefs.seekRated !== undefined ? Boolean(prefs.seekRated) : true,
   playSelection: prefs.playSelection || { kind: 'bot', elo: 1400 },
 };
 
@@ -77,13 +85,6 @@ const state = {
 $('lichessUserInput').value = prefs.lichessUser || '';
 $('chesscomUserInput').value = prefs.chesscomUser || '';
 $('challengeUserInput').value = prefs.challengeUser || '';
-$('challengeTcSelect').value = prefs.challengeTc || '180,2';
-$('challengeRatedCheck').checked = Boolean(prefs.challengeRated);
-$('aiLevelSelect').value = String(prefs.aiLevel || 2);
-$('aiTcSelect').value = prefs.aiTc || '300,3';
-$('botEloSelect').value = String(prefs.botElo || 1400);
-$('botColorSelect').value = prefs.botColor || 'w';
-$('seekRatedCheck').checked = prefs.seekRated !== undefined ? Boolean(prefs.seekRated) : true;
 $('optSound').checked = state.soundEnabled;
 $('optShowCoords').checked = state.showCoords;
 $('optAutoFlip').checked = state.autoFlip;

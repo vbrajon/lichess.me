@@ -366,10 +366,11 @@ export function initPuzzles(ctx) {
     $('puzzleDoneWrap').classList.toggle('hidden', !isDone);
     $('puzzleFooter').classList.toggle('hidden', isDone);
 
+    const showNum = ps.items.length <= 10;
     const storiesHtml = ps.items.map((_, i) => {
       const r = ps.results?.[i];
       const cls = [r === 'ok' ? 'ok' : r === 'skip' ? 'skip' : r === 'bad' ? 'bad' : '', (!isDone && i === ps.idx) ? 'cur' : ''].filter(Boolean).join(' ');
-      return `<button type="button" class="pz-story-btn${cls ? ` ${cls}` : ''}" data-pz-idx="${i}" title="Puzzle ${i + 1}"><span class="pz-story-bar"></span></button>`;
+      return `<button type="button" class="pz-story-btn${cls ? ` ${cls}` : ''}" data-pz-idx="${i}" title="Puzzle ${i + 1}"><span class="pz-story-bar">${showNum ? i + 1 : ''}</span></button>`;
     }).join('');
     $('mPzStories').innerHTML = storiesHtml;
     $('dPzStories').innerHTML = storiesHtml;
@@ -413,15 +414,6 @@ export function initPuzzles(ctx) {
     if ($('dPzPhase')) $('dPzPhase').textContent = phaseTxt;
     if ($('dPzMove')) $('dPzMove').textContent = moveTxt;
 
-    // Step capsule bars
-    let barsHtml = '';
-    for (let i = 0; i < totalSteps; i++) {
-      const done = solvedOrRevealed || i < ps.stepIdx;
-      const cur = !done && i === ps.stepIdx;
-      barsHtml += `<span class="${done ? 'done' : cur ? 'cur' : ''}"></span>`;
-    }
-    $('puzzleStepDots').innerHTML = barsHtml;
-
     const kicker = $('puzzleKicker');
     const kickerTxt = $('puzzleKickerTxt');
     const titleEl = $('puzzlePromptTitle');
@@ -438,6 +430,10 @@ export function initPuzzles(ctx) {
     }
 
     const playedTag = `${p.playedSan}${p.kind === 'blunder' ? '??' : ''}`;
+    const askSlotsHtml = (rem) => Array.from({ length: Math.max(0, rem) }, (_, i) =>
+      `<span class="pz-mv ask${i ? ' dim' : ''}">?</span>`
+    ).join('');
+    const remSlots = Math.max(1, totalSteps - (ps.stepIdx || 0));
 
     if (ps.status === 'asking') {
       if (ps.stepIdx > 0) {
@@ -447,7 +443,7 @@ export function initPuzzles(ctx) {
         subEl.innerHTML = '';
         tickerEl.innerHTML = `<span class="pz-mv num">${p.moveNumber}.</span>`
           + ps.playedLine.map((s, idx) => `<span class="pz-mv ${idx % 2 === 0 ? 'ok' : 'cur'}">${escapeHtml(s)}</span>`).join('')
-          + `<span class="pz-mv ask">?</span>`;
+          + askSlotsHtml(remSlots);
       } else {
         kicker.className = `pz-kicker ${p.kind === 'opportunity' ? 'opp' : 'blunder'}`;
         kickerTxt.textContent = p.kind === 'opportunity'
@@ -458,8 +454,8 @@ export function initPuzzles(ctx) {
           : 'Find the best move';
         subEl.innerHTML = '';
         tickerEl.innerHTML = p.prevSan
-          ? `<span class="pz-mv num">${p.prevMoveNumber}.</span><span class="pz-mv">…</span><span class="pz-mv cur">${escapeHtml(p.prevSan)}</span><span class="pz-mv ask">?</span>`
-          : `<span class="pz-mv num">${p.moveNumber}.</span><span class="pz-mv ask">?</span>`;
+          ? `<span class="pz-mv num">${p.prevMoveNumber}.</span><span class="pz-mv">…</span><span class="pz-mv cur">${escapeHtml(p.prevSan)}</span>${askSlotsHtml(remSlots)}`
+          : `<span class="pz-mv num">${p.moveNumber}.</span>${askSlotsHtml(remSlots)}`;
       }
     } else if (ps.status === 'stepping') {
       kicker.className = 'pz-kicker ok';
@@ -467,7 +463,8 @@ export function initPuzzles(ctx) {
       titleEl.textContent = `${ps.lastTry?.san || ''} — nice!`;
       subEl.textContent = 'Opponent is replying…';
       tickerEl.innerHTML = `<span class="pz-mv num">${p.moveNumber}.</span>`
-        + ps.playedLine.map((s, idx) => `<span class="pz-mv ${idx % 2 === 0 ? 'ok' : 'cur'}">${escapeHtml(s)}</span>`).join('');
+        + ps.playedLine.map((s, idx) => `<span class="pz-mv ${idx % 2 === 0 ? 'ok' : 'cur'}">${escapeHtml(s)}</span>`).join('')
+        + askSlotsHtml(Math.max(0, totalSteps - ps.stepIdx - 1));
     } else if (ps.status === 'blunder_repeat') {
       kicker.className = 'pz-kicker err';
       kickerTxt.textContent = 'Your game blunder!';
@@ -562,7 +559,7 @@ export function initPuzzles(ctx) {
           refreshExploreEval(ps);
         }));
       } else {
-        tickerEl.innerHTML = `<span class="pz-mv">Tap pieces on the board to continue…</span>`;
+        tickerEl.innerHTML = `<span class="pz-mv">Tap pieces to explore…</span>`;
       }
     }
 
@@ -598,8 +595,6 @@ export function initPuzzles(ctx) {
       $('mPzMetaSub').innerHTML = (ps.status === 'asking' || ps.status === 'stepping') ? metaHtml : (subEl.innerHTML || metaHtml);
 
       const showPillRight = !evPill.classList.contains('hidden');
-      $('mPzStepDots').innerHTML = barsHtml;
-      $('mPzStepDots').classList.toggle('hidden', showPillRight);
       $('mPzEvalPill').className = `eval-pill sm${evPill.classList.contains('dark') ? ' dark' : ''}${showPillRight ? '' : ' hidden'}`;
       $('mPzEvalPill').textContent = evPill.textContent;
     }
@@ -912,10 +907,11 @@ export function initPuzzles(ctx) {
     if (!ps) return;
     const isDone = ps.idx >= ps.items.length;
     const stats = countStats(ps);
+    const showNum = ps.items.length <= 10;
     const storiesHtml = ps.items.map((_, i) => {
       const r = ps.results?.[i];
       const cls = [r === 'ok' ? 'ok' : r === 'skip' ? 'skip' : r === 'bad' ? 'bad' : '', (!isDone && i === ps.idx) ? 'cur' : ''].filter(Boolean).join(' ');
-      return `<button type="button" class="pz-story-btn${cls ? ` ${cls}` : ''}" data-pz-idx="${i}" title="Puzzle ${i + 1}"><span class="pz-story-bar"></span></button>`;
+      return `<button type="button" class="pz-story-btn${cls ? ` ${cls}` : ''}" data-pz-idx="${i}" title="Puzzle ${i + 1}"><span class="pz-story-bar">${showNum ? i + 1 : ''}</span></button>`;
     }).join('');
     $('mPzStories').innerHTML = storiesHtml;
     $('dPzStories').innerHTML = storiesHtml;

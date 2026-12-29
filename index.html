@@ -73,7 +73,7 @@
             </div>
             <div class="coach-card tone-neutral" id="mReviewCard">
               <div class="cc-left">
-                <span class="cls-dot" id="mStripBadge" style="background:#81b64c"></span>
+                <span class="cls-dot" id="mStripBadge"></span>
                 <div class="cc-copy trunc">
                   <div class="cc-title trunc" id="mStripSan">Start</div>
                   <div class="cc-sub trunc" id="mStripBest"></div>
@@ -90,14 +90,13 @@
             </div>
             <div class="coach-card tone-red" id="mPzCard">
               <div class="cc-left">
-                <span class="cls-dot" id="mPzBadge" style="background:#fa412d"></span>
+                <span class="cls-dot" id="mPzBadge"></span>
                 <div class="cc-copy trunc">
                   <div class="cc-title trunc" id="mPzTitle">Find the best move</div>
                   <div class="cc-sub trunc" id="mPzMetaSub"></div>
                 </div>
               </div>
               <div class="cc-right">
-                <div class="pz-step-bars" id="mPzStepDots"></div>
                 <span class="eval-pill sm hidden" id="mPzEvalPill">0.0</span>
               </div>
             </div>
@@ -178,7 +177,7 @@
           <button class="btn green" id="fetchChesscomBtn">Load</button>
         </div>
 
-        <div id="srcProfileBody" style="display:flex;flex-direction:column;gap:8px;">
+        <div id="srcProfileBody">
           <div class="analyze-toolbar hidden" id="analyzeFilterBar">
             <div class="seg sm" id="analyzeCountSeg">
               <button type="button" class="seg-btn count-seg-btn active" data-count="100">100</button>
@@ -222,7 +221,7 @@
           <div class="list-load-more hidden" id="analyzeLoadMore"></div>
         </div>
 
-        <div id="srcPgn" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+        <div id="srcPgn" class="col hidden">
           <textarea id="importAnyInput" placeholder="Paste Lichess URL, Chess.com URL, PGN, or FEN..."></textarea>
           <button class="btn green" id="importAnyBtn">Analyze</button>
           <div class="games-list-head hidden" id="localHistoryHead">
@@ -237,20 +236,20 @@
 
       <!-- ANALYZE: Summary View -->
       <div class="panel-body hidden" id="summaryView">
-        <div class="desktop-only-back" style="display:flex;align-items:center;justify-content:space-between;">
+        <div class="desktop-only-back row between">
           <button class="btn subtle" id="backToListBtn">← Back</button>
         </div>
         <div class="acc-grid">
           <div class="acc-label">Players</div>
-          <div class="acc-player"><div class="avatar" id="sumWhiteAvatar" style="width:38px;height:38px;">W</div><span class="trunc" id="sumWhiteName">White</span></div>
-          <div class="acc-player"><div class="avatar" id="sumBlackAvatar" style="width:38px;height:38px;">B</div><span class="trunc" id="sumBlackName">Black</span></div>
+          <div class="acc-player"><div class="avatar" id="sumWhiteAvatar">W</div><span class="trunc" id="sumWhiteName">White</span></div>
+          <div class="acc-player"><div class="avatar" id="sumBlackAvatar">B</div><span class="trunc" id="sumBlackName">Black</span></div>
           <div class="acc-label">Accuracy</div>
           <div><div class="acc-pill white" id="sumWhiteAcc">—</div></div>
           <div><div class="acc-pill black" id="sumBlackAcc">—</div></div>
         </div>
-        <div class="card inset" id="phaseCard" style="padding:6px 8px;gap:3px;">
+        <div class="card inset" id="phaseCard">
           <div class="opening-bar hidden" id="sumOpeningBar">
-            <span class="cls-dot sm" id="sumOpeningDot" style="background:#c49a6c"></span>
+            <span class="cls-dot sm" id="sumOpeningDot"></span>
             <span class="trunc" id="sumOpeningText"></span>
           </div>
           <div class="phase-row"><span class="phase-name">Opening</span><span class="phase-val" id="phaseOpenW">—</span><span class="phase-val" id="phaseOpenB">—</span></div>
@@ -278,13 +277,13 @@
 
       <!-- ANALYZE: Step-by-Step View -->
       <div class="panel-body hidden" id="stepView">
-        <div class="desktop-only-step" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+        <div class="desktop-only-step row between">
           <button class="btn subtle" id="backToSummaryBtn">← Summary</button>
           <button class="btn subtle" id="stepBackToListBtn">Games</button>
         </div>
         <div class="move-strip desktop-only-step">
           <div class="move-strip-left">
-            <span class="cls-dot" id="moveStripBadge" style="background:#81b64c"></span>
+            <span class="cls-dot" id="moveStripBadge"></span>
             <span class="move-strip-san" id="moveStripSan">Start</span>
             <span class="move-strip-best trunc" id="moveStripBest"></span>
           </div>
@@ -299,7 +298,7 @@
         <div class="stage-bottom-row m-branch-bar hidden" id="mStepBranchRow">
           <div class="m-branch-pill trunc" id="mBranchLinePill">Line</div>
         </div>
-        <div class="card inset" id="inlineExploreBox" style="flex-shrink:0;">
+        <div class="card inset" id="inlineExploreBox">
           <div class="inline-explore-head">
             <span id="inlineExploreTitle">Explore · Top moves</span>
             <span class="inline-branch-line trunc hidden" id="inlineBranchLine"></span>
@@ -314,7 +313,7 @@
 
       <!-- ANALYZE: FEN Explorer -->
       <div class="panel-body hidden" id="fenView">
-        <div class="desktop-only-back" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div class="desktop-only-back row between">
           <button class="btn subtle" id="fenBackBtn">← Back</button>
           <span class="eval-pill" id="fenEvalPill">0.00</span>
         </div>
@@ -327,7 +326,7 @@
 
       <!-- ANALYZE: Puzzles Trainer (Header V4 + Body C Review-Twin Ticker + A vs-line) -->
       <div class="panel-body hidden" id="puzzleView">
-        <div class="desktop-only-back" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div class="desktop-only-back row between">
           <button class="btn subtle" id="puzzleBackBtn">← Back</button>
           <span class="chip" id="puzzleScorePill">✓ 0 · ✗ 0</span>
         </div>
@@ -349,7 +348,6 @@
           <div class="pz-c-body" id="puzzleBanner">
             <div class="pz-kicker-row">
               <span class="pz-kicker blunder" id="puzzleKicker"><i></i><span id="puzzleKickerTxt">Your blunder</span></span>
-              <div class="pz-step-bars" id="puzzleStepDots"></div>
             </div>
             <div class="pz-title-row">
               <div class="pz-v1-title trunc" id="puzzlePromptTitle">Find the best move</div>
@@ -362,14 +360,14 @@
             <div class="pz-vs-line trunc" id="puzzlePromptSub"></div>
           </div>
         </div>
-        <div id="puzzleDoneWrap" class="card hidden" style="align-items:center;text-align:center;padding:20px 14px;gap:10px;">
+        <div id="puzzleDoneWrap" class="card pz-done-card hidden">
           <div class="pz-done-title">Session complete</div>
           <div id="puzzleDoneScore" class="pz-done-score"></div>
           <div id="puzzleDonePhases" class="pz-done-phases"></div>
           <div id="puzzleDoneSub" class="t-muted"></div>
-          <div style="display:flex;gap:8px;width:100%;margin-top:6px;">
-            <button class="btn subtle" id="puzzleDoneBackBtn" style="flex:1;">← Back</button>
-            <button class="btn green" id="puzzleRetryBtn" style="flex:1.3;">Practice again</button>
+          <div class="row w-full pz-done-actions">
+            <button class="btn subtle f1" id="puzzleDoneBackBtn">← Back</button>
+            <button class="btn green f13" id="puzzleRetryBtn">Practice again</button>
           </div>
         </div>
       </div>
@@ -377,87 +375,70 @@
       <!-- PLAY VIEW -->
       <div class="panel-body" id="playView">
         <div class="challenge-banner hidden" id="incomingChallengeBox">
-          <div id="incomingChallengeText" style="font-weight:700;">Challenge received!</div>
-          <div style="display:flex;gap:8px;">
-            <button class="btn green" id="acceptChallengeBtn" style="flex:1;padding:7px;">Accept</button>
-            <button class="btn" id="declineChallengeBtn" style="flex:1;padding:7px;">Decline</button>
+          <div id="incomingChallengeText" class="challenge-title">Challenge received!</div>
+          <div class="row">
+            <button class="btn green f1" id="acceptChallengeBtn">Accept</button>
+            <button class="btn f1" id="declineChallengeBtn">Decline</button>
           </div>
         </div>
 
         <div id="playLobby" class="play-lobby-wrap">
           <div class="play-group">
-            <button type="button" class="play-sep" id="moreBotBtn" data-inline-drawer="botMoreInline" aria-expanded="false">
-              <span>Bot</span><span class="play-sep-sub" id="botSepSub">Maia-3 · Offline</span><span class="play-sep-line"></span>
-              <span class="play-sep-chev"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
-            </button>
-            <div class="preset-grid">
-              <button class="preset-tile" data-play-kind="bot" data-elo="1000"><span class="preset-main trunc">1000</span><span class="preset-sub">Casual</span></button>
-              <button class="preset-tile selected" data-play-kind="bot" data-elo="1400"><span class="preset-main trunc">1400</span><span class="preset-sub">Club</span></button>
-              <button class="preset-tile" data-play-kind="bot" data-elo="1800"><span class="preset-main trunc">1800</span><span class="preset-sub">Strong</span></button>
-            </div>
-            <div class="card inset hidden" id="botMoreInline">
-              <div class="seg surface-card" id="botModeToggle">
-                <button type="button" class="seg-btn active" data-bot-mode="offline">Offline · Maia</button>
-                <button type="button" class="seg-btn" data-bot-mode="online">Online · Stockfish</button>
+            <div class="sep-row">
+              <span class="sep-lbl">Bot</span>
+              <span class="play-sep-line"></span>
+              <div class="seg sm" id="botStepSeg">
+                <button type="button" class="seg-btn sep-step-btn" id="botStepDown" title="Lower rating">−</button>
+                <button type="button" class="seg-btn sep-step-btn" id="botStepUp" title="Higher rating">+</button>
               </div>
-              <div id="botOfflineFields" style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
-                <select id="botEloSelect">
-                  <option value="600">600 Elo</option><option value="800">800 Elo</option><option value="1000">1000 Elo</option>
-                  <option value="1200">1200 Elo</option><option value="1400">1400 Elo</option><option value="1600">1600 Elo</option>
-                  <option value="1800">1800 Elo</option><option value="2000">2000 Elo</option><option value="2300">2300 Elo</option><option value="2600">2600 Elo</option>
-                </select>
-                <select id="botColorSelect">
-                  <option value="w">Play White</option><option value="random">Random side</option><option value="b">Play Black</option>
-                </select>
+              <div class="seg sm" id="botSideSeg">
+                <button type="button" class="seg-btn sep-pawn-btn" data-bot-side="w" title="Play White"><span class="p-dot w"></span></button>
+                <button type="button" class="seg-btn sep-pawn-btn active" data-bot-side="random" title="Random side"><span class="p-dot r"></span></button>
+                <button type="button" class="seg-btn sep-pawn-btn" data-bot-side="b" title="Play Black"><span class="p-dot b"></span></button>
               </div>
-              <div id="botOnlineFields" class="hidden" style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
-                <select id="aiLevelSelect">
-                  <option value="1">Lv. 1 (~800)</option><option value="2">Lv. 2 (~1100)</option><option value="3">Lv. 3 (~1400)</option>
-                  <option value="4">Lv. 4 (~1700)</option><option value="5">Lv. 5 (~2000)</option><option value="6">Lv. 6 (~2300)</option>
-                  <option value="7">Lv. 7 (~2600)</option><option value="8">Lv. 8 (~3000)</option>
-                </select>
-                <select id="aiTcSelect">
-                  <option value="180,2">3+2 Blitz</option><option value="300,3">5+3 Blitz</option><option value="600,0">10+0 Rapid</option>
-                </select>
+              <div class="seg sm" id="botModeToggle">
+                <button type="button" class="seg-btn active" data-bot-mode="offline">Maia</button>
+                <button type="button" class="seg-btn" data-bot-mode="online">SF</button>
               </div>
             </div>
+            <div class="preset-grid" id="botPresetGrid"></div>
           </div>
 
           <div class="play-group">
-            <button type="button" class="play-sep" id="moreFriendsBtn" data-inline-drawer="friendsMoreInline" aria-expanded="false">
-              <span>Friends</span><span class="play-sep-sub" id="friendsSepSub">Lichess · 3+2</span><span class="play-sep-line"></span>
-              <span class="play-sep-chev"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
-            </button>
+            <div class="sep-row">
+              <span class="sep-lbl">Friends</span>
+              <button type="button" class="sep-add-btn hidden" id="sepAddFriendBtn" title="Add friend">+</button>
+              <span class="play-sep-line"></span>
+              <div class="seg sm" id="friendTcSeg">
+                <button type="button" class="seg-btn" data-ftc="180,2">3+2</button>
+                <button type="button" class="seg-btn active" data-ftc="300,3">5+3</button>
+                <button type="button" class="seg-btn" data-ftc="600,5">10+5</button>
+              </div>
+              <button type="button" class="toggle-pill on" id="friendRatedPill" aria-pressed="true">Rated<span class="tp-sw"></span></button>
+            </div>
             <div class="preset-grid" id="friendsPresetGrid">
               <button class="preset-tile dashed" data-add-friend="1"><span class="preset-main">+</span><span class="preset-sub">Add friend</span></button>
               <button class="preset-tile dashed" data-add-friend="1"><span class="preset-main">+</span><span class="preset-sub">Add friend</span></button>
               <button class="preset-tile dashed" data-add-friend="1"><span class="preset-main">+</span><span class="preset-sub">Add friend</span></button>
+              <button class="preset-tile dashed" data-add-friend="1"><span class="preset-main">+</span><span class="preset-sub">Add friend</span></button>
+              <button class="preset-tile dashed" data-add-friend="1"><span class="preset-main">+</span><span class="preset-sub">Add friend</span></button>
+              <button class="preset-tile dashed" data-add-friend="1"><span class="preset-main">+</span><span class="preset-sub">Add friend</span></button>
             </div>
-            <div class="card inset hidden" id="friendsMoreInline">
+            <div class="card inset hidden" id="friendAddBar">
               <div class="input-row">
                 <input type="text" id="challengeUserInput" placeholder="Lichess username" autocomplete="off" />
-                <select id="challengeTcSelect" style="width:108px;">
-                  <option value="180,2">3+2</option><option value="300,0">5+0</option><option value="300,3">5+3</option><option value="600,0">10+0</option>
-                </select>
+                <button class="btn green" id="pinFriendBtn">Add</button>
+                <button type="button" class="btn subtle" id="closeFriendAddBtn" title="Close">✕</button>
               </div>
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                <label class="t-check-lbl">
-                  <input type="checkbox" class="ios-switch" id="challengeRatedCheck" /> Rated
-                </label>
-                <div style="display:flex;gap:6px;">
-                  <button class="btn subtle" id="pinFriendBtn">Pin</button>
-                  <button class="btn green" id="sendChallengeBtn" style="padding:7px 12px;">Challenge</button>
-                </div>
-              </div>
-              <div id="friendListCard" class="hidden" style="display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--border);padding-top:7px;">
+              <div id="friendListCard" class="col div-top hidden">
                 <div class="inline-sub-row"><span>All friends</span><span id="friendListCount">0</span></div>
                 <div class="friend-chips" id="friendSheetList"></div>
               </div>
-              <div id="friendNeedLogin" style="display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--border);padding-top:7px;">
+              <div id="friendNeedLogin" class="row between div-top">
                 <span class="t-muted">Sign in to sync Lichess friends</span>
                 <button class="btn subtle sm" id="friendLoginBtn">Sign in</button>
               </div>
-              <div id="friendSyncHint" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--border);padding-top:7px;">
+              <div id="friendSyncHint" class="row between div-top hidden">
                 <span class="t-muted">Reconnect to sync following list</span>
                 <button class="btn subtle sm" id="friendResyncBtn">Reconnect</button>
               </div>
@@ -465,28 +446,16 @@
           </div>
 
           <div class="play-group">
-            <button type="button" class="play-sep" id="moreRapidBtn" data-inline-drawer="rapidMoreInline" aria-expanded="false">
-              <span>Rapid</span><span class="play-sep-sub" id="rapidSepSub">Lichess · Online</span><span class="play-sep-line"></span>
-              <span class="play-sep-chev"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
-            </button>
-            <div class="preset-grid">
-              <button class="preset-tile" data-play-kind="rapid" data-time="10" data-inc="0"><span class="preset-main">10+0</span><span class="preset-sub">Rapid</span></button>
-              <button class="preset-tile" data-play-kind="rapid" data-time="10" data-inc="5"><span class="preset-main">10+5</span><span class="preset-sub">Rapid</span></button>
-              <button class="preset-tile" data-play-kind="rapid" data-time="15" data-inc="10"><span class="preset-main">15+10</span><span class="preset-sub">Rapid</span></button>
-            </div>
-            <div class="card inset hidden" id="rapidMoreInline">
-              <div class="tc-grid" id="seekTcGrid">
-                <button class="tc-btn" data-time="8" data-inc="0">8+0</button><button class="tc-btn" data-time="15" data-inc="0">15+0</button>
-                <button class="tc-btn" data-time="20" data-inc="0">20+0</button><button class="tc-btn" data-time="30" data-inc="0">30+0</button>
-                <button class="tc-btn" data-time="30" data-inc="20">30+20</button><button class="tc-btn" data-time="45" data-inc="45">45+45</button>
+            <div class="sep-row">
+              <span class="sep-lbl">Online</span>
+              <span class="play-sep-line"></span>
+              <div class="seg sm" id="onlineSpeedSeg">
+                <button type="button" class="seg-btn active" data-ospeed="rapid">Rapid</button>
+                <button type="button" class="seg-btn" data-ospeed="classical">Classical</button>
               </div>
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                <label class="t-check-lbl">
-                  <input type="checkbox" class="ios-switch" id="seekRatedCheck" checked /> Rated
-                </label>
-                <span class="t-muted">Tap a time, then Play</span>
-              </div>
+              <button type="button" class="toggle-pill on" id="onlineRatedPill" aria-pressed="true">Rated<span class="tp-sw"></span></button>
             </div>
+            <div class="preset-grid" id="onlinePresetGrid"></div>
           </div>
         </div>
 
@@ -508,7 +477,7 @@
             <span id="liveTurnText">Connecting...</span>
             <a id="liveLichessLink" href="#" target="_blank" class="t-link-muted">Lichess ↗</a>
           </div>
-          <div class="mobile-ticker-bar card inset" id="mLiveTickerWrap" style="flex-direction:row;padding:4px 8px;min-height:38px;">
+          <div class="mobile-ticker-bar card inset" id="mLiveTickerWrap">
             <div class="m-ticker-scroll" id="mLiveTickerScroll"></div>
           </div>
           <div class="move-list" id="liveMoveList"></div>
@@ -523,15 +492,15 @@
         <div class="seek-status-line" id="seekStatus"></div>
         <button class="btn green hero" id="mainPlayBtn">Play Bot · 1400</button>
       </div>
-      <div class="panel-footer hidden" id="summaryFooter"><button class="btn green lg" id="startReviewBtn">Start Review</button></div>
+      <div class="panel-footer hidden" id="summaryFooter"><button class="btn green hero" id="startReviewBtn">Start Review</button></div>
       <div class="panel-footer hidden" id="stepFooter">
         <div class="step-nav-row" id="stepNavRow">
           <button class="btn" id="mPrevBtn">Prev</button>
           <button class="btn green" id="mNextBtn">Next</button>
         </div>
         <div class="step-nav-row hidden" id="stepBranchFooter">
-          <button class="btn subtle" id="mBranchUndoBtn" style="flex:1;">← Undo</button>
-          <button class="btn subtle green-tint" id="mBranchResetBtn" style="flex:1.4;">↺ Back to game</button>
+          <button class="btn subtle f1" id="mBranchUndoBtn">← Undo</button>
+          <button class="btn subtle green-tint f14" id="mBranchResetBtn">↺ Back to game</button>
         </div>
       </div>
       <div class="panel-footer hidden" id="puzzleFooter">
@@ -542,34 +511,34 @@
           <button class="btn subtle pz-icon-btn" id="puzzleExploreAskBtn" title="Explore position">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
           </button>
-          <button class="btn subtle" id="puzzleRevealBtn" style="flex:1;">Solution</button>
-          <button class="btn pz-ghost-btn" id="puzzleSkipBtn">Skip →</button>
+          <button class="btn subtle f1" id="puzzleRevealBtn">Solution</button>
+          <button class="btn subtle" id="puzzleSkipBtn">Skip →</button>
         </div>
         <div class="puzzle-actions hidden" id="puzzleSolvedActions">
-          <button class="btn subtle" id="puzzleExploreBtn" style="flex:1;">Explore</button>
+          <button class="btn subtle f1" id="puzzleExploreBtn">Explore</button>
           <button class="btn subtle" id="puzzleOpenGameBtn">Game</button>
-          <button class="btn green" id="puzzleNextBtn" style="flex:1.3;">Next →</button>
+          <button class="btn green f13" id="puzzleNextBtn">Next →</button>
         </div>
         <div class="puzzle-actions hidden" id="puzzleExploreActions">
-          <button class="btn subtle" id="puzzleExpUndoBtn" style="flex:1;">← Undo</button>
-          <button class="btn subtle" id="puzzleExpRedoBtn" style="flex:1;">↺ Redo</button>
-          <button class="btn green" id="puzzleExpNextBtn" style="flex:1.2;">Next →</button>
+          <button class="btn subtle f1" id="puzzleExpUndoBtn">← Undo</button>
+          <button class="btn subtle f1" id="puzzleExpRedoBtn">↺ Redo</button>
+          <button class="btn green f13" id="puzzleExpNextBtn">Next →</button>
         </div>
       </div>
       <div class="panel-footer hidden" id="fenFooter">
-        <div style="display:flex;gap:8px;">
-          <button class="btn subtle" id="fenUndoBtn" style="flex:1;">← Undo</button>
-          <button class="btn subtle" id="fenCopyBtn" style="flex:1;">Copy FEN</button>
+        <div class="row">
+          <button class="btn subtle f1" id="fenUndoBtn">← Undo</button>
+          <button class="btn subtle f1" id="fenCopyBtn">Copy FEN</button>
         </div>
       </div>
       <div class="panel-footer hidden" id="playFooter">
-        <div id="liveActiveActions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div id="liveActiveActions" class="live-actions-grid">
           <button class="btn" id="liveDrawAbortBtn">½ Draw</button>
           <button class="btn danger" id="liveResignBtn">Resign</button>
         </div>
         <div id="liveFinishedActions" class="step-nav-row hidden">
-          <button class="btn green" id="reviewFinishedLiveBtn" style="flex:1.5;">Analyze</button>
-          <button class="btn" id="backToLobbyBtn" style="flex:1;">New game</button>
+          <button class="btn green f15" id="reviewFinishedLiveBtn">Analyze</button>
+          <button class="btn f1" id="backToLobbyBtn">New game</button>
         </div>
       </div>
     </aside>
@@ -587,14 +556,14 @@
       <div class="sheet-body">
         <div class="card">
           <div class="card-head"><span>Lichess Account</span><small id="userAuthStatus">Signed out</small></div>
-          <div id="userSignedOutBox"><button class="btn green" id="sheetLoginBtn" style="width:100%;">Sign in with Lichess</button></div>
-          <div id="userSignedInBox" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+          <div id="userSignedOutBox"><button class="btn green w-full" id="sheetLoginBtn">Sign in with Lichess</button></div>
+          <div id="userSignedInBox" class="row between hidden">
             <span id="sheetUserName" class="sheet-user-name">@lichess</span>
             <button class="btn subtle" id="sheetLogoutBtn">Sign out</button>
           </div>
         </div>
-        <div class="card" style="gap:4px;">
-          <div class="card-head" style="margin-bottom:4px;">
+        <div class="card card-tight">
+          <div class="card-head">
             <span>Board & Review</span>
             <button class="btn subtle sm" id="sheetFlipBtn">Flip board</button>
           </div>
@@ -605,7 +574,7 @@
         </div>
         <div class="card">
           <div class="card-head"><span>Local Analysis Cache</span><small id="sheetEngineLabel">Maia-3</small></div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div class="row between">
             <span id="sheetCacheStats" class="t-muted">0 games cached</span>
             <button class="btn subtle sm" id="sheetClearCacheBtn">Clear cache</button>
           </div>
