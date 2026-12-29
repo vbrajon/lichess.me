@@ -253,8 +253,15 @@ function syncViews() {
   $('stepFooter').classList.toggle('hidden', !isStep);
   $('puzzleFooter').classList.toggle('hidden', !(isPuzzle && state.puzzleSession.idx < state.puzzleSession.items.length));
   $('fenFooter').classList.toggle('hidden', !isFen);
-  $('playFooter').classList.toggle('hidden', !(hasLive && state.liveGame.status === 'started'));
+  $('playFooter').classList.toggle('hidden', !hasLive);
   $('evalBar').style.visibility = hasLive ? 'hidden' : '';
+
+  if (isPlay && state.lichessAuth?.token) {
+    if (!state.stopLichessStream) playApi.connectLichessLiveStream();
+  } else if (state.stopLichessStream) {
+    state.stopLichessStream();
+    state.stopLichessStream = null;
+  }
 
   if (hasLive) playApi.renderPlayBoardAndBars();
   else if (isPuzzle) { puzzlesApi.renderPuzzleBoard(); puzzlesApi.renderPuzzlePanel(); }
@@ -390,7 +397,7 @@ if (params.get('code') || params.get('error')) {
 } else if (state.lichessAuth?.token) {
   fetchLichessAccount(state.lichessAuth.token).then((u) => { state.lichessAuth.user = u; playApi.updateLichessAuthUI(); }).catch(() => { state.lichessAuth = null; playApi.updateLichessAuthUI(); });
 }
-if (state.lichessAuth?.token) { playApi.connectLichessLiveStream(); playApi.syncLichessFollowing(); }
+if (state.lichessAuth?.token) playApi.syncLichessFollowing();
 
 async function bootProfileRoute(src, username, { startPuzzles = false } = {}) {
   const f = state.filter, hasFilters = applyFilterParamsFromUrl(params);

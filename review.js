@@ -10,12 +10,20 @@ import {
 import { extractPuzzlesFromAnalysis } from '/puzzles.js';
 import { refineAnalysisWithStockfish } from '/stockfish.js';
 
-const ICON_AUTOPLAY = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5.5 3.5L10 15.5V8.5z" fill="currentColor" stroke="none"/></svg>`;
-const ICON_PAUSE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><rect x="8.8" y="8.2" width="2.4" height="7.6" rx="0.7" fill="currentColor" stroke="none"/><rect x="12.8" y="8.2" width="2.4" height="7.6" rx="0.7" fill="currentColor" stroke="none"/></svg>`;
 const KEY_MOVE_CLASSES = new Set(['brilliant', 'great', 'tricky', 'inaccuracy', 'mistake', 'miss', 'blunder']);
 const BAD_MOVE_CLASSES = new Set(['inaccuracy', 'mistake', 'miss', 'blunder']);
 const BADGE_CLASSES = new Set(['brilliant', 'great', 'tricky', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder']);
 const COLOR_CLASSES = new Set(['brilliant', 'tricky', 'mistake', 'miss', 'blunder']);
+const COMPASS_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill="#7dd3fc" stroke="none"/></svg>`;
+
+function toneForCls(key) {
+  if (key === 'blunder' || key === 'miss') return 'tone-red';
+  if (key === 'mistake') return 'tone-orange';
+  if (key === 'inaccuracy') return 'tone-warn';
+  if (key === 'brilliant' || key === 'great' || key === 'best' || key === 'excellent') return 'tone-green';
+  if (key === 'tricky') return 'tone-blue';
+  return 'tone-neutral';
+}
 
 export function initReview(ctx) {
   const { $, state, escapeHtml, showToast, ensureSession, syncViews, syncUrl, cancelBgAccuracyQueue, getInsights, getPuzzles } = ctx;
@@ -23,6 +31,7 @@ export function initReview(ctx) {
   let keyStepTimer = null;
   let keyStepTarget = null;
   let sfPassToken = 0;
+  let breakdownExpanded = false;
 
   function stopKeyStepAnim() {
     if (keyStepTimer) { clearTimeout(keyStepTimer); keyStepTimer = null; }
@@ -137,12 +146,12 @@ export function initReview(ctx) {
     $('fenTurnLabel').textContent = turnText;
     $('fenUndoBtn').disabled = state.fenHistory.length <= 1;
 
-    $('mStripBadge').style.background = CLASSIFICATIONS.best.bg;
-    $('mStripBadge').innerHTML = CLASSIFICATIONS.best.iconSvg;
+    if ($('mReviewCard')) $('mReviewCard').className = 'coach-card tone-blue';
+    $('mStripBadge').style.background = 'rgba(125,211,252,0.18)';
+    $('mStripBadge').innerHTML = COMPASS_SVG;
     $('mStripSan').textContent = turnText;
-    $('mStripBest').innerHTML = fe.bestMove ? `· Best: <b>${fe.bestMove.san}</b>` : '';
-    $('mStripEvalPill').textContent = fe.evalText; $('mStripEvalPill').className = evalCls;
-    $('mStripCounter').textContent = 'FEN';
+    $('mStripBest').innerHTML = fe.bestMove ? `Best: <b>${fe.bestMove.san}</b>` : 'FEN position';
+    $('mStripEvalPill').textContent = fe.evalText; $('mStripEvalPill').className = `eval-pill sm ${fe.whiteWinPct < 45 ? 'dark' : ''}`;
 
     renderBoard($, state, {
       fen: fe.fen,
@@ -248,20 +257,29 @@ export function initReview(ctx) {
     $('inlineExploreTitle').classList.toggle('hidden', inBranch);
     $('inlineBranchLine').classList.toggle('hidden', !(inBranch || showSfPv));
     $('inlineBranchActions').classList.toggle('hidden', !inBranch);
+    if ($('mStepTickerRow')) $('mStepTickerRow').classList.toggle('hidden', inBranch);
+    if ($('mStepBranchRow')) $('mStepBranchRow').classList.toggle('hidden', !inBranch);
+    if ($('stepNavRow')) $('stepNavRow').classList.toggle('hidden', inBranch);
+    if ($('stepBranchFooter')) $('stepBranchFooter').classList.toggle('hidden', !inBranch);
     if (inBranch) {
-      $('inlineBranchLine').textContent = state.branchMoves.join(' ');
+      const lineStr = state.branchMoves.join(' ');
+      $('inlineBranchLine').textContent = lineStr;
       $('inlineBranchLine').title = '';
-      $('mStripSan').textContent = 'Branch';
-      $('mStripBest').innerHTML = state.branchEval.bestMove ? `· Best: <b>${state.branchEval.bestMove.san}</b>` : '';
+      if ($('mBranchLinePill')) $('mBranchLinePill').textContent = `Line: ${lineStr}`;
+      if ($('mReviewCard')) $('mReviewCard').className = 'coach-card tone-blue';
+      $('mStripBadge').style.background = 'rgba(125,211,252,0.18)';
+      $('mStripBadge').innerHTML = COMPASS_SVG;
+      $('mStripSan').textContent = isMate ? 'Checkmate' : isDraw ? 'Draw' : `Exploring · ${turn === 'w' ? 'White' : 'Black'} to move`;
+      $('mStripBest').innerHTML = state.branchEval.bestMove ? `Best: <b>${state.branchEval.bestMove.san}</b>` : '';
       $('mStripEvalPill').textContent = state.branchEval.evalText;
-      $('mStripEvalPill').className = `eval-pill ${state.branchEval.whiteWinPct < 45 ? 'dark' : ''}`;
+      $('mStripEvalPill').className = `eval-pill sm ${state.branchEval.whiteWinPct < 45 ? 'dark' : ''}`;
     } else if (showSfPv) {
       $('inlineExploreTitle').textContent = 'SF19 best';
       $('inlineBranchLine').textContent = curMove.pvSan.slice(0, 5).join(' ');
       $('inlineBranchLine').title = `Stockfish 19 line: ${curMove.pvSan.join(' ')}`;
     } else {
       const sfTag = state.analysis.sfRefined ? ' · SF19' : '';
-      $('inlineExploreTitle').textContent = isMate ? 'Checkmate' : isDraw ? 'Draw' : `Explore${sfTag} · ${turn === 'w' ? 'White' : 'Black'}`;
+      $('inlineExploreTitle').textContent = isMate ? 'Checkmate' : isDraw ? 'Draw' : `Next${sfTag} · ${turn === 'w' ? 'White' : 'Black'} to move`;
     }
 
     if (!topMoves.length) {
@@ -355,6 +373,30 @@ export function initReview(ctx) {
     wrapEl.addEventListener('pointercancel', end);
   })();
 
+  function renderBreakdownList() {
+    if (!state.analysis) return;
+    const { summary } = state.analysis;
+    const SUMMARY_KEYS = ['brilliant', 'great', 'best', 'mistake', 'miss', 'blunder'];
+    const SUMMARY_OPTIONAL = new Set(['brilliant', 'great']);
+    const keys = breakdownExpanded
+      ? CLASSIFICATION_ORDER
+      : SUMMARY_KEYS.filter((k) => !(SUMMARY_OPTIONAL.has(k) && !summary.white[k] && !summary.black[k]));
+    const btn = $('breakdownToggleBtn');
+    if (btn) {
+      btn.classList.toggle('open', breakdownExpanded);
+      btn.setAttribute('aria-expanded', String(breakdownExpanded));
+    }
+    if ($('breakdownSub')) $('breakdownSub').textContent = breakdownExpanded ? 'All 11' : `${keys.length}/${CLASSIFICATION_ORDER.length}`;
+    $('breakdownList').innerHTML = keys.map((k) => {
+      const c = CLASSIFICATIONS[k], w = summary.white[k], b = summary.black[k];
+      return `<div class="bd-row" data-cls="${k}"><span class="bd-name">${c.label}</span><span class="bd-num ${w ? '' : 'zero'}" style="color:${c.color}">${w}</span><span class="bd-icon"><span class="cls-dot" style="background:${c.bg}">${c.iconSvg}</span></span><span class="bd-num ${b ? '' : 'zero'}" style="color:${c.color}">${b}</span></div>`;
+    }).join('');
+    $('breakdownList').querySelectorAll('.bd-row').forEach((row) => row.addEventListener('click', () => {
+      const found = state.analysis.moves.find((m) => m.classification.key === row.dataset.cls);
+      if (found) { state.analyseSub = 'step'; syncViews(); selectPly(found.ply); }
+    }));
+  }
+
   // --- Summary & Move List & Smooth Key-Step Navigation ---
   function renderSummary() {
     const { meta, summary } = state.analysis;
@@ -365,6 +407,8 @@ export function initReview(ctx) {
     const focusLow = (state.focusUsername || '').toLowerCase();
     $('sumWhiteAvatar').innerHTML = focusLow && meta.white.toLowerCase() === focusLow && state.playerAvatar ? `<img src="${state.playerAvatar}" alt=""/>` : (meta.white[0]?.toUpperCase() || 'W');
     $('sumBlackAvatar').innerHTML = focusLow && meta.black.toLowerCase() === focusLow && state.playerAvatar ? `<img src="${state.playerAvatar}" alt=""/>` : (meta.black[0]?.toUpperCase() || 'B');
+    $('sumWhiteAvatar').classList.toggle('win', meta.result === '1-0');
+    $('sumBlackAvatar').classList.toggle('win', meta.result === '0-1');
 
     $('sumOpeningBar').classList.toggle('hidden', !meta.opening);
     if (meta.opening) {
@@ -386,7 +430,7 @@ export function initReview(ctx) {
     const tp = summary.turningPoint;
     $('turningPointBtn').classList.toggle('hidden', !tp);
     if (tp) {
-      $('turningPointText').innerHTML = `Turning point: <b>${tp.moveNumber}${tp.side === 'w' ? '.' : '...'} ${tp.san}</b> (−${tp.winDrop.toFixed(0)}%)`;
+      $('turningPointText').textContent = `${tp.moveNumber}${tp.side === 'w' ? '.' : '...'} ${tp.san} (−${tp.winDrop.toFixed(0)}%)`;
       $('turningPointBtn').onclick = () => { state.analyseSub = 'step'; syncViews(); selectPly(tp.ply); };
     }
 
@@ -395,18 +439,11 @@ export function initReview(ctx) {
     const pzItems = extractPuzzlesFromAnalysis(state.analysis, { side: focusSide, maxPerGame: 8 });
     $('summaryPuzzlesBtn').classList.toggle('hidden', !pzItems.length);
     if (pzItems.length) {
-      $('summaryPuzzlesText').innerHTML = `Practice <b>${pzItems.length} mistake${pzItems.length > 1 ? 's' : ''}</b> from this game`;
+      $('summaryPuzzlesText').textContent = `◎ ${pzItems.length} Puzzle${pzItems.length > 1 ? 's' : ''}`;
       $('summaryPuzzlesBtn').onclick = () => getPuzzles().startFromCurrentAnalysis();
     }
 
-    $('breakdownList').innerHTML = CLASSIFICATION_ORDER.map((k) => {
-      const c = CLASSIFICATIONS[k], w = summary.white[k], b = summary.black[k];
-      return `<div class="bd-row" data-cls="${k}"><span class="bd-name">${c.label}</span><span class="bd-num ${w ? '' : 'zero'}" style="color:${c.color}">${w}</span><span class="bd-icon"><span class="cls-dot" style="background:${c.bg}">${c.iconSvg}</span></span><span class="bd-num ${b ? '' : 'zero'}" style="color:${c.color}">${b}</span></div>`;
-    }).join('');
-    $('breakdownList').querySelectorAll('.bd-row').forEach((row) => row.addEventListener('click', () => {
-      const found = state.analysis.moves.find((m) => m.classification.key === row.dataset.cls);
-      if (found) { state.analyseSub = 'step'; syncViews(); selectPly(found.ply); }
-    }));
+    renderBreakdownList();
   }
 
   function renderMoveList() {
@@ -471,15 +508,19 @@ export function initReview(ctx) {
       : (m.bestMoveSan && m.bestMoveSan !== m.san ? `· Best: <b>${m.bestMoveSan}</b>` : `· ${m.classification.label}`);
     const evalCls = `eval-pill ${m.whiteWinAfter < 45 ? 'dark' : ''}`;
 
-    for (const [bId, sId, bestId, eId] of [
-      ['moveStripBadge', 'moveStripSan', 'moveStripBest', 'moveStripEval'],
-      ['mStripBadge', 'mStripSan', 'mStripBest', 'mStripEvalPill'],
-    ]) {
-      $(bId).style.background = m.classification.bg; $(bId).innerHTML = m.classification.iconSvg;
-      $(sId).textContent = sanLabel; $(bestId).innerHTML = bestHtml;
-      $(eId).textContent = m.evalText; $(eId).className = evalCls;
-    }
-    $('mStripCounter').textContent = `${state.ply}/${total}`;
+    // Desktop move strip
+    $('moveStripBadge').style.background = m.classification.bg; $('moveStripBadge').innerHTML = m.classification.iconSvg;
+    $('moveStripSan').textContent = sanLabel; $('moveStripBest').innerHTML = bestHtml;
+    $('moveStripEval').textContent = m.evalText; $('moveStripEval').className = evalCls;
+
+    // Mobile Coach Card (HV1)
+    if ($('mReviewCard')) $('mReviewCard').className = `coach-card ${toneForCls(m.classification.key)}`;
+    $('mStripBadge').style.background = m.classification.bg; $('mStripBadge').innerHTML = m.classification.iconSvg;
+    $('mStripSan').textContent = `${sanLabel} · ${m.classification.label}`;
+    $('mStripBest').innerHTML = isEnd && resTag
+      ? `Game over · <b>${escapeHtml(resTag)}</b>`
+      : (m.bestMoveSan && m.bestMoveSan !== m.san ? `Best was <b>${m.bestMoveSan}</b>` : `${m.side === 'w' ? 'White' : 'Black'} played the top line`);
+    $('mStripEvalPill').textContent = m.evalText; $('mStripEvalPill').className = `eval-pill sm ${m.whiteWinAfter < 45 ? 'dark' : ''}`;
     $('mTickerNext').disabled = isEnd;
     $('mNextBtn').textContent = isEnd ? (resTag ? `Summary (${resTag})` : 'Summary') : 'Next';
     $('mNextBtn').classList.toggle('green', !isEnd);
@@ -592,6 +633,7 @@ export function initReview(ctx) {
     if (autoFlip && state.autoFlip) state.flipped = Boolean(focusUser && blackName.toLowerCase() === focusUser.toLowerCase());
     if (cacheKey) markAnalysisOpened(cacheKey, analysis);
     state.analysis = analysis;
+    breakdownExpanded = false;
     renderSummary(); renderMoveList();
     if (exploreFen && isValidFen(exploreFen)) {
       state.ply = jumpPly !== null ? Math.max(0, Math.min(analysis.moves.length, jumpPly)) : 0;
@@ -631,6 +673,7 @@ export function initReview(ctx) {
   }
 
   // Bind buttons
+  $('breakdownToggleBtn')?.addEventListener('click', () => { breakdownExpanded = !breakdownExpanded; renderBreakdownList(); });
   $('fenUndoBtn').addEventListener('click', undoFenExplorer);
   $('fenCopyBtn').addEventListener('click', async () => {
     if (!state.fenEval) return;
@@ -638,6 +681,8 @@ export function initReview(ctx) {
   });
   $('branchUndoBtn').addEventListener('click', undoInlineBranch);
   $('branchResetBtn').addEventListener('click', () => { resetInlineBranch(false); selectPly(state.ply); });
+  $('mBranchUndoBtn')?.addEventListener('click', undoInlineBranch);
+  $('mBranchResetBtn')?.addEventListener('click', () => { resetInlineBranch(false); selectPly(state.ply); });
   $('mPrevBtn').addEventListener('click', () => animateToPly(keyStepTimer && keyStepTarget !== null ? keyStepTarget : findKeyPly(state.ply, -1)));
   $('mNextBtn').addEventListener('click', jumpToNextKey);
   $('mTickerNext').addEventListener('click', () => { stopKeyStepAnim(); selectPly(state.ply + 1); });

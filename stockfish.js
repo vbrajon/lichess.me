@@ -1,6 +1,6 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.1.0/+esm';
 import {
-  CLASSIFICATION_ORDER, classifyChessComStyle, formatEval,
+  CLASSIFICATION_ORDER, classifyChessComStyle, computeAccuracy, formatEval,
 } from '/analyzer.js';
 
 const SF_WORKER_URL = '/engine/stockfish-19-lite-single.js';
@@ -301,12 +301,13 @@ export async function refineAnalysisWithStockfish(analysis, {
     }
 
     counts[side][cls.key]++;
-    counts[side].totalLoss += winDrop;
+    if (!isBook) counts[side].totalLoss += winDrop;
     counts[side].n++;
 
     const nonPawn = analysis.positions[i]?.material?.nonPawn ?? 62;
     const phase = m.ply <= 16 && nonPawn >= 42 ? 'opening' : (nonPawn <= 26 ? 'endgame' : 'middlegame');
-    phaseBuckets[phase][side].totalLoss += winDrop;
+    if (isBook) phaseBuckets[phase][side].book = (phaseBuckets[phase][side].book || 0) + 1;
+    else phaseBuckets[phase][side].totalLoss += winDrop;
     phaseBuckets[phase][side].n++;
 
     if (winDrop >= 10 && (!turningPoint || winDrop > turningPoint.winDrop)) {
@@ -321,12 +322,8 @@ export async function refineAnalysisWithStockfish(analysis, {
     }
   }
 
-  const calcAcc = (c) => {
-    if (!c.n) return 100;
-    const avgDrop = c.totalLoss / c.n;
-    return Math.max(5, Math.min(99.9, 103.1668 * Math.exp(-0.04354 * avgDrop) - 3.1669));
-  };
-  const calcPhaseAcc = (b) => (b.n >= 2 ? Math.round(calcAcc(b) * 10) / 10 : null);
+  const calcAcc = (c) => computeAccuracy(c.totalLoss, Math.max(0, c.n - (c.book || 0)));
+  const calcPhaseAcc = (b) => (b.n >= 2 ? Math.round(computeAccuracy(b.totalLoss, Math.max(0, b.n - (b.book || 0))) * 10) / 10 : null);
 
   analysis.whiteWinPct = newWinPct;
   analysis.sfRefined = true;

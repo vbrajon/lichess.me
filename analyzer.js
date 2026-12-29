@@ -201,13 +201,13 @@ const INSIGHTS_STORE = 'insights';
 const ACC_INDEX_STORE = 'acc_index';
 const USER_GAMES_STORE = 'user_games';
 const USER_GAMES_MAX_USERS = 50;
-const CACHE_SCHEMA_VERSION = 7;
+const CACHE_SCHEMA_VERSION = 8;
 const INSIGHTS_SCHEMA_VERSION = 2;
 const CACHE_MAX_GAMES = 5000;
 const ACC_INDEX_MAX = 50000;
 const ACC_LS_MIRROR_MAX = 2500;
 const INSIGHTS_MAX = 50000;
-const ACC_INDEX_KEY = 'lichess_me_acc_index_v7';
+const ACC_INDEX_KEY = 'lichess_me_acc_index_v8';
 const MEM_CACHE_MAX = 60;
 const MEM_CACHE = new Map();
 let insightsMemMap = null;
@@ -1094,6 +1094,12 @@ export function extractPgnMeta(pgnText) {
   };
 }
 
+export function computeAccuracy(totalLoss, nonBookMoves) {
+  if (!nonBookMoves || nonBookMoves <= 0) return 100;
+  const avgDrop = totalLoss / nonBookMoves;
+  return Math.max(5, Math.min(99.9, 103.1668 * Math.exp(-0.066 * avgDrop) - 3.1669));
+}
+
 export function classifyChessComStyle({
   isBook,
   winDrop,
@@ -1110,7 +1116,7 @@ export function classifyChessComStyle({
   if (isMaterialSacrifice && (isBest || winDrop <= 1.8) && afterForMover >= 52 && playedProbHuman < 0.28) {
     return CLASSIFICATIONS.brilliant;
   }
-  if (isBest && bestProb >= 0.60 && bestProb - Math.max(0, secondProb) >= 0.40 && beforeForMover >= 24 && beforeForMover <= 82) {
+  if (isBest && playedProbHuman <= 0.32 && bestProb - Math.max(0, secondProb) >= 0.08 && beforeForMover >= 24 && beforeForMover <= 78 && afterForMover >= 52) {
     return CLASSIFICATIONS.great;
   }
   if (!isBest && winDrop > 1.2 && winDrop <= 7.5 && playedProbHuman < 0.14 && oppBlunderedNext) {
@@ -1555,14 +1561,17 @@ export async function analyzeGame(session, pgnText, targetElo = 1200, { shouldAb
       oppBlunderedNext,
     });
 
-    counts[side][cls.key]++;
-    counts[side].totalLoss += winDrop;
-    counts[side].n++;
-
     const nonPawn = positions[i].material.nonPawn ?? 62;
     const phase = plyNum <= 16 && nonPawn >= 42 ? 'opening' : (nonPawn <= 26 ? 'endgame' : 'middlegame');
-    phaseBuckets[phase][side].totalLoss += winDrop;
+    counts[side][cls.key]++;
+    counts[side].n++;
     phaseBuckets[phase][side].n++;
+    if (!isBook) {
+      counts[side].totalLoss += winDrop;
+      phaseBuckets[phase][side].totalLoss += winDrop;
+    } else {
+      phaseBuckets[phase][side].book = (phaseBuckets[phase][side].book || 0) + 1;
+    }
 
     if (winDrop >= 10 && (!turningPoint || winDrop > turningPoint.winDrop)) {
       turningPoint = {
@@ -1598,12 +1607,8 @@ export async function analyzeGame(session, pgnText, targetElo = 1200, { shouldAb
     });
   }
 
-  const calcAcc = (c) => {
-    if (!c.n) return 100;
-    const avgDrop = c.totalLoss / c.n;
-    return Math.max(5, Math.min(99.9, 103.1668 * Math.exp(-0.04354 * avgDrop) - 3.1669));
-  };
-  const calcPhaseAcc = (b) => (b.n >= 2 ? Math.round(calcAcc(b) * 10) / 10 : null);
+  const calcAcc = (c) => computeAccuracy(c.totalLoss, Math.max(0, c.n - (c.book || 0)));
+  const calcPhaseAcc = (b) => (b.n >= 2 ? Math.round(computeAccuracy(b.totalLoss, Math.max(0, b.n - (b.book || 0))) * 10) / 10 : null);
 
   return {
     meta,

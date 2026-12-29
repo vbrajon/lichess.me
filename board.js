@@ -245,9 +245,11 @@ export function applyPlayerBars($, state, white, black, { syncMobile = false } =
     $('mTopName').textContent = top.name;
     $('mTopElo').textContent = top.elo || '';
     $('mTopAvatar').textContent = top.initial || top.name[0]?.toUpperCase() || 'B';
+    if ($('mTopMaterial')) $('mTopMaterial').innerHTML = top.capHtml || '';
     $('mBotName').textContent = bot.name;
     $('mBotElo').textContent = bot.elo || '';
     $('mBotAvatar').textContent = bot.initial || bot.name[0]?.toUpperCase() || 'W';
+    if ($('mBotMaterial')) $('mBotMaterial').innerHTML = bot.capHtml || '';
   }
 }
 

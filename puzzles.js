@@ -3,7 +3,7 @@ import {
   CLASSIFICATIONS, analyzeGame, getGameCacheKey, getCachedAnalysis, saveCachedAnalysis,
 } from '/analyzer.js';
 import {
-  playChessSound, soundForSan, updateEvalBar, computeCapturedFromFen,
+  CLOCK_ICON_SVG, playChessSound, soundForSan, updateEvalBar, computeCapturedFromFen,
   renderCapturedHtml, applyPlayerBars, renderBoard, openPromoPicker, formatClockSec,
   computeIdealMoveSec, paceLevel,
 } from '/board.js';
@@ -11,11 +11,7 @@ import { chesscomRefFromUrl, shortOpeningName } from '/insights.js';
 import { verifyPuzzleWithStockfish, evaluatePuzzleTry, evalFenWithStockfish } from '/stockfish.js';
 
 const PHASE_LABEL = { opening: 'Early', middlegame: 'Mid', endgame: 'Late' };
-const TC_ICON = {
-  bullet: `<svg width="11" height="11" viewBox="0 0 24 24" fill="#e5a93c"><path d="M5 17l7-11 7 11H5z"/></svg>`,
-  blitz: `<svg width="11" height="11" viewBox="0 0 24 24" fill="#f7c631"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12.5L13 2z"/></svg>`,
-  rapid: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#81b64c" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 13l3-3M9.5 3h5"/></svg>`,
-};
+const PZ_COMPASS_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill="#7dd3fc" stroke="none"/></svg>`;
 
 function speedFromPgnOrHint(pgn = '', hint = '') {
   const s = (hint || '').toLowerCase();
@@ -187,39 +183,46 @@ export function initPuzzles(ctx) {
     const pace = paceLevel(elapsedSec, targetSec);
 
     const hasClk = Number.isFinite(p.myClkSec) && p.myClkSec >= 0;
-    const tcIco = TC_ICON[p.timeClass] || '';
-    let clkHtml = '', clkCls = 'pz-clk';
+    const isActiveClk = !showEval;
+    let clkTxt = '', clkCls = 'result-pill clock';
     if (hasClk) {
       const rem = Math.max(0, p.myClkSec - elapsedSec);
-      clkHtml = `${tcIco}${formatClockSec(Math.ceil(rem))}`;
-      clkCls = ps.status === 'explore' ? 'pz-clk' : `pz-clk ${rem <= 20 ? 'over' : pace}`;
+      clkTxt = formatClockSec(Math.ceil(rem));
+      const isLow = rem <= 20;
+      clkCls = isActiveClk
+        ? `result-pill clock active${isLow ? ' low' : ` pace-${pace}`}`
+        : 'result-pill clock';
     } else {
       const rem = targetSec - elapsedSec;
-      const txt = rem >= 0 ? formatClockSec(Math.ceil(rem)) : `+${formatClockSec(Math.floor(-rem))}`;
-      clkHtml = `${tcIco}${txt}`;
-      clkCls = ps.status === 'explore' ? 'pz-clk' : `pz-clk ${pace}`;
+      clkTxt = rem >= 0 ? formatClockSec(Math.ceil(rem)) : `+${formatClockSec(Math.floor(-rem))}`;
+      clkCls = isActiveClk
+        ? `result-pill clock active pace-${pace}`
+        : 'result-pill clock';
     }
+    const pct = Math.min(100, Math.round((elapsedSec / targetSec) * 100));
+    const clkHtml = `${CLOCK_ICON_SVG}<span>${clkTxt}</span>`;
     for (const pref of ['m', 'd']) {
       const cEl = $(`${pref}PzClk`);
       if (cEl) {
-        const key = `${clkCls}|${clkHtml}`;
+        const key = `${clkCls}|${clkTxt}`;
         if (cEl._pzClkKey !== key) {
           cEl._pzClkKey = key;
           cEl.innerHTML = clkHtml;
           cEl.className = clkCls;
           cEl.classList.remove('hidden');
         }
+        const showPct = isActiveClk ? pct : 0;
+        if (cEl._pzClkPct !== showPct) {
+          cEl._pzClkPct = showPct;
+          cEl.style.setProperty('--pace-pct', showPct ? `${showPct}%` : '0%');
+        }
       }
     }
 
     if (!showEval) {
-      const pct = Math.min(100, Math.round((elapsedSec / targetSec) * 100));
-      const edgeCls = `pz-ev-edge timer-mode ${pace}`;
       for (const pref of ['m', 'd']) {
         const edge = $(`${pref}PzEvEdge`);
-        const fill = $(`${pref}PzEvFill`);
-        if (edge && edge._edgeCls !== edgeCls) { edge._edgeCls = edgeCls; edge.className = edgeCls; }
-        if (fill && fill._edgePct !== pct) { fill._edgePct = pct; fill.style.width = `${pct}%`; }
+        if (edge && edge._edgeCls !== 'pz-ev-edge off') { edge._edgeCls = 'pz-ev-edge off'; edge.className = 'pz-ev-edge off'; }
       }
     }
   }
@@ -370,6 +373,8 @@ export function initPuzzles(ctx) {
     }).join('');
     $('mPzStories').innerHTML = storiesHtml;
     $('dPzStories').innerHTML = storiesHtml;
+    for (const id of ['mPzPrev', 'dPzPrev']) if ($(id)) $(id).disabled = ps.idx <= 0;
+    for (const id of ['mPzNext', 'dPzNext']) if ($(id)) $(id).disabled = ps.idx >= ps.items.length - 1;
     $('puzzleScorePill').textContent = stats.skip ? `✓ ${stats.ok} · ⏭ ${stats.skip} · ✗ ${stats.bad}` : `✓ ${stats.ok} · ✗ ${stats.bad}`;
 
     if (isDone) {
@@ -400,21 +405,13 @@ export function initPuzzles(ctx) {
     const solvedOrRevealed = ps.status === 'solved' || ps.status === 'revealed';
     const comparingBlunder = solvedOrRevealed && ps.compareMode === 'blunder';
 
-    // V4 Header metadata (Opening · Phase · m.X  |  Material  ⚡ Live Countdown)
+    // Desktop header metadata
     const phaseTxt = PHASE_LABEL[p.phase] || 'Mid';
     const openTxt = p.opening || 'Standard';
     const moveTxt = `m.${p.moveNumber}`;
-    const matTxt = p.myMatDiff > 0 ? `+${p.myMatDiff}` : p.myMatDiff < 0 ? `−${Math.abs(p.myMatDiff)}` : 'Equal';
-    const matCls = `pz-mat ${p.myMatDiff < 0 ? 'neg' : p.myMatDiff === 0 ? 'eq' : ''}`;
-    const hasClk = Number.isFinite(p.myClkSec) && p.myClkSec >= 0;
-
-    for (const pref of ['m', 'd']) {
-      $(`${pref}PzOpening`).textContent = openTxt;
-      $(`${pref}PzPhase`).textContent = phaseTxt;
-      $(`${pref}PzMove`).textContent = moveTxt;
-      const mEl = $(`${pref}PzMat`);
-      mEl.textContent = matTxt; mEl.className = matCls;
-    }
+    if ($('dPzOpening')) $('dPzOpening').textContent = openTxt;
+    if ($('dPzPhase')) $('dPzPhase').textContent = phaseTxt;
+    if ($('dPzMove')) $('dPzMove').textContent = moveTxt;
 
     // Step capsule bars
     let barsHtml = '';
@@ -440,9 +437,6 @@ export function initPuzzles(ctx) {
       evPill.className = `eval-pill pz-ev-pill${showWin < 45 ? ' dark' : ''}`;
     }
 
-    const tcLabel = p.timeClass ? `${p.timeClass[0].toUpperCase()}${p.timeClass.slice(1)}` : '';
-    const clkSub = hasClk ? ` (${formatClockSec(p.myClkSec)} left)` : '';
-    const vsContext = `vs <b>${escapeHtml(p.opp)}</b>${tcLabel ? ` · ${tcLabel}${clkSub}` : ''}${totalSteps > 1 ? ` · ${totalSteps}-move tactic` : ''}`;
     const playedTag = `${p.playedSan}${p.kind === 'blunder' ? '??' : ''}`;
 
     if (ps.status === 'asking') {
@@ -450,7 +444,7 @@ export function initPuzzles(ctx) {
         kicker.className = 'pz-kicker ok';
         kickerTxt.textContent = `Step ${ps.stepIdx + 1} of ${totalSteps}`;
         titleEl.textContent = ps.lastOppMove ? `Opponent played ${ps.lastOppMove.san}` : 'Finish the tactic';
-        subEl.innerHTML = `Finish the tactic · ${vsContext}`;
+        subEl.innerHTML = '';
         tickerEl.innerHTML = `<span class="pz-mv num">${p.moveNumber}.</span>`
           + ps.playedLine.map((s, idx) => `<span class="pz-mv ${idx % 2 === 0 ? 'ok' : 'cur'}">${escapeHtml(s)}</span>`).join('')
           + `<span class="pz-mv ask">?</span>`;
@@ -462,7 +456,7 @@ export function initPuzzles(ctx) {
         titleEl.textContent = p.kind === 'opportunity' && p.prevSan
           ? `Punish ${oppPrefix}${p.prevSan}`
           : 'Find the best move';
-        subEl.innerHTML = vsContext;
+        subEl.innerHTML = '';
         tickerEl.innerHTML = p.prevSan
           ? `<span class="pz-mv num">${p.prevMoveNumber}.</span><span class="pz-mv">…</span><span class="pz-mv cur">${escapeHtml(p.prevSan)}</span><span class="pz-mv ask">?</span>`
           : `<span class="pz-mv num">${p.moveNumber}.</span><span class="pz-mv ask">?</span>`;
@@ -516,7 +510,7 @@ export function initPuzzles(ctx) {
         ? `Your game move <span class="pz-bad">${escapeHtml(playedTag)} (${escapeHtml(p.evalAfter)})</span> · tap a move to compare`
         : (isAlt
           ? `Close to top <b>${escapeHtml(p.bestSan)} (${escapeHtml(p.evalBefore)})</b> · saved vs <span class="pz-bad">${escapeHtml(playedTag)}</span>`
-          : `Saved <span class="pz-good">${escapeHtml(p.evalBefore)}</span> vs <span class="pz-bad">${escapeHtml(playedTag)} (${escapeHtml(p.evalAfter)})</span> · vs <b>${escapeHtml(p.opp)}</b>`);
+          : `Saved <span class="pz-good">${escapeHtml(p.evalBefore)}</span> vs <span class="pz-bad">${escapeHtml(playedTag)} (${escapeHtml(p.evalAfter)})</span>`);
 
       const frames = ps.pvFrames || [];
       const activePvIdx = ps.compareMode === 'pv' ? ps.pvViewIdx : -1;
@@ -555,7 +549,7 @@ export function initPuzzles(ctx) {
       titleEl.textContent = ev?.bestMoveSan ? `SF19 best: ${ev.bestMoveSan}` : 'Play any move';
       subEl.innerHTML = ev?.pvSan?.length
         ? `Line: <b>${escapeHtml(ev.pvSan.slice(0, 5).join(' '))}</b>`
-        : `Play moves freely · vs <b>${escapeHtml(p.opp)}</b>`;
+        : 'Play moves freely';
 
       const expMoves = hist.slice(1);
       if (expMoves.length) {
@@ -581,6 +575,34 @@ export function initPuzzles(ctx) {
     const nextLbl = ps.idx + 1 >= ps.items.length ? 'Finish →' : 'Next →';
     $('puzzleNextBtn').textContent = nextLbl;
     $('puzzleExpNextBtn').textContent = nextLbl;
+    // Mirror into unified mobile Coach Card (V2, echoes Step Review HV1)
+    if ($('mPzCard')) {
+      const mTone = isExplore ? 'tone-blue'
+        : solvedOrRevealed || ps.status === 'stepping' || (ps.status === 'asking' && ps.stepIdx > 0) ? 'tone-green'
+        : ps.status === 'blunder_repeat' ? 'tone-red'
+        : ps.status === 'wrong' ? (ps.lastTry?.grade === 'close' ? 'tone-warn' : ps.lastTry?.grade === 'blunder' ? 'tone-red' : 'tone-orange')
+        : (p.kind === 'opportunity' ? 'tone-warn' : 'tone-red');
+      $('mPzCard').className = `coach-card ${mTone}`;
+
+      const bCls = isExplore ? null
+        : solvedOrRevealed || ps.status === 'stepping' ? CLASSIFICATIONS.best
+        : ps.status === 'blunder_repeat' ? CLASSIFICATIONS.blunder
+        : ps.status === 'wrong' ? (ps.lastTry?.grade === 'close' ? CLASSIFICATIONS.inaccuracy : ps.lastTry?.grade === 'blunder' ? CLASSIFICATIONS.blunder : CLASSIFICATIONS.mistake)
+        : (p.kind === 'opportunity' ? CLASSIFICATIONS.inaccuracy : CLASSIFICATIONS.blunder);
+      const bEl = $('mPzBadge');
+      if (isExplore) { bEl.style.background = 'rgba(125,211,252,0.18)'; bEl.innerHTML = PZ_COMPASS_SVG; }
+      else { bEl.style.background = bCls.bg; bEl.innerHTML = bCls.iconSvg; }
+
+      $('mPzTitle').textContent = titleEl.textContent;
+      const metaHtml = `<b>${escapeHtml(openTxt)}</b> · ${phaseTxt} · ${moveTxt}${p.opp ? ` · vs ${escapeHtml(p.opp)}` : ''}`;
+      $('mPzMetaSub').innerHTML = (ps.status === 'asking' || ps.status === 'stepping') ? metaHtml : (subEl.innerHTML || metaHtml);
+
+      const showPillRight = !evPill.classList.contains('hidden');
+      $('mPzStepDots').innerHTML = barsHtml;
+      $('mPzStepDots').classList.toggle('hidden', showPillRight);
+      $('mPzEvalPill').className = `eval-pill sm${evPill.classList.contains('dark') ? ' dark' : ''}${showPillRight ? '' : ' hidden'}`;
+      $('mPzEvalPill').textContent = evPill.textContent;
+    }
     updatePuzzleTimerUI();
   }
 
@@ -897,6 +919,8 @@ export function initPuzzles(ctx) {
     }).join('');
     $('mPzStories').innerHTML = storiesHtml;
     $('dPzStories').innerHTML = storiesHtml;
+    for (const id of ['mPzPrev', 'dPzPrev']) if ($(id)) $(id).disabled = ps.idx <= 0;
+    for (const id of ['mPzNext', 'dPzNext']) if ($(id)) $(id).disabled = ps.idx >= ps.items.length - 1;
     $('puzzleScorePill').textContent = stats.skip ? `✓ ${stats.ok} · ⏭ ${stats.skip} · ✗ ${stats.bad}` : `✓ ${stats.ok} · ✗ ${stats.bad}`;
     if (!isDone) {
       const nextLbl = ps.idx + 1 >= ps.items.length ? 'Finish →' : 'Next →';
@@ -1110,6 +1134,20 @@ export function initPuzzles(ctx) {
       if (Number.isFinite(idx) && idx >= 0 && idx < state.puzzleSession.items.length) {
         loadPuzzleAt(idx);
       }
+    });
+  }
+  for (const id of ['mPzPrev', 'dPzPrev']) {
+    $(id).addEventListener('click', () => {
+      const ps = state.puzzleSession;
+      if (ps && ps.idx > 0) loadPuzzleAt(ps.idx - 1);
+    });
+  }
+  for (const id of ['mPzNext', 'dPzNext']) {
+    $(id).addEventListener('click', () => {
+      const ps = state.puzzleSession;
+      if (!ps || ps.idx >= ps.items.length - 1) return;
+      if (!ps.hadMistake && ps.results[ps.idx] == null) ps.results[ps.idx] = 'skip';
+      loadPuzzleAt(ps.idx + 1);
     });
   }
   $('puzzleOpenGameBtn').addEventListener('click', async () => {

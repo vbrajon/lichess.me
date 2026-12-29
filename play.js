@@ -1,5 +1,6 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.1.0/+esm';
-import { pickBotMove } from '/analyzer.js';
+import { pickBotMove, ensureOpeningBook } from '/analyzer.js';
+import { shortOpeningName } from '/insights.js';
 import {
   startLichessLogin, logoutLichess, startLichessEventStream,
   fetchLichessGamePgn, fetchLichessFollowing, startBoardSeek,
@@ -32,6 +33,27 @@ function formatClock(ms) {
   return sTot < 20
     ? `${m}:${String(s).padStart(2, '0')}.${Math.floor((c % 1000) / 100)}`
     : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function formatEndReason(status) {
+  const map = {
+    mate: 'Checkmate',
+    checkmate: 'Checkmate',
+    resign: 'Resigned',
+    outoftime: 'Time out',
+    timeout: 'Time out',
+    stalemate: 'Stalemate',
+    repetition: 'Repetition',
+    'insufficient material': 'Insufficient material',
+    draw: 'Draw',
+    aborted: 'Aborted',
+    nostart: 'No start',
+    cheat: 'Cheat detected',
+    complete: 'Auto-play complete',
+    stopped: 'Stopped',
+  };
+  const k = String(status || '').toLowerCase();
+  return map[k] || (k ? k[0].toUpperCase() + k.slice(1) : 'Game over');
 }
 
 export function initPlay(ctx) {
@@ -213,10 +235,15 @@ export function initPlay(ctx) {
 
     if (lg.isLocalBot) {
       if (lg.status !== 'started') {
-        const topVal = lg.winner === (state.flipped ? 'white' : 'black') ? '1' : lg.winner ? '0' : '½';
-        const botVal = lg.winner === (state.flipped ? 'black' : 'white') ? '1' : lg.winner ? '0' : '½';
-        for (const id of ['topResult', 'mTopResult']) setClockEl($(id), topVal, 'result-pill');
-        for (const id of ['bottomResult', 'mBotResult']) setClockEl($(id), botVal, 'result-pill');
+        const topIsWhite = state.flipped;
+        const topWon = lg.winner === (topIsWhite ? 'white' : 'black');
+        const botWon = lg.winner === (topIsWhite ? 'black' : 'white');
+        const topVal = topWon ? '1' : lg.winner ? '0' : '½';
+        const botVal = botWon ? '1' : lg.winner ? '0' : '½';
+        const topCls = `result-pill${topWon ? ' win' : lg.winner ? ' loss' : ' draw'}`;
+        const botCls = `result-pill${botWon ? ' win' : lg.winner ? ' loss' : ' draw'}`;
+        for (const id of ['topResult', 'mTopResult']) setClockEl($(id), topVal, topCls);
+        for (const id of ['bottomResult', 'mBotResult']) setClockEl($(id), botVal, botCls);
         return;
       }
       const thinkSec = Math.max(0, (performance.now() - (lg.turnStartedAt || lg.lastSyncAt)) / 1000);
@@ -269,6 +296,40 @@ export function initPlay(ctx) {
     for (const id of ['bottomResult', 'mBotResult']) setClockEl($(id), formatClock(botMs), botCls, botAct, botAct && botIsMe && !botLow ? pacePct : 0);
   }
 
+  function updateLiveOpeningTag(lg) {
+    const tagEl = $('mTopOpening');
+    if (!tagEl || !lg) return;
+    const fallback = lg.isLocalBot ? (lg.isAutoPlay ? `Auto · ${lg.botElo}` : `Maia · 15s`) : '';
+    const ply = lg.movesUci.length;
+    if (ply < 2) {
+      lg.openingLabel = '';
+      lg.openingPly = 0;
+      tagEl.textContent = fallback;
+      return;
+    }
+    if (lg.openingLabel) tagEl.textContent = `📖 ${lg.openingLabel}`;
+    else tagEl.textContent = fallback;
+    if (lg.openingPly === ply || ply > 20) return;
+    lg.openingPly = ply;
+    const runId = lg.id;
+    const ucis = lg.movesUci.slice(0, 20);
+    ensureOpeningBook().then((lookupBook) => {
+      if (state.liveGame?.id !== runId || !lookupBook) return;
+      const c = new Chess();
+      const posList = [{ fen: c.fen() }];
+      for (const u of ucis) {
+        try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined }); posList.push({ fen: c.fen() }); }
+        catch { break; }
+      }
+      const info = lookupBook(posList);
+      if (info?.opening?.name) {
+        const clean = shortOpeningName(info.opening.name.split(':')[0].trim());
+        lg.openingLabel = clean;
+        if ($('mTopOpening')) $('mTopOpening').textContent = `📖 ${clean}`;
+      }
+    }).catch(() => {});
+  }
+
   function renderPlayBoardAndBars() {
     const lg = state.liveGame;
     if (!lg) return;
@@ -293,12 +354,24 @@ export function initPlay(ctx) {
       onSquareClick: handleLiveSquareClick,
     });
 
-    $('liveTurnBanner').classList.toggle('my-turn', myTurn);
-    $('liveTurnText').textContent = lg.status === 'started'
+    const endReason = formatEndReason(lg.status);
+    const won = lg.winner && ((lg.winner === 'white' && lg.myColor === 'w') || (lg.winner === 'black' && lg.myColor === 'b'));
+    const turnTxt = lg.status === 'started'
       ? (lg.isAutoPlay
         ? `${lg.autoPaused ? 'Paused' : 'Auto-play'} · ${chess.turn() === 'w' ? lg.white.name : lg.black.name} (${lg.movesUci.length})`
         : (myTurn ? 'Your turn' : `${lg.myColor === 'w' ? lg.black.name : lg.white.name} thinking...`))
-      : `Game over (${lg.status})`;
+      : (lg.winner ? (won ? `Victory · ${endReason}` : `Defeat · ${endReason}`) : `Draw · ${endReason}`);
+    $('liveTurnBanner').classList.toggle('my-turn', myTurn);
+    $('liveTurnText').textContent = turnTxt;
+    const mCard = $('mTopTurnCard');
+    if (mCard) {
+      const tone = lg.status === 'started'
+        ? (myTurn ? 'tone-green' : 'tone-neutral')
+        : (lg.winner ? (won ? 'tone-green' : 'tone-red') : 'tone-warn');
+      mCard.className = `coach-card compact ${tone}`;
+    }
+    if ($('mTopTurnBanner')) $('mTopTurnBanner').textContent = turnTxt;
+    updateLiveOpeningTag(lg);
     $('liveLichessLink').classList.toggle('hidden', Boolean(lg.isLocalBot));
     if (!lg.isLocalBot) $('liveLichessLink').href = `https://lichess.org/${lg.id}`;
     $('liveDrawAbortBtn').textContent = lg.isAutoPlay
@@ -323,11 +396,20 @@ export function initPlay(ctx) {
   }
 
   function showLiveFinishedUI(lg) {
-    $('playFooter').classList.add('hidden');
+    $('liveActiveActions').classList.add('hidden');
+    $('liveFinishedActions').classList.remove('hidden');
     $('liveFinishedBox').classList.remove('hidden');
     $('playActiveGame').classList.add('game-finished');
     const won = (lg.winner === 'white' && lg.myColor === 'w') || (lg.winner === 'black' && lg.myColor === 'b');
-    $('liveResultText').textContent = lg.winner ? (won ? `Victory · ${lg.status}` : `Defeat · ${lg.status}`) : `Draw · ${lg.status}`;
+    const resKind = lg.winner ? (won ? 'win' : 'loss') : 'draw';
+    const shortLbl = resKind === 'win' ? 'Win' : resKind === 'loss' ? 'Loss' : 'Draw';
+    const reason = formatEndReason(lg.status);
+    $('liveResultText').textContent = lg.winner ? (won ? `Victory · ${reason}` : `Defeat · ${reason}`) : `Draw · ${reason}`;
+    const mBadge = $('mEndBadge');
+    if (mBadge) {
+      mBadge.textContent = shortLbl;
+      mBadge.className = `end-badge ${resKind}`;
+    }
   }
 
   function finishLocalBotGame(status, winner = null) {
@@ -399,8 +481,8 @@ export function initPlay(ctx) {
       id: `auto-${Date.now()}`, isLocalBot: true, isAutoPlay: true, autoPaused: false,
       autoDelayMs: Math.max(0, Number(delayMs) || 0), maxPlies: Math.max(0, Number(maxPlies) || 0),
       botElo, myColor: 'w',
-      white: { name: `Maia ${botElo} W`, rating: botElo },
-      black: { name: `Maia ${botElo} B`, rating: botElo },
+      white: { name: 'Maia W', rating: botElo },
+      black: { name: 'Maia B', rating: botElo },
       chess: new Chess(), movesUci: [], wtime: 0, btime: 0, winc: 0, binc: 0,
       lastSyncAt: performance.now(), turnStartedAt: performance.now(),
       status: 'started', winner: null, selectedSq: null, stopStream: null, clockTimer: null, resignConfirm: false,
@@ -415,6 +497,10 @@ export function initPlay(ctx) {
     $('playLobby').classList.add('hidden');
     $('playActiveGame').classList.remove('hidden', 'game-finished');
     $('liveFinishedBox').classList.add('hidden');
+    $('liveActiveActions').classList.remove('hidden');
+    $('liveFinishedActions').classList.add('hidden');
+    const mBadge = $('mEndBadge');
+    if (mBadge) mBadge.className = 'end-badge hidden';
     state.mode = 'play';
     syncViews();
   }
@@ -425,7 +511,7 @@ export function initPlay(ctx) {
     const botElo = Number(overrideElo || $('botEloSelect').value) || 1400;
     const cChoice = overrideColor || $('botColorSelect').value || 'w';
     const myColor = cChoice === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : cChoice;
-    const myName = state.lichessAuth?.user?.username || 'You', botName = `Maia ${botElo}`;
+    const myName = state.lichessAuth?.user?.username || 'You', botName = 'Maia';
     state.liveGame = {
       id: `bot-${Date.now()}`, isLocalBot: true, botElo, myColor,
       white: myColor === 'w' ? { name: myName, rating: 0 } : { name: botName, rating: botElo },

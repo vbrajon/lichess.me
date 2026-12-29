@@ -406,9 +406,18 @@ export function startLichessEventStream(token, { onGameStart, onGameFinish, onCh
   const controller = new AbortController();
   let stopped = false;
 
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    window.removeEventListener('pagehide', stop);
+    controller.abort();
+  };
+  window.addEventListener('pagehide', stop);
+
   async function connect() {
     let backoffMs = 2000;
     while (!stopped) {
+      let waitMs = backoffMs;
       try {
         onStatus?.('connecting', 'Connecting live stream...');
         const res = await fetch('https://lichess.org/api/stream/event', {
@@ -416,7 +425,12 @@ export function startLichessEventStream(token, { onGameStart, onGameFinish, onCh
           signal: controller.signal,
         });
         if (!res.ok) {
-          if (res.status === 401) { onStatus?.('error', 'Token expired — please sign in again'); return; }
+          if (res.status === 401) { onStatus?.('error', 'Token expired — please sign in again'); stop(); return; }
+          if (res.status === 429) {
+            const ra = Number(res.headers.get('Retry-After'));
+            waitMs = Number.isFinite(ra) && ra > 0 ? (ra + 2) * 1000 : 65000;
+            backoffMs = 65000;
+          }
           throw new Error(`HTTP ${res.status}`);
         }
         backoffMs = 2000;
@@ -445,13 +459,13 @@ export function startLichessEventStream(token, { onGameStart, onGameFinish, onCh
         }
       } catch (err) {
         if (stopped || err.name === 'AbortError') return;
-        onStatus?.('reconnecting', `Reconnecting in ${Math.round(backoffMs / 1000)}s...`);
-        await new Promise((r) => setTimeout(r, backoffMs));
-        backoffMs = Math.min(30000, backoffMs * 2);
+        onStatus?.('reconnecting', `Reconnecting in ${Math.round(waitMs / 1000)}s...`);
+        await new Promise((r) => setTimeout(r, waitMs));
+        backoffMs = Math.min(65000, Math.max(backoffMs * 2, 4000));
       }
     }
   }
 
   connect();
-  return () => { stopped = true; controller.abort(); };
+  return stop;
 }

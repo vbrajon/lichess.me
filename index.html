@@ -46,14 +46,24 @@
     <main class="stage idle-board" id="boardStage">
       <div class="board-column">
         <div class="mobile-top-slot" id="mobileTopSlot">
-          <div class="m-top-player hidden" id="mTopPlayer">
-            <div class="player-id">
-              <div class="avatar" id="mTopAvatar" style="width:32px;height:32px;">B</div>
-              <div class="player-meta">
-                <div class="player-name-row"><span id="mTopName">Black</span><span class="player-elo" id="mTopElo"></span></div>
+          <div class="m-top-play-wrap hidden" id="mTopPlayer">
+            <div class="coach-card compact tone-green" id="mTopTurnCard">
+              <div class="cc-left">
+                <span class="cc-dot" id="mTopTurnDot"></span>
+                <span class="cc-title trunc" id="mTopTurnBanner">Your turn</span>
               </div>
+              <span class="cc-tag trunc" id="mTopOpening"></span>
             </div>
-            <div class="result-pill" id="mTopResult">—</div>
+            <div class="stage-anchor-row">
+              <div class="player-id">
+                <div class="avatar" id="mTopAvatar">B</div>
+                <div class="player-meta">
+                  <div class="player-name-row"><span id="mTopName">Black</span><span class="player-elo" id="mTopElo"></span></div>
+                  <div class="material-row" id="mTopMaterial"></div>
+                </div>
+              </div>
+              <div class="result-pill" id="mTopResult">—</div>
+            </div>
           </div>
           <div class="m-top-review hidden" id="mTopReview">
             <div class="h-eval-bar" id="mEvalBar">
@@ -61,26 +71,35 @@
               <span class="h-eval-score left" id="mEvalLeft">0.0</span>
               <span class="h-eval-score right" id="mEvalRight"></span>
             </div>
-            <div class="m-move-line">
-              <div class="move-strip-left">
-                <span class="cls-dot sm" id="mStripBadge" style="background:#81b64c"></span>
-                <span class="move-strip-san" id="mStripSan">Start</span>
-                <span class="move-strip-best trunc" id="mStripBest"></span>
+            <div class="coach-card tone-neutral" id="mReviewCard">
+              <div class="cc-left">
+                <span class="cls-dot" id="mStripBadge" style="background:#81b64c"></span>
+                <div class="cc-copy trunc">
+                  <div class="cc-title trunc" id="mStripSan">Start</div>
+                  <div class="cc-sub trunc" id="mStripBest"></div>
+                </div>
               </div>
-              <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-                <span class="eval-pill sm" id="mStripEvalPill">0.00</span>
-                <span class="m-strip-counter" id="mStripCounter"></span>
-              </div>
+              <span class="eval-pill sm" id="mStripEvalPill">0.00</span>
             </div>
           </div>
           <div class="m-top-puzzle hidden" id="mTopPuzzle">
-            <div class="pz-stories" id="mPzStories"></div>
-            <div class="pz-top-meta">
-              <span class="trunc"><b id="mPzOpening">Standard</b><span class="pz-sep">·</span><span id="mPzPhase">Early</span><span class="pz-sep">·</span><span id="mPzMove">m.1</span></span>
-              <span class="pz-top-right">
-                <span class="pz-mat" id="mPzMat"></span>
-                <span class="pz-clk" id="mPzClk"></span>
-              </span>
+            <div class="pz-stories-nav">
+              <button type="button" class="pz-nav-arrow" id="mPzPrev" title="Previous puzzle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+              <div class="pz-stories" id="mPzStories"></div>
+              <button type="button" class="pz-nav-arrow" id="mPzNext" title="Next puzzle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+            </div>
+            <div class="coach-card tone-red" id="mPzCard">
+              <div class="cc-left">
+                <span class="cls-dot" id="mPzBadge" style="background:#fa412d"></span>
+                <div class="cc-copy trunc">
+                  <div class="cc-title trunc" id="mPzTitle">Find the best move</div>
+                  <div class="cc-sub trunc" id="mPzMetaSub"></div>
+                </div>
+              </div>
+              <div class="cc-right">
+                <div class="pz-step-bars" id="mPzStepDots"></div>
+                <span class="eval-pill sm hidden" id="mPzEvalPill">0.0</span>
+              </div>
             </div>
             <div class="pz-ev-edge off" id="mPzEvEdge"><div class="pz-ev-edge-fill" id="mPzEvFill"></div></div>
           </div>
@@ -189,9 +208,10 @@
           <div class="games-list-head hidden" id="analyzeListHead">
             <div class="games-list-title">
               <span>Games</span>
-              <span class="chip" id="analyzeListCount">0</span>
+              <span class="play-sep-sub" id="analyzeListCount">0</span>
               <button type="button" class="chip green hidden" id="analyzeActiveFilterBtn" title="Clear filter"></button>
             </div>
+            <span class="play-sep-line"></span>
             <button type="button" class="btn subtle sm green-tint" id="analyzePuzzlesBtn" title="Practice puzzles from your blunders">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>
               <span>Puzzles</span>
@@ -206,7 +226,8 @@
           <textarea id="importAnyInput" placeholder="Paste Lichess URL, Chess.com URL, PGN, or FEN..."></textarea>
           <button class="btn green" id="importAnyBtn">Analyze</button>
           <div class="games-list-head hidden" id="localHistoryHead">
-            <div class="games-list-title">Recent & Bot Games <span class="chip" id="localHistoryCount">0</span></div>
+            <div class="games-list-title"><span>Recent &amp; Bot Games</span><span class="play-sep-sub" id="localHistoryCount">0</span></div>
+            <span class="play-sep-line"></span>
             <span class="games-acc-head">Accuracy</span>
           </div>
           <div id="localHistoryEmpty" class="t-note">Analyzed games and offline Bot games will appear here.</div>
@@ -236,15 +257,23 @@
           <div class="phase-row"><span class="phase-name">Middlegame</span><span class="phase-val" id="phaseMidW">—</span><span class="phase-val" id="phaseMidB">—</span></div>
           <div class="phase-row"><span class="phase-name">Endgame</span><span class="phase-val" id="phaseEndW">—</span><span class="phase-val" id="phaseEndB">—</span></div>
         </div>
-        <button class="turning-btn hidden" id="turningPointBtn">
-          <span id="turningPointText">Key moment</span>
-          <span class="t-action-hint">Jump →</span>
-        </button>
-        <button class="turning-btn green-cta hidden" id="summaryPuzzlesBtn">
-          <span id="summaryPuzzlesText">Practice mistakes</span>
-          <span class="t-action-hint green">Play →</span>
-        </button>
-        <div class="breakdown" id="breakdownList"></div>
+        <div class="summary-cta-row">
+          <button class="mini-cta red hidden" id="turningPointBtn">
+            <span class="mini-cta-kicker">Turning point</span>
+            <span class="mini-cta-main"><b class="trunc" id="turningPointText">Key moment</b><span>→</span></span>
+          </button>
+          <button class="mini-cta green hidden" id="summaryPuzzlesBtn">
+            <span class="mini-cta-kicker">Mistakes</span>
+            <span class="mini-cta-main"><b class="trunc" id="summaryPuzzlesText">◎ Puzzles</b><span>→</span></span>
+          </button>
+        </div>
+        <div class="bd-section">
+          <button type="button" class="play-sep" id="breakdownToggleBtn" aria-expanded="false">
+            <span>Breakdown</span><span class="play-sep-sub" id="breakdownSub">Key</span><span class="play-sep-line"></span>
+            <span class="play-sep-chev"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
+          </button>
+          <div class="breakdown" id="breakdownList"></div>
+        </div>
       </div>
 
       <!-- ANALYZE: Step-by-Step View -->
@@ -262,10 +291,13 @@
           <span class="eval-pill" id="moveStripEval">0.00</span>
         </div>
         <div class="move-list desktop-only-step" id="moveList"></div>
-        <div class="mobile-ticker-bar">
+        <div class="mobile-ticker-bar stage-bottom-row" id="mStepTickerRow">
           <button class="btn icon" id="mTickerPrev" title="Previous"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
           <div class="m-ticker-scroll" id="mTickerScroll"></div>
           <button class="btn icon" id="mTickerNext" title="Next"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+        <div class="stage-bottom-row m-branch-bar hidden" id="mStepBranchRow">
+          <div class="m-branch-pill trunc" id="mBranchLinePill">Line</div>
         </div>
         <div class="card inset" id="inlineExploreBox" style="flex-shrink:0;">
           <div class="inline-explore-head">
@@ -301,12 +333,15 @@
         </div>
         <div id="puzzleActiveWrap" class="pz-active-wrap">
           <div class="pz-desktop-head desktop-only-back">
-            <div class="pz-stories" id="dPzStories"></div>
+            <div class="pz-stories-nav">
+              <button type="button" class="pz-nav-arrow" id="dPzPrev" title="Previous puzzle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+              <div class="pz-stories" id="dPzStories"></div>
+              <button type="button" class="pz-nav-arrow" id="dPzNext" title="Next puzzle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+            </div>
             <div class="pz-top-meta">
               <span class="trunc"><b id="dPzOpening">Standard</b><span class="pz-sep">·</span><span id="dPzPhase">Early</span><span class="pz-sep">·</span><span id="dPzMove">m.1</span></span>
               <span class="pz-top-right">
-                <span class="pz-mat" id="dPzMat"></span>
-                <span class="pz-clk" id="dPzClk"></span>
+                <span class="result-pill clock" id="dPzClk"></span>
               </span>
             </div>
             <div class="pz-ev-edge off" id="dPzEvEdge"><div class="pz-ev-edge-fill" id="dPzEvFill"></div></div>
@@ -320,7 +355,10 @@
               <div class="pz-v1-title trunc" id="puzzlePromptTitle">Find the best move</div>
               <span class="eval-pill pz-ev-pill hidden" id="puzzleEvalPill">0.0</span>
             </div>
-            <div class="pz-ticker" id="puzzleTicker"></div>
+            <div class="stage-bottom-row pz-bottom-row">
+              <div class="pz-ticker" id="puzzleTicker"></div>
+              <span class="result-pill clock mobile-only-clk" id="mPzClk"></span>
+            </div>
             <div class="pz-vs-line trunc" id="puzzlePromptSub"></div>
           </div>
         </div>
@@ -452,15 +490,19 @@
           </div>
         </div>
 
-        <div id="playActiveGame" class="hidden" style="display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;">
-          <div class="m-bottom-player hidden" id="mBottomPlayer">
+        <div id="playActiveGame" class="play-active-game hidden">
+          <div class="m-bottom-player stage-bottom-row hidden" id="mBottomPlayer">
             <div class="player-id">
-              <div class="avatar" id="mBotAvatar" style="width:30px;height:30px;">W</div>
+              <div class="avatar" id="mBotAvatar">W</div>
               <div class="player-meta">
                 <div class="player-name-row"><span id="mBotName">White</span><span class="player-elo" id="mBotElo"></span></div>
+                <div class="material-row" id="mBotMaterial"></div>
               </div>
             </div>
-            <div class="result-pill" id="mBotResult">—</div>
+            <div class="m-bot-right">
+              <span class="end-badge hidden" id="mEndBadge"></span>
+              <div class="result-pill" id="mBotResult">—</div>
+            </div>
           </div>
           <div class="live-turn-banner" id="liveTurnBanner">
             <span id="liveTurnText">Connecting...</span>
@@ -470,10 +512,8 @@
             <div class="m-ticker-scroll" id="mLiveTickerScroll"></div>
           </div>
           <div class="move-list" id="liveMoveList"></div>
-          <div id="liveFinishedBox" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+          <div id="liveFinishedBox" class="hidden">
             <div id="liveResultText" class="live-result-box"></div>
-            <button class="btn green lg" id="reviewFinishedLiveBtn">Analyze this game</button>
-            <button class="btn" id="backToLobbyBtn">New game</button>
           </div>
         </div>
       </div>
@@ -485,9 +525,13 @@
       </div>
       <div class="panel-footer hidden" id="summaryFooter"><button class="btn green lg" id="startReviewBtn">Start Review</button></div>
       <div class="panel-footer hidden" id="stepFooter">
-        <div class="step-nav-row">
+        <div class="step-nav-row" id="stepNavRow">
           <button class="btn" id="mPrevBtn">Prev</button>
           <button class="btn green" id="mNextBtn">Next</button>
+        </div>
+        <div class="step-nav-row hidden" id="stepBranchFooter">
+          <button class="btn subtle" id="mBranchUndoBtn" style="flex:1;">← Undo</button>
+          <button class="btn subtle green-tint" id="mBranchResetBtn" style="flex:1.4;">↺ Back to game</button>
         </div>
       </div>
       <div class="panel-footer hidden" id="puzzleFooter">
@@ -519,9 +563,13 @@
         </div>
       </div>
       <div class="panel-footer hidden" id="playFooter">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div id="liveActiveActions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <button class="btn" id="liveDrawAbortBtn">½ Draw</button>
           <button class="btn danger" id="liveResignBtn">Resign</button>
+        </div>
+        <div id="liveFinishedActions" class="step-nav-row hidden">
+          <button class="btn green" id="reviewFinishedLiveBtn" style="flex:1.5;">Analyze</button>
+          <button class="btn" id="backToLobbyBtn" style="flex:1;">New game</button>
         </div>
       </div>
     </aside>
