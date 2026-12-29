@@ -118,7 +118,7 @@ export function initPlay(ctx) {
         <span class="preset-main">${escapeHtml(f.username)}</span>
         <span class="preset-sub">${f.online ? '● Online' : escapeHtml(f.tag || tcLabel)}</span>
       </button>
-    `).join('') + `<button class="preset-tile dashed" data-add-friend="1"><span class="preset-main" style="font-size:1rem;">+</span><span class="preset-sub">Add friend</span></button>`.repeat(3 - top3.length);
+    `).join('') + `<button class="preset-tile dashed" data-add-friend="1"><span class="preset-main">+</span><span class="preset-sub">Add friend</span></button>`.repeat(3 - top3.length);
 
     grid.querySelectorAll('.preset-tile[data-play-kind="friend"]').forEach((t) => t.addEventListener('click', () => {
       state.playSelection = { kind: 'friend', friend: t.dataset.friend };
@@ -264,7 +264,7 @@ export function initPlay(ctx) {
     if (lg.status !== 'started') tkHtml += `<span class="m-tk-res">${lg.winner === 'white' ? '1–0' : lg.winner === 'black' ? '0–1' : '½–½'}</span>`;
     $('liveMoveList').innerHTML = mvHtml;
     $('liveMoveList').scrollTop = $('liveMoveList').scrollHeight;
-    $('mLiveTickerScroll').innerHTML = tkHtml || `<span style="font-size:0.78rem;color:var(--text-muted);padding:2px 4px;">Make a move...</span>`;
+    $('mLiveTickerScroll').innerHTML = tkHtml || `<span class="t-muted" style="padding:2px 4px;">Make a move...</span>`;
     $('mLiveTickerScroll').scrollLeft = $('mLiveTickerScroll').scrollWidth;
   }
 

@@ -163,9 +163,9 @@ export function initReview(ctx) {
           <div class="cand-row" data-uci="${m.uci}">
             <span style="color:var(--text-muted)">#${i + 1}</span><span>${m.san}</span>
             <div class="cand-bar-bg"><div class="cand-bar-fill" style="width:${Math.max(4, Math.round(m.prob * 100))}%"></div></div>
-            <span style="text-align:right;color:var(--text-muted);font-size:0.78rem;">${(m.prob * 100).toFixed(0)}%</span>
+            <span class="cand-pct">${(m.prob * 100).toFixed(0)}%</span>
           </div>`).join('')
-      : `<div style="font-size:0.82rem;color:var(--text-muted);">No legal moves.</div>`;
+      : `<div class="t-muted">No legal moves.</div>`;
     $('fenCandList').querySelectorAll('.cand-row').forEach((row) => row.addEventListener('click', () => {
       const u = row.dataset.uci, c = new Chess(fe.fen);
       const mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined });
