@@ -9,8 +9,8 @@
       via 4 root tokens only (40/48 · 6/8 · 32 · 44).
    2. BOARD FULL-WIDTH & 0px SHIFT: mobile board is 100vw edge-to-edge pinned at
       Y = 190px (topbar 48 + unified top-zone 142) across In-Game, End-Game,
-      Step Review & Puzzles. Desktop hides .eval-bar on Play (.no-eval-bar) to
-      keep the 692×692 board centered without clipping.
+      Step Review & Puzzles. Desktop positions .eval-bar outside flex flow so
+      the 692×692 board stays dead-centered at the exact same X/Y on every view.
    3. ALWAYS-PINNED FOOTER: all primary actions live in .panel-footer (76px even
       on Desktop & Mobile: 1px border + 9px top + 52px btn + 14px bot; 84px in
       iOS PWA standalone above the home indicator; 58px compact).
@@ -470,11 +470,6 @@ textarea { width: 100%; min-height: 72px; font-family: var(--font-mono); font-si
   background: radial-gradient(ellipse 68% 58% at 50% 46%, rgba(129, 182, 76, 0.08), transparent 68%), var(--bg-app);
 }
 .stage.idle-board .player-bar, .stage.idle-board .eval-bar { visibility: hidden; }
-.stage.no-eval-bar .eval-bar { display: none; }
-.stage.no-eval-bar .player-bar { padding-left: 0; }
-@media (min-width: 901px) {
-  .stage.no-eval-bar .board-column { width: min(calc(100dvh - 128px), calc(100vw - 472px)); }
-}
 .mobile-top-slot, .mobile-ticker-bar, .m-bottom-player { display: none; }
 
 .panel {
@@ -511,8 +506,8 @@ textarea { width: 100%; min-height: 72px; font-family: var(--font-mono); font-si
 /* ============================================================================
    CHESSBOARD, PLAYER BARS & EVAL BAR
    ============================================================================ */
-.board-column { display: flex; flex-direction: column; gap: 10px; width: min(calc(100dvh - 88px), calc(100vw - 472px)); min-width: 320px; }
-.player-bar { display: flex; align-items: center; justify-content: space-between; padding-left: 40px; height: 40px; }
+.board-column { display: flex; flex-direction: column; gap: 10px; width: min(calc(100dvh - 128px), calc(100vw - 496px)); min-width: 320px; }
+.player-bar { display: flex; align-items: center; justify-content: space-between; padding-left: 0; height: 40px; }
 .player-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .avatar { width: 40px; height: 40px; border-radius: 5px; background: #3d3a36; display: grid; place-items: center; font-weight: var(--fw-bold); font-size: var(--t-lg); color: #d6d3ce; overflow: hidden; flex-shrink: 0; border: 1.5px solid rgba(255, 255, 255, 0.08); }
 .avatar.win { border-color: var(--green); box-shadow: 0 0 0 1px rgba(129, 182, 76, 0.35); }
@@ -544,8 +539,9 @@ textarea { width: 100%; min-height: 72px; font-family: var(--font-mono); font-si
 .result-pill.clock.low::after { opacity: 0; }
 .result-pill.clock .clk-ico { width: 19px; height: 19px; flex-shrink: 0; opacity: 0.85; }
 
-.board-arena { display: flex; gap: 10px; align-items: stretch; }
+.board-arena { position: relative; display: block; }
 .eval-bar { width: 30px; border-radius: 3px; background: #3d3a36; position: relative; overflow: hidden; flex-shrink: 0; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35); }
+.board-arena > .eval-bar { position: absolute; right: calc(100% + 10px); top: 0; bottom: 0; }
 .eval-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: #f5f5f5; transition: height 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
 .eval-bar.flipped .eval-fill { bottom: auto; top: 0; }
 .eval-score { position: absolute; left: 0; right: 0; text-align: center; font-size: var(--t-xs); font-weight: var(--fw-bold); pointer-events: none; }

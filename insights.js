@@ -667,61 +667,72 @@ export function initInsights(ctx) {
     const f = state.filter;
     f.count = targetCount; f.domLimit = 60; savePrefs({ analyzeCount: targetCount }); syncFilterToolbarUI(source);
     const countLbl = targetCount >= 5000 ? 'all' : String(targetCount);
-    const rawTarget = targetCount >= 5000 ? 5000 : f.tcs.size ? Math.min(2000, Math.max(targetCount * 3, targetCount + 150)) : targetCount;
+    const maxRawCap = 5000;
     const setSt = (m) => { if (state.sourceTab === source) $('analyzeUserStatus').textContent = m; };
 
     if (source === 'lichess') {
       const pg = state.lichessPager;
       if (!pg.user) return;
-      if (getSourceBaseGames(source).length < targetCount && state.cachedLichessGames.length < rawTarget && !pg.exhausted && !pg.loading) {
-        pg.loading = true; setSt(`Loading ${countLbl} games...`);
+      if (!pg.loading) {
+        pg.loading = true;
         try {
-          const needed = Math.round(rawTarget - state.cachedLichessGames.length);
-          const oldest = state.cachedLichessGames[state.cachedLichessGames.length - 1];
-          const more = await fetchLichessUserGames(pg.user, { max: needed, until: oldest ? oldest.endTime * 1000 - 1000 : null, token: state.lichessAuth?.token || null });
-          const ids = new Set(state.cachedLichessGames.map((g) => g.id));
-          const fresh = more.filter((g) => !ids.has(g.id));
-          state.cachedLichessGames = state.cachedLichessGames.concat(fresh);
-          pg.exhausted = fresh.length < needed;
-          saveCachedUserGames('lichess', pg.user, { games: state.cachedLichessGames, exhausted: pg.exhausted }).catch(() => {});
+          while (getSourceBaseGames(source).length < targetCount && state.cachedLichessGames.length < maxRawCap && !pg.exhausted) {
+            const curLen = state.cachedLichessGames.length;
+            const wantRaw = targetCount >= 5000 ? maxRawCap : Math.min(maxRawCap, f.tcs.size ? curLen + Math.max(250, targetCount * 2) : targetCount);
+            const needed = Math.round(wantRaw - curLen);
+            if (needed <= 0) break;
+            setSt(`Loading ${countLbl} games (${getSourceBaseGames(source).length}/${countLbl})...`);
+            const oldest = state.cachedLichessGames[state.cachedLichessGames.length - 1];
+            const more = await fetchLichessUserGames(pg.user, { max: needed, until: oldest ? oldest.endTime * 1000 - 1000 : null, token: state.lichessAuth?.token || null });
+            const ids = new Set(state.cachedLichessGames.map((g) => g.id));
+            const fresh = more.filter((g) => !ids.has(g.id));
+            state.cachedLichessGames = state.cachedLichessGames.concat(fresh);
+            pg.exhausted = fresh.length < needed || fresh.length === 0;
+            saveCachedUserGames('lichess', pg.user, { games: state.cachedLichessGames, exhausted: pg.exhausted }).catch(() => {});
+          }
         } catch (_) {} finally { pg.loading = false; setSt(''); }
       }
     } else {
       const pg = state.chesscomPager;
       if (!pg?.user) return;
-      if (getSourceBaseGames(source).length < targetCount && state.cachedGames.length < rawTarget && !pg.exhausted && !pg.loading) {
-        pg.loading = true; setSt(`Loading ${countLbl} games...`);
+      if (!pg.loading) {
+        pg.loading = true;
         try {
-          const fetchMax = Math.round(rawTarget);
-          if (pg.viaLocalProxy && isLocalDevHost()) {
-            const res = await fetch(`/chesscom/player/${encodeURIComponent(pg.user.toLowerCase())}?max=${fetchMax}`), data = await res.json();
-            if (res.ok && data.games?.length) { state.cachedGames = data.games; pg.exhausted = !data.hasMore; }
-          } else if (!pg.archives?.length) {
-            try {
-              const data = await fetchChessComPlayerDirect(pg.user, fetchMax);
-              state.cachedGames = data.games; state.chesscomPager = data.pager;
-            } catch {
-              if (isLocalDevHost()) {
-                const res = await fetch(`/chesscom/player/${encodeURIComponent(pg.user.toLowerCase())}?max=${fetchMax}`), data = await res.json();
-                if (res.ok && data.games?.length) { state.cachedGames = data.games; pg.exhausted = !data.hasMore; pg.viaLocalProxy = true; }
+          while (getSourceBaseGames(source).length < targetCount && state.cachedGames.length < maxRawCap && !state.chesscomPager.exhausted) {
+            const p = state.chesscomPager;
+            const curLen = state.cachedGames.length;
+            const step = targetCount >= 5000 ? (maxRawCap - curLen) : (f.tcs.size ? Math.max(250, targetCount * 2) : Math.max(0, targetCount - curLen));
+            const fetchMax = Math.min(maxRawCap, curLen + step);
+            if (fetchMax <= curLen) break;
+            setSt(`Loading ${countLbl} games (${getSourceBaseGames(source).length}/${countLbl})...`);
+            const prevLen = curLen;
+            if (p.viaLocalProxy && isLocalDevHost()) {
+              const res = await fetch(`/chesscom/player/${encodeURIComponent(p.user.toLowerCase())}?max=${fetchMax}`), data = await res.json();
+              if (res.ok && data.games?.length) { state.cachedGames = data.games; p.exhausted = !data.hasMore; }
+              else p.exhausted = true;
+            } else if (!p.archives?.length) {
+              try {
+                const data = await fetchChessComPlayerDirect(p.user, fetchMax);
+                state.cachedGames = data.games; state.chesscomPager = data.pager;
+              } catch {
+                if (isLocalDevHost()) {
+                  const res = await fetch(`/chesscom/player/${encodeURIComponent(p.user.toLowerCase())}?max=${fetchMax}`), data = await res.json();
+                  if (res.ok && data.games?.length) { state.cachedGames = data.games; p.exhausted = !data.hasMore; p.viaLocalProxy = true; }
+                  else p.exhausted = true;
+                } else p.exhausted = true;
               }
+            } else {
+              const more = await pullChessComBatch(p, fetchMax - curLen, (n) => setSt(`Loading ${curLen + n} games...`));
+              const ids = new Set(state.cachedGames.map((g) => g.id));
+              state.cachedGames = state.cachedGames.concat(more.filter((g) => !ids.has(g.id)));
             }
-          } else {
-            const more = await pullChessComBatch(pg, Math.round(rawTarget - state.cachedGames.length), (n) => setSt(`Loading ${state.cachedGames.length + n} games...`));
-            const ids = new Set(state.cachedGames.map((g) => g.id));
-            state.cachedGames = state.cachedGames.concat(more.filter((g) => !ids.has(g.id)));
+            if (state.cachedGames.length <= prevLen) state.chesscomPager.exhausted = true;
+            saveCachedUserGames('chesscom', state.chesscomPager.user, { games: state.cachedGames, exhausted: state.chesscomPager.exhausted, avatar: state.playerAvatar }).catch(() => {});
           }
-          saveCachedUserGames('chesscom', pg.user, { games: state.cachedGames, exhausted: state.chesscomPager.exhausted, avatar: state.playerAvatar }).catch(() => {});
-        } catch (_) {} finally { pg.loading = false; setSt(''); }
+        } catch (_) {} finally { if (state.chesscomPager) state.chesscomPager.loading = false; setSt(''); }
       }
     }
 
-    const pgNow = source === 'lichess' ? state.lichessPager : state.chesscomPager;
-    const totalNow = getCachedList(source).length;
-    const newRaw = f.count >= 5000 ? 5000 : Math.min(2000, Math.max(f.count * 4, f.count + 150));
-    if (getSourceBaseGames(source).length < f.count && pgNow && !pgNow.exhausted && !pgNow.loading && totalNow < newRaw && totalNow > rawTarget - 1) {
-      return ensureGamesCountLoaded(source, f.count);
-    }
     applyFiltersAndRender(source);
     if (f.open || f.opening || f.phase || f.tag) await ensureInsightsScanned(source);
   }
@@ -941,18 +952,41 @@ export function initInsights(ctx) {
     }));
   }
 
+  function getFrequentOpponents(source) {
+    const curUser = getUserInput(source);
+    const curLow = curUser.toLowerCase();
+    const games = getCachedList(source);
+    if (!curLow || !games.length) return [];
+    const counts = new Map();
+    for (const g of games) {
+      const w = g.white?.username || '', b = g.black?.username || '';
+      const opp = w.toLowerCase() === curLow ? b : (b.toLowerCase() === curLow ? w : '');
+      if (!opp || opp.toLowerCase() === curLow || /^(?:anonymous|white|black|stockfish\b)/i.test(opp)) continue;
+      const k = opp.toLowerCase();
+      let e = counts.get(k);
+      if (!e) { e = { username: opp, n: 0 }; counts.set(k, e); }
+      e.n++;
+    }
+    return [...counts.values()].filter((e) => e.n >= 2).sort((a, b) => b.n - a.n).slice(0, 12);
+  }
+
   // --- Username Combobox ---
   const closeComboMenus = () => { $('lichessComboMenu').classList.add('hidden'); $('chesscomComboMenu').classList.add('hidden'); };
   function renderComboMenu(source, filterText = '') {
     const menu = $(source === 'lichess' ? 'lichessComboMenu' : 'chesscomComboMenu'), q = (filterText || '').trim().toLowerCase(), p = loadPrefs(), secs = [], seen = new Set();
     const dedup = (arr) => arr.filter((x) => { const l = x.username.toLowerCase(); if (seen.has(l)) return false; seen.add(l); return !q || l.includes(q); });
+    const curUser = getUserInput(source);
     if (source === 'lichess') {
       if (state.lichessAuth?.user?.username) { const me = dedup([{ username: state.lichessAuth.user.username, sub: 'You' }]); if (me.length) secs.push({ title: 'Your account', items: me }); }
       const fr = dedup(getPlay().getTopFriendsList().map((f) => ({ username: f.username, online: f.online, sub: f.online ? 'Online' : (f.rating ? `${f.rating}` : (f.tag || 'Friend')) })));
       if (fr.length) secs.push({ title: 'Friends', items: fr });
+      const freq = dedup(getFrequentOpponents(source).map((o) => ({ username: o.username, sub: `${o.n} games` })));
+      if (freq.length) secs.push({ title: `Frequent · ${curUser}`, items: freq });
       const rec = dedup((p.recentLichessUsers || []).map((u) => ({ username: u, sub: 'Recent' })));
       if (rec.length) secs.push({ title: 'Recent', items: rec });
     } else {
+      const freq = dedup(getFrequentOpponents(source).map((o) => ({ username: o.username, sub: `${o.n} games` })));
+      if (freq.length) secs.push({ title: `Frequent · ${curUser}`, items: freq });
       const rec = dedup((p.recentChesscomUsers || []).map((u) => ({ username: u, sub: 'Recent' })));
       if (rec.length) secs.push({ title: 'Recent players', items: rec });
     }

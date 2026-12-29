@@ -148,7 +148,10 @@ function applyFilterParamsFromUrl(p) {
   return touched;
 }
 
-function syncUrl() {
+let _inPopState = false;
+let _isBooting = true;
+
+function syncUrl({ replace = false } = {}) {
   if (state.mode === 'analyse' && state.analyseSub === 'loading') return;
   const p = new URLSearchParams();
   let pathname = '/', hash = '';
@@ -193,7 +196,19 @@ function syncUrl() {
   const target = `${pathname}${qs ? `?${qs}` : ''}${hash}`;
   const current = `${location.pathname}${location.search}${location.hash}`;
   clearTimeout(syncUrl._t);
-  if (current !== target) syncUrl._t = setTimeout(() => { try { history.replaceState({}, '', target); } catch (_) {} }, 120);
+  if (current === target) return;
+
+  const curPath = location.pathname.replace(/\/+$/, '') || '/';
+  const nextPath = pathname.replace(/\/+$/, '') || '/';
+  const curHasPly = /^#\d+$/.test(location.hash) && Number(location.hash.slice(1)) > 0;
+  const nextHasPly = /^#\d+$/.test(hash) && Number(hash.slice(1)) > 0;
+  const shouldPush = !_inPopState && !_isBooting && !replace && (curPath !== nextPath || curHasPly !== nextHasPly);
+
+  if (shouldPush) {
+    try { history.pushState({}, '', target); } catch (_) {}
+  } else {
+    syncUrl._t = setTimeout(() => { try { history.replaceState({}, '', target); } catch (_) {} }, 120);
+  }
 }
 
 // Settings Sheet
@@ -230,7 +245,6 @@ function syncViews() {
 
   $('appRoot').classList.toggle('mobile-hide-board', !(hasLive || isStep || isFen || isPuzzle));
   $('boardStage').classList.toggle('idle-board', !(hasLive || isSum || isStep || isFen || isPuzzle));
-  $('boardStage').classList.toggle('no-eval-bar', !(isSum || isStep || isFen || isPuzzle));
 
   const showBack = (isSum || isStep || isFen || isPuzzle);
   $('appTopbar').classList.toggle('show-back', showBack);
@@ -377,6 +391,13 @@ window.addEventListener('keydown', (e) => {
     else if (state.analyseSub === 'step') reviewApi.selectPly(state.ply + 1);
   } else if (e.key === 'ArrowLeft' && state.analyseSub === 'step') {
     state.branchMoves.length ? reviewApi.undoInlineBranch() : reviewApi.selectPly(state.ply - 1);
+  } else if (e.key === 'ArrowDown' && (state.analyseSub === 'step' || state.analyseSub === 'summary')) {
+    e.preventDefault();
+    if (state.analyseSub === 'summary' && state.analysis) { state.analyseSub = 'step'; syncViews(); reviewApi.selectPly(1); }
+    else $('mNextBtn').click();
+  } else if (e.key === 'ArrowUp' && state.analyseSub === 'step') {
+    e.preventDefault();
+    $('mPrevBtn').click();
   } else if (e.key === ' ') { e.preventDefault(); if (state.analyseSub === 'step') $('mNextBtn').click(); }
 });
 
@@ -388,12 +409,8 @@ const savedAuth = getSavedLichessAuth();
 if (savedAuth?.token) state.lichessAuth = savedAuth;
 playApi.updateLichessAuthUI();
 
-const rawPath = location.pathname.replace(/\/+$/, '') || '/';
-const params = new URLSearchParams(location.search);
-const plyParam = params.get('ply') ? Number(params.get('ply')) : (/^#\d+$/.test(location.hash) ? Number(location.hash.slice(1)) : null);
-const exploreParam = params.get('explore') || null;
-
-if (params.get('code') || params.get('error')) {
+const bootParams = new URLSearchParams(location.search);
+if (bootParams.get('code') || bootParams.get('error')) {
   try { const cb = await handleLichessOAuthCallback(); if (cb) { state.lichessAuth = cb; playApi.updateLichessAuthUI(); } }
   catch (err) { showToast(err.message, '#f7c631'); }
 } else if (state.lichessAuth?.token) {
@@ -401,12 +418,33 @@ if (params.get('code') || params.get('error')) {
 }
 if (state.lichessAuth?.token) playApi.syncLichessFollowing();
 
-async function bootProfileRoute(src, username, { startPuzzles = false } = {}) {
-  const f = state.filter, hasFilters = applyFilterParamsFromUrl(params);
+async function bootProfileRoute(src, username, { startPuzzles = false, params = new URLSearchParams(location.search) } = {}) {
+  const f = state.filter;
+  Object.assign(f, { count: 100, side: null, open: false, opening: null, phase: null, tag: null });
+  f.tcs.clear();
+  const hasFilters = applyFilterParamsFromUrl(params);
   const saved = { count: f.count, tcs: new Set(f.tcs), side: f.side, open: f.open, opening: f.opening, tag: f.tag, phase: f.phase };
-  if (username) (src === 'lichess' ? $('lichessUserInput') : $('chesscomUserInput')).value = username;
+  const inputEl = src === 'lichess' ? $('lichessUserInput') : $('chesscomUserInput');
+  const prevUser = inputEl.value.trim().toLowerCase();
+  const cached = src === 'lichess' ? state.cachedLichessGames : state.cachedGames;
+  const alreadyLoaded = Boolean(username && prevUser === username.toLowerCase() && cached.length);
+  if (username) inputEl.value = username;
   state.mode = 'analyse'; state.analyseSub = startPuzzles ? 'loading' : 'picker';
-  setSourceTab(src, { autoLoad: false }); syncViews();
+  setSourceTab(src, { autoLoad: false });
+  if (alreadyLoaded) {
+    Object.assign(f, saved);
+    insightsApi.rerenderVisibleGamesList({ source: src });
+    if (insightsApi.getSourceBaseGames(src).length < f.count) insightsApi.ensureGamesCountLoaded(src, f.count);
+    else if (f.open) insightsApi.ensureInsightsScanned(src);
+    if (startPuzzles) {
+      const games = src === 'lichess' ? state.displayedLichessGames : state.displayedGames;
+      await puzzlesApi.startFromProfile(src, games, username);
+      return;
+    }
+    syncViews();
+    return;
+  }
+  syncViews();
   if (username) {
     await insightsApi.loadProfileGames(src, username, false);
     if (hasFilters) { Object.assign(f, saved); await insightsApi.ensureGamesCountLoaded(src, f.count); }
@@ -416,50 +454,81 @@ async function bootProfileRoute(src, username, { startPuzzles = false } = {}) {
       return;
     }
   }
-  syncUrl();
+  syncUrl({ replace: true });
 }
 
-const isPuzzlesRoute = /\/puzzles$/i.test(rawPath);
-const basePath = isPuzzlesRoute ? (rawPath.replace(/\/puzzles$/i, '') || '/') : rawPath;
-const mLiProf = basePath.match(/^\/@([^/]+)$/);
-const mCcGame = basePath.match(/^\/c\/((?:(?:live|daily)\/)?\d+)$/i);
-const mCcProf = !mCcGame && basePath.match(/^\/c\/([^/]+)$/);
-const mLiGame = !mLiProf && !mCcGame && !mCcProf && !['/analyze', '/local', '/c', '/fen', '/pgn'].includes(basePath) && basePath.match(/^\/([a-zA-Z0-9]{8,12})$/);
+async function applyRouteFromLocation({ isInitial = false } = {}) {
+  const rawPath = location.pathname.replace(/\/+$/, '') || '/';
+  const params = new URLSearchParams(location.search);
+  const plyParam = params.get('ply') ? Number(params.get('ply')) : (/^#\d+$/.test(location.hash) ? Number(location.hash.slice(1)) : null);
+  const exploreParam = params.get('explore') || null;
 
-if (mLiGame) { await insightsApi.loadLichessUrl(mLiGame[1], plyParam, exploreParam); if (isPuzzlesRoute && state.analysis) puzzlesApi.startFromCurrentAnalysis(); }
-else if (mCcGame) { await insightsApi.loadChessComGameUrl(mCcGame[1], plyParam, exploreParam); if (isPuzzlesRoute && state.analysis) puzzlesApi.startFromCurrentAnalysis(); }
-else if (mLiProf) await bootProfileRoute('lichess', decodeURIComponent(mLiProf[1]), { startPuzzles: isPuzzlesRoute });
-else if (mCcProf) await bootProfileRoute('chesscom', decodeURIComponent(mCcProf[1]), { startPuzzles: isPuzzlesRoute });
-else if (rawPath === '/c') await bootProfileRoute('chesscom', '');
-else if (rawPath === '/local') { state.mode = 'analyse'; state.analyseSub = 'picker'; setSourceTab('pgn'); syncViews(); }
-else if (rawPath === '/analyze') { state.mode = 'analyse'; state.analyseSub = 'picker'; setSourceTab('lichess'); syncViews(); }
-else if (rawPath === '/fen' && params.get('fen')) await reviewApi.openFenAnalysis(params.get('fen'), { returnTo: 'picker' });
-else if (rawPath === '/pgn' || params.get('pgn') === 'session') {
-  const sp = sessionStorage.getItem('lichess_me_last_pgn');
-  if (sp) await reviewApi.reviewPgn(sp, { focusUser: '', autoFlip: false, jumpPly: plyParam, exploreFen: exploreParam, gameRef: { type: 'pgn' } });
-  else { state.mode = 'analyse'; state.analyseSub = 'picker'; setSourceTab('pgn'); syncViews(); }
-} else if (params.get('lichess')) await insightsApi.loadLichessUrl(params.get('lichess'), plyParam, exploreParam);
-else if (params.get('chesscomGame')) await insightsApi.loadChessComGameUrl(params.get('chesscomGame'), plyParam, exploreParam);
-else if (params.get('chesscom') && /^(?:(live|daily)\/)?\d+$/i.test(params.get('chesscom'))) await insightsApi.loadChessComGameUrl(params.get('chesscom'), plyParam, exploreParam);
-else if (params.get('fen')) await reviewApi.openFenAnalysis(params.get('fen'), { returnTo: 'picker' });
-else if (params.get('tab') === 'analyze') {
-  const src = params.get('src') || state.sourceTab || 'lichess';
-  if (src === 'pgn') { state.mode = 'analyse'; state.analyseSub = 'picker'; setSourceTab('pgn'); syncViews(); }
-  else await bootProfileRoute(src, params.get('user') || '');
-} else if (params.get('lichessUser')) await bootProfileRoute('lichess', params.get('lichessUser'));
-else if (params.get('chesscom')) await bootProfileRoute('chesscom', params.get('chesscom'));
-else if (params.get('autoplay') === '1') {
-  playApi.startAutoPlayGame({
-    elo: Number(params.get('elo')) || 1400,
-    delayMs: params.has('delay') ? Number(params.get('delay')) : 240,
-    maxPlies: Number(params.get('maxPlies')) || 0,
-  });
-} else {
-  state.mode = 'play'; state.analyseSub = 'picker'; syncViews();
-  // Silently pre-warm Maia-3 WebGPU on idle (desktop/Android) so Play Bot / Analyze / Puzzles start instantly
-  if (!IS_IOS) {
-    const warm = () => { if (!state.session && !state.sessionPromise) ensureSession().catch(() => {}); };
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 1800 });
-    else setTimeout(warm, 900);
+  const isPuzzlesRoute = /\/puzzles$/i.test(rawPath);
+  const basePath = isPuzzlesRoute ? (rawPath.replace(/\/puzzles$/i, '') || '/') : rawPath;
+  const mLiProf = basePath.match(/^\/@([^/]+)$/);
+  const mCcGame = basePath.match(/^\/c\/((?:(?:live|daily)\/)?\d+)$/i);
+  const mCcProf = !mCcGame && basePath.match(/^\/c\/([^/]+)$/);
+  const mLiGame = !mLiProf && !mCcGame && !mCcProf && !['/analyze', '/local', '/c', '/fen', '/pgn'].includes(basePath) && basePath.match(/^\/([a-zA-Z0-9]{8,12})$/);
+
+  const sameGameLoaded = (type, id) => Boolean(
+    state.analysis && state.activeGameRef && state.activeGameRef.type === type
+    && (type === 'lichess' ? state.activeGameRef.id === id : state.activeGameRef.ref === id)
+  );
+  const showLoadedGame = () => {
+    state.mode = 'analyse';
+    if (isPuzzlesRoute) { puzzlesApi.startFromCurrentAnalysis(); return; }
+    if (plyParam && plyParam > 0) { state.analyseSub = 'step'; syncViews(); reviewApi.selectPly(plyParam); }
+    else { state.ply = 0; state.analyseSub = 'summary'; syncViews(); }
+  };
+
+  if (mLiGame) {
+    if (!isInitial && !exploreParam && sameGameLoaded('lichess', mLiGame[1])) showLoadedGame();
+    else { await insightsApi.loadLichessUrl(mLiGame[1], plyParam, exploreParam); if (isPuzzlesRoute && state.analysis) puzzlesApi.startFromCurrentAnalysis(); }
+  } else if (mCcGame) {
+    if (!isInitial && !exploreParam && sameGameLoaded('chesscom', mCcGame[1])) showLoadedGame();
+    else { await insightsApi.loadChessComGameUrl(mCcGame[1], plyParam, exploreParam); if (isPuzzlesRoute && state.analysis) puzzlesApi.startFromCurrentAnalysis(); }
+  } else if (mLiProf) await bootProfileRoute('lichess', decodeURIComponent(mLiProf[1]), { startPuzzles: isPuzzlesRoute, params });
+  else if (mCcProf) await bootProfileRoute('chesscom', decodeURIComponent(mCcProf[1]), { startPuzzles: isPuzzlesRoute, params });
+  else if (rawPath === '/c') await bootProfileRoute('chesscom', '', { params });
+  else if (rawPath === '/local') { state.mode = 'analyse'; state.analyseSub = 'picker'; setSourceTab('pgn'); syncViews(); }
+  else if (rawPath === '/analyze') { state.mode = 'analyse'; state.analyseSub = 'picker'; setSourceTab('lichess'); syncViews(); }
+  else if (rawPath === '/fen' && params.get('fen')) await reviewApi.openFenAnalysis(params.get('fen'), { returnTo: 'picker' });
+  else if (rawPath === '/pgn' || params.get('pgn') === 'session') {
+    const sp = sessionStorage.getItem('lichess_me_last_pgn');
+    if (sp) await reviewApi.reviewPgn(sp, { focusUser: '', autoFlip: false, jumpPly: plyParam, exploreFen: exploreParam, gameRef: { type: 'pgn' } });
+    else { state.mode = 'analyse'; state.analyseSub = 'picker'; setSourceTab('pgn'); syncViews(); }
+  } else if (params.get('lichess')) await insightsApi.loadLichessUrl(params.get('lichess'), plyParam, exploreParam);
+  else if (params.get('chesscomGame')) await insightsApi.loadChessComGameUrl(params.get('chesscomGame'), plyParam, exploreParam);
+  else if (params.get('chesscom') && /^(?:(live|daily)\/)?\d+$/i.test(params.get('chesscom'))) await insightsApi.loadChessComGameUrl(params.get('chesscom'), plyParam, exploreParam);
+  else if (params.get('fen')) await reviewApi.openFenAnalysis(params.get('fen'), { returnTo: 'picker' });
+  else if (params.get('tab') === 'analyze') {
+    const src = params.get('src') || state.sourceTab || 'lichess';
+    if (src === 'pgn') { state.mode = 'analyse'; state.analyseSub = 'picker'; setSourceTab('pgn'); syncViews(); }
+    else await bootProfileRoute(src, params.get('user') || '', { params });
+  } else if (params.get('lichessUser')) await bootProfileRoute('lichess', params.get('lichessUser'), { params });
+  else if (params.get('chesscom')) await bootProfileRoute('chesscom', params.get('chesscom'), { params });
+  else if (isInitial && params.get('autoplay') === '1') {
+    playApi.startAutoPlayGame({
+      elo: Number(params.get('elo')) || 1400,
+      delayMs: params.has('delay') ? Number(params.get('delay')) : 240,
+      maxPlies: Number(params.get('maxPlies')) || 0,
+    });
+  } else {
+    state.mode = 'play'; state.analyseSub = 'picker'; syncViews();
+    if (isInitial && !IS_IOS) {
+      const warm = () => { if (!state.session && !state.sessionPromise) ensureSession().catch(() => {}); };
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 1800 });
+      else setTimeout(warm, 900);
+    }
   }
 }
+
+window.addEventListener('popstate', async () => {
+  _inPopState = true;
+  if (state.puzzleSession) { puzzlesApi.stopTimers?.(); state.puzzleSession = null; }
+  try { await applyRouteFromLocation({ isInitial: false }); }
+  finally { _inPopState = false; }
+});
+
+await applyRouteFromLocation({ isInitial: true });
+_isBooting = false;

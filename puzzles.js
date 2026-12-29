@@ -1165,6 +1165,7 @@ export function initPuzzles(ctx) {
     startFromProfile,
     startFromCurrentAnalysis,
     exitPuzzles,
+    stopTimers: clearTimers,
     handleKey(e) {
       const ps = state.puzzleSession;
       if (!ps) return false;

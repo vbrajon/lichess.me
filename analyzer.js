@@ -201,13 +201,13 @@ const INSIGHTS_STORE = 'insights';
 const ACC_INDEX_STORE = 'acc_index';
 const USER_GAMES_STORE = 'user_games';
 const USER_GAMES_MAX_USERS = 50;
-const CACHE_SCHEMA_VERSION = 8;
+const CACHE_SCHEMA_VERSION = 9;
 const INSIGHTS_SCHEMA_VERSION = 2;
 const CACHE_MAX_GAMES = 5000;
 const ACC_INDEX_MAX = 50000;
 const ACC_LS_MIRROR_MAX = 2500;
 const INSIGHTS_MAX = 50000;
-const ACC_INDEX_KEY = 'lichess_me_acc_index_v8';
+const ACC_INDEX_KEY = 'lichess_me_acc_index_v9';
 const MEM_CACHE_MAX = 60;
 const MEM_CACHE = new Map();
 let insightsMemMap = null;
@@ -261,7 +261,8 @@ let accIndexCache = null;
 function readAccIndex() {
   if (accIndexCache) return accIndexCache;
   try {
-    accIndexCache = JSON.parse(localStorage.getItem(ACC_INDEX_KEY) || '{}');
+    const raw = JSON.parse(localStorage.getItem(ACC_INDEX_KEY) || '{}');
+    accIndexCache = Object.fromEntries(Object.entries(raw).filter(([, v]) => v && v.v === CACHE_SCHEMA_VERSION));
   } catch {
     accIndexCache = {};
   }
@@ -329,11 +330,23 @@ export async function hydrateAccIndexFromDb() {
         req.onsuccess = () => resolve(req.result || []);
         req.onerror = () => reject(req.error);
       });
+      const staleKeys = [];
       for (const rec of all) {
         if (rec?.key && rec.val) {
+          if (rec.val.v !== CACHE_SCHEMA_VERSION) {
+            staleKeys.push(rec.key);
+            continue;
+          }
           const cur = idx[rec.key];
           if (!cur || (rec.val.ts || 0) > (cur.ts || 0)) idx[rec.key] = rec.val;
         }
+      }
+      if (staleKeys.length) {
+        try {
+          const dtx = db.transaction(ACC_INDEX_STORE, 'readwrite');
+          const ds = dtx.objectStore(ACC_INDEX_STORE);
+          for (const k of staleKeys) ds.delete(k);
+        } catch (_) {}
       }
       accIndexCache = idx;
     } catch (_) {}
@@ -408,6 +421,7 @@ export function markAnalysisOpened(cacheKey, analysis = null) {
   const sw = analysis ? computeEvalSwings(analysis) : {};
   idx[cacheKey] = {
     ...prev,
+    v: CACHE_SCHEMA_VERSION,
     ...(analysis ? {
       wAcc: Math.round(analysis.summary.whiteAccuracy * 10) / 10,
       bAcc: Math.round(analysis.summary.blackAccuracy * 10) / 10,
@@ -570,6 +584,7 @@ export async function saveCachedAnalysis(cacheKey, analysis, { opened = false } 
   const phB = ph ? [ph.opening?.b ?? null, ph.middlegame?.b ?? null, ph.endgame?.b ?? null] : null;
   const sw = computeEvalSwings(analysis);
   idx[cacheKey] = {
+    v: CACHE_SCHEMA_VERSION,
     wAcc: Math.round(analysis.summary.whiteAccuracy * 10) / 10,
     bAcc: Math.round(analysis.summary.blackAccuracy * 10) / 10,
     ...(phW ? { phW } : {}),
