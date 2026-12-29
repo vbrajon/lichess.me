@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>lichess.me — Design System</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="stylesheet" href="/index.css" />
+  <style>
+    html, body { position: static; inset: auto; width: auto; height: auto; overflow: visible; background: #161513; }
+    .ds { max-width: 1180px; margin: 0 auto; padding: 28px 24px 72px; display: flex; flex-direction: column; gap: 36px; }
+    .ds-hero { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .ds-hero h1 { margin: 0; font-size: 1.35rem; font-weight: var(--fw-bold); letter-spacing: -0.02em; }
+    .ds-hero p { margin: 3px 0 0; font-size: var(--t-sm); color: var(--text-muted); }
+    .ds-sec { display: flex; flex-direction: column; gap: 14px; }
+    .ds-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+    .ds-box { background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--r-xl); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .ds-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 8px; }
+    .ds-sw { background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; cursor: pointer; text-align: left; padding: 0; font: inherit; color: inherit; transition: border-color 0.14s, transform 0.08s; }
+    .ds-sw:hover { border-color: var(--green-border); transform: translateY(-1px); }
+    .ds-sw-col { height: 34px; border-bottom: 1px solid var(--border); }
+    .ds-sw-meta { padding: 6px 8px; display: flex; flex-direction: column; gap: 1px; }
+    .ds-sw-meta b { font-size: var(--t-xs); }
+    .ds-sw-meta span { font-size: var(--t-xs); color: var(--text-muted); font-family: var(--font-mono); }
+    .ds-scale-row { display: flex; align-items: center; gap: 10px; font-size: var(--t-sm); }
+    .ds-scale-bar { height: 14px; border-radius: 4px; background: var(--green-tint); border: 1px solid var(--green-border); }
+    .ds-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 8px; }
+    .ds-badge { display: flex; align-items: center; gap: 8px; padding: 7px 9px; background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--r-md); font-size: var(--t-sm); font-weight: var(--fw-bold); }
+    .ds-board-wrap { display: flex; gap: 10px; max-width: 260px; }
+    .ds-board-wrap .eval-bar { display: block; width: 22px; }
+    .ds-sound-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--r-lg); }
+    .ds-sound-row.playing { border-color: var(--green-border); background: rgba(129, 182, 76, 0.08); }
+
+    /* Live Screens + Architectural Side Rulers */
+    .ds-screens { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 510px), 1fr)); gap: 18px; }
+    .ds-screens.desktop-mode { grid-template-columns: 1fr; }
+    .ds-screen-card { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .ds-screen-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .ds-screen-title { font-size: var(--t-lg); font-weight: var(--fw-bold); }
+    .ds-screen-route { font-size: var(--t-xs); color: var(--text-muted); font-family: var(--font-mono); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+    .ds-screen-route:hover { color: var(--green-hi); text-decoration: underline; }
+    .ds-sum-pill { font-family: var(--font-mono); font-size: var(--t-xs); font-weight: var(--fw-bold); padding: 3px 9px; border-radius: var(--r-pill); border: 1px solid var(--green-border); background: var(--green-tint); color: var(--green-hi); white-space: nowrap; }
+    .ds-sum-pill.warn { border-color: rgba(250, 65, 45, 0.45); background: rgba(250, 65, 45, 0.14); color: #ff8e80; }
+    .ds-stage { display: flex; align-items: flex-start; gap: 0; overflow-x: auto; padding: 2px 0; }
+    .ds-phone { position: relative; border-radius: 14px; overflow: hidden; outline: 1.5px solid rgba(255, 255, 255, 0.16); background: #141311; box-shadow: 0 16px 38px rgba(0, 0, 0, 0.48); flex-shrink: 0; }
+    .ds-phone iframe { border: 0; display: block; transform-origin: 0 0; background: var(--bg-header); }
+    .ds-ruler { flex-shrink: 0; overflow: visible; display: block; }
+    .ds-eq { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--r-md); padding: 6px 10px; overflow-x: auto; white-space: nowrap; }
+    .ds-eq b { color: var(--green-hi); }
+  </style>
+</head>
+<body>
+  <main class="ds" id="dsRoot"></main>
+  <div class="toast" id="dsToast"></div>
+
+  <script type="module">
+    import { CLASSIFICATIONS, CLASSIFICATION_ORDER } from '/analyzer.js';
+    import { renderBoard, playChessSound, CLOCK_ICON_SVG } from '/board.js';
+
+    const cs = getComputedStyle(document.documentElement);
+    const tok = (n) => cs.getPropertyValue(n).trim();
+    const toastEl = document.getElementById('dsToast');
+    let toastT = null;
+    const toast = (m) => { toastEl.textContent = m; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), 1400); };
+
+    const COLORS = ['--bg-header', '--bg-panel', '--bg-inset', '--bg-card', '--bg-app', '--bg-btn', '--text', '--text-2', '--text-muted', '--green', '--green-hi', '--danger', '--orange', '--warn', '--info'];
+    const SCALE = [
+      ['--sep-h', 'Separators & filter pills'],
+      ['--ctrl-h', 'Clocks, badges, story btns'],
+      ['--h-sm', 'Topbar, tabs, inputs, tickers, chips'],
+      ['--footer-btn-h', 'Footer buttons'],
+      ['--h-lg', 'Charts, player bars, tiles, rows'],
+      ['--g-sm', 'Intra-section gap'],
+      ['--g-lg', 'Inter-section gap'],
+    ];
+    const TYPO = [
+      ['--t-xs', 'Kickers, col headers'],
+      ['--t-sm', 'Meta, chips, subtitles'],
+      ['--t-md', 'Body, rows, buttons'],
+      ['--t-lg', 'Headings, names, CTAs'],
+      ['--t-xl', 'Hero CTAs, KPIs, clocks'],
+    ];
+
+    const SCREENS = [
+      { id: 'play', title: '1. Play Lobby', url: '/', measure: (doc, r) => [
+        { ...r(doc, '.topbar'), label: 'Topbar' },
+        ...[...doc.querySelectorAll('#playLobby .play-group')].map((el, i) => ({ ...r(doc, el), label: ['Bot (6)', 'Friends (6)', 'Online (6)'][i] })),
+        { ...r(doc, '#playLobbyFooter'), label: 'Footer CTA' },
+      ]},
+      { id: 'ingame', title: '2. In-Game (Play)', url: '/',
+        setup: async (doc) => { doc.getElementById('mainPlayBtn')?.click(); await sleep(650); },
+        measure: (doc, r, H, isDesk) => isDesk ? [
+          { ...r(doc, '.topbar'), label: 'Topbar' },
+          { ...r(doc, '#liveTurnBanner'), label: 'Turn Banner' },
+          { ...r(doc, '#liveMoveList'), label: 'Move List' },
+          { ...r(doc, '#playFooter'), label: 'Footer Actions' },
+        ] : [
+          { ...r(doc, '.topbar'), label: 'Topbar' },
+          { ...r(doc, '.m-top-play-wrap .coach-card'), label: 'Turn Card' },
+          { ...r(doc, '.m-top-play-wrap .stage-anchor-row'), label: 'Opponent Bar' },
+          { ...r(doc, '.board-shell'), label: 'Board (100%)' },
+          { ...r(doc, '#mBottomPlayer'), label: 'You Bar' },
+          { ...r(doc, '#mLiveTickerWrap'), label: 'Move Ticker' },
+          { ...r(doc, '#playFooter'), label: 'Footer Actions' },
+        ]},
+      { id: 'analyze', title: '3. Analyze · Games List', url: '/c/Sisteur',
+        waitFor: (doc) => doc.querySelectorAll('.game-row').length >= 4,
+        measure: (doc, r, H) => {
+          const lt = r(doc, '#analyzeGamesList')?.top || 228;
+          return [
+            { ...r(doc, '.topbar'), label: 'Topbar' },
+            { ...r(doc, '#pickerView .seg.tabs'), label: 'Source Tabs' },
+            { ...[...doc.querySelectorAll('#pickerView .input-row')].map((e) => r(doc, e)).find(Boolean), label: 'User Input' },
+            { ...r(doc, '.analyze-toolbar'), label: 'Toolbar' },
+            { ...r(doc, '.games-list-head'), label: 'Games Header' },
+            { top: lt, bottom: H, h: H - lt, label: 'Games List' },
+          ];
+        }},
+      { id: 'insights', title: '4. Analyze · Insights', url: '/c/Sisteur?ins=1',
+        waitFor: (doc) => doc.querySelectorAll('#analyzeInsightsDrawer .ins-op-row').length >= 2,
+        measure: (doc, r, H) => {
+          const lt = r(doc, '#analyzeGamesList')?.top || 670;
+          return [
+            { ...r(doc, '.topbar'), label: 'Topbar' },
+            { ...r(doc, '#pickerView .seg.tabs'), label: 'Source Tabs' },
+            { ...[...doc.querySelectorAll('#pickerView .input-row')].map((e) => r(doc, e)).find(Boolean), label: 'User Input' },
+            { ...r(doc, '.analyze-toolbar'), label: 'Toolbar' },
+            { ...r(doc, '#analyzeInsightsDrawer'), label: 'Insights Drawer' },
+            { ...r(doc, '.games-list-head'), label: 'Games Header' },
+            { top: lt, bottom: H, h: H - lt, label: 'Games List' },
+          ];
+        }},
+      { id: 'summary', title: '5. Review · Summary', url: '/XJMBux0m',
+        waitFor: (doc) => doc.querySelectorAll('#breakdownList .bd-row').length >= 6,
+        measure: (doc, r, H, isDesk) => [
+          { ...r(doc, '.topbar'), label: 'Topbar' },
+          { ...r(doc, '.chart-bar .chart-wrap'), label: 'Eval Chart' },
+          ...(isDesk ? [{ ...r(doc, '#summaryView .desktop-only-back'), label: 'Back Bar' }] : []),
+          { ...r(doc, '.acc-grid'), label: 'Players & Acc' },
+          { ...r(doc, '#phaseCard'), label: 'Opening & Phases' },
+          { ...r(doc, '.summary-cta-row'), label: 'Turning | Puzzles' },
+          { ...r(doc, '.bd-section'), label: 'Breakdown (6)' },
+          { ...r(doc, '#summaryFooter'), label: 'Footer CTA' },
+        ]},
+      { id: 'step', title: '6. Review · Step-by-Step', url: '/XJMBux0m#32',
+        waitFor: (doc) => doc.querySelectorAll('#stepView .top3-chip').length >= 2,
+        measure: (doc, r, H, isDesk) => isDesk ? [
+          { ...r(doc, '.topbar'), label: 'Topbar' },
+          { ...r(doc, '.chart-bar .chart-wrap'), label: 'Eval Chart' },
+          { ...r(doc, '#stepView .desktop-only-step'), label: 'Back Bar' },
+          { ...r(doc, '.move-strip'), label: 'Move Strip' },
+          { ...r(doc, '#moveList'), label: 'Move List' },
+          { ...r(doc, '#inlineExploreBox'), label: 'Explore Top-3' },
+          { ...r(doc, '#stepFooter'), label: 'Footer (Prev|Next)' },
+        ] : [
+          { ...r(doc, '.topbar'), label: 'Topbar' },
+          { ...r(doc, '.chart-bar .chart-wrap'), label: 'Eval Chart' },
+          { ...r(doc, '#mReviewCard'), label: 'Coach Card' },
+          { ...r(doc, '.board-shell'), label: 'Board (100%)' },
+          { ...r(doc, '#stepView .stage-bottom-row'), label: 'Move Ticker' },
+          { ...r(doc, '#stepView .top3-grid'), label: 'Top-3 Chips' },
+          { ...r(doc, '#stepFooter'), label: 'Footer (Prev|Next)' },
+        ]},
+      { id: 'puzzles', title: '7. Puzzles · Solving', url: '/XJMBux0m/puzzles',
+        waitFor: (doc) => doc.querySelectorAll('#mPzStories .pz-story-btn').length >= 1,
+        measure: (doc, r, H, isDesk) => isDesk ? [
+          { ...r(doc, '.topbar'), label: 'Topbar' },
+          { ...r(doc, '#puzzleView .desktop-only-back'), label: 'Back & Score' },
+          { ...r(doc, '.pz-desktop-head'), label: 'Stories & Meta' },
+          { ...r(doc, '#puzzleBanner'), label: 'Prompt & Moves' },
+          { ...r(doc, '#puzzleFooter'), label: 'Footer Actions' },
+        ] : [
+          { ...r(doc, '.topbar'), label: 'Topbar' },
+          { ...r(doc, '.m-top-puzzle .pz-stories-nav'), label: 'Stories Btns' },
+          { ...r(doc, '#mPzCard'), label: 'Coach Card' },
+          { ...r(doc, '.board-shell'), label: 'Board (100%)' },
+          { ...r(doc, '#puzzleView .pz-bottom-row'), label: 'Moves [?] + Clock' },
+          { ...r(doc, '#puzzleFooter'), label: 'Footer Actions' },
+        ]},
+    ];
+
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const secHead = (title, rightHtml) => `<div class="sep-row"><span class="sep-lbl">${title}</span><span class="play-sep-line"></span>${rightHtml}</div>`;
+
+    document.getElementById('dsRoot').innerHTML = `
+      <header class="ds-hero">
+        <div class="row">
+          <img src="/icon.svg" alt="lichess.me" class="brand-icon" />
+          <div>
+            <h1>lichess.me · Design System</h1>
+            <p>Live tokens & invariants from <code>index.css</code> · 2×2 even scale (48/64 · 10/14) · live iframes & DOM rulers</p>
+          </div>
+        </div>
+        <a href="/" class="btn green">Open App →</a>
+      </header>
+
+      <section class="ds-sec">
+        ${secHead('1. Live Screens & Exact DOM Proportions', `
+          <div class="seg sm" id="dsVpSeg">
+            <button type="button" class="seg-btn active" data-vp="390,844">iPhone 390×844</button>
+            <button type="button" class="seg-btn" data-vp="430,745">Compact 430×745</button>
+            <button type="button" class="seg-btn" data-vp="1280,820">Desktop 1280×820</button>
+          </div>
+          <button type="button" class="btn subtle sm" id="dsRemeasureBtn">↻ Measure</button>
+        `)}
+        <div class="ds-screens" id="dsScreens"></div>
+      </section>
+
+      <section class="ds-sec">
+        ${secHead('2. Colors & Surface Tokens', '<span class="play-sep-sub">click to copy</span>')}
+        <div class="ds-swatches">
+          ${COLORS.map((k) => { const v = tok(k); return `<button class="ds-sw" data-copy="var(${k})"><div class="ds-sw-col" style="background:${v}"></div><div class="ds-sw-meta"><b>${k}</b><span>${v}</span></div></button>`; }).join('')}
+        </div>
+      </section>
+
+      <section class="ds-sec">
+        ${secHead('3. Scale & Typography', '<span class="play-sep-sub">live computed</span>')}
+        <div class="ds-grid">
+          <div class="ds-box">
+            ${SCALE.map(([k, desc]) => { const v = tok(k), px = parseFloat(v) || 0; return `<div class="ds-scale-row"><code style="min-width:112px;color:var(--green-hi)">${k}</code><span style="min-width:36px;font-weight:700">${v}</span><div class="ds-scale-bar" style="width:${Math.max(12, px * 2)}px"></div><span class="t-muted trunc">${desc}</span></div>`; }).join('')}
+          </div>
+          <div class="ds-box">
+            ${TYPO.map(([k, desc]) => `<div class="row between"><span style="font-size:var(${k});font-weight:var(--fw-bold)">${desc}</span><code class="t-muted">${k} · ${tok(k)}</code></div>`).join('')}
+          </div>
+        </div>
+      </section>
+
+      <section class="ds-sec">
+        ${secHead('4. Primitives & Components', '<span class="play-sep-sub">interactive</span>')}
+        <div class="ds-grid">
+          <div class="ds-box">
+            <div class="seg" data-demo-seg><button class="seg-btn active">Play</button><button class="seg-btn">Analyze</button></div>
+            <div class="sep-row">
+              <span class="sep-lbl">Bot</span><span class="play-sep-line"></span>
+              <div class="seg sm"><button class="seg-btn sep-step-btn">−</button><button class="seg-btn sep-step-btn">+</button></div>
+              <div class="seg sm" data-demo-seg>
+                <button class="seg-btn sep-pawn-btn"><span class="p-dot w"></span></button>
+                <button class="seg-btn sep-pawn-btn active"><span class="p-dot r"></span></button>
+                <button class="seg-btn sep-pawn-btn"><span class="p-dot b"></span></button>
+              </div>
+              <div class="seg sm" data-demo-seg><button class="seg-btn active">Maia</button><button class="seg-btn">SF</button></div>
+            </div>
+            <div class="sep-row">
+              <span class="sep-lbl">Friends</span><span class="play-sep-line"></span>
+              <div class="seg sm" data-demo-seg><button class="seg-btn">3+2</button><button class="seg-btn active">5+3</button><button class="seg-btn">10+5</button></div>
+              <button class="toggle-pill on" data-demo-toggle>Rated<span class="tp-sw"></span></button>
+            </div>
+            <div class="row" style="flex-wrap:wrap">
+              <button class="btn green">Primary</button>
+              <button class="btn">Default</button>
+              <button class="btn subtle">Subtle</button>
+              <button class="btn subtle sm green-tint">◎ Puzzles</button>
+              <button class="btn danger">Resign</button>
+            </div>
+            <div class="row">
+              <span class="result-pill clock active pace-good">${CLOCK_ICON_SVG}<span>0:15</span></span>
+              <span class="result-pill clock">${CLOCK_ICON_SVG}<span>--:--</span></span>
+              <label class="toggle-row" style="margin-left:auto"><span>Switch</span><input type="checkbox" class="ios-switch" checked /></label>
+            </div>
+          </div>
+          <div class="ds-box">
+            <div class="coach-card tone-green"><div class="cc-left"><span class="cc-dot"></span><span class="cc-title">Your turn</span></div><span class="cc-tag">📖 Sicilian</span></div>
+            <div class="coach-card tone-red"><div class="cc-left"><span class="cls-dot" style="background:${CLASSIFICATIONS.blunder.bg}">${CLASSIFICATIONS.blunder.iconSvg}</span><div class="cc-copy"><div class="cc-title">16… f5 · Blunder</div><div class="cc-sub">Best was <b>Be6</b></div></div></div><span class="eval-pill sm">+5.78</span></div>
+            <div class="pz-stories-nav">
+              <button class="pz-nav-arrow">‹</button>
+              <div class="pz-stories" id="dsStories">
+                <button class="pz-story-btn ok"><span class="pz-story-bar">1</span></button>
+                <button class="pz-story-btn skip"><span class="pz-story-bar">2</span></button>
+                <button class="pz-story-btn bad"><span class="pz-story-bar">3</span></button>
+                <button class="pz-story-btn cur"><span class="pz-story-bar">4</span></button>
+                <button class="pz-story-btn"><span class="pz-story-bar">5</span></button>
+              </div>
+              <button class="pz-nav-arrow">›</button>
+            </div>
+            <div class="pz-ticker"><span class="pz-mv num">15.</span><span class="pz-mv">…</span><span class="pz-mv cur">Bg4</span><span class="pz-mv ask">?</span><span class="pz-mv ask dim">?</span></div>
+            <div class="preset-grid" data-demo-grid>
+              ${[800, 1000, 1200, 1400, 1600, 1800].map((e) => `<button class="preset-tile${e === 1400 ? ' selected' : ''}"><span class="preset-main">${e}</span><span class="preset-sub">${e <= 1000 ? 'Casual' : e <= 1400 ? 'Club' : 'Strong'}</span></button>`).join('')}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="ds-sec">
+        ${secHead('5. Badges, Board & Sounds', '<span class="play-sep-sub">Lichess Standard (Active) vs Chess.com</span>')}
+        <div class="ds-badges">
+          ${CLASSIFICATION_ORDER.map((k) => { const c = CLASSIFICATIONS[k]; return `<div class="ds-badge"><span class="cls-dot" style="background:${c.bg}">${c.iconSvg}</span><span style="color:${c.color}">${c.label}</span></div>`; }).join('')}
+        </div>
+        <div class="ds-grid">
+          <div class="ds-box" style="align-items:center">
+            <div class="ds-board-wrap">
+              <div class="eval-bar"><div class="eval-fill" style="height:68%"></div><div class="eval-score top"></div><div class="eval-score bottom">+2.4</div></div>
+              <div class="board-shell"><div class="board-grid" id="dsBoard"></div><svg class="board-overlay" id="dsOverlay" viewBox="0 0 800 800"></svg></div>
+            </div>
+          </div>
+          <div class="ds-box" id="dsSounds"></div>
+        </div>
+      </section>
+    `;
+
+    // Live Screen Iframes + Pixel-Exact Two-Lane Architectural Rulers
+    let vpW = 390, vpH = 844;
+    const RULER_W = 216;
+    const getScale = () => (vpW > 900 ? 0.67 : 0.68);
+
+    function rectOf(doc, sel) {
+      const el = typeof sel === 'string' ? doc.querySelector(sel) : sel;
+      if (!el) return null;
+      const s = doc.defaultView.getComputedStyle(el);
+      if (s.display === 'none' || s.visibility === 'hidden') return null;
+      const r = el.getBoundingClientRect();
+      if (!r.width && !r.height) return null;
+      return { top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height) };
+    }
+
+    function buildPartition(raw, totalH) {
+      const clean = raw.filter((b) => b && b.bottom > b.top).map((b) => ({
+        top: Math.max(0, Math.min(totalH, Math.round(b.top))),
+        bottom: Math.max(0, Math.min(totalH, Math.round(b.bottom))),
+        label: b.label,
+      })).sort((a, b) => a.top - b.top);
+      const segs = [];
+      let cur = 0;
+      for (const b of clean) {
+        const s = Math.max(cur, b.top);
+        if (s > cur) segs.push({ top: cur, bottom: s, h: s - cur, label: (s - cur) >= 36 ? 'air' : 'gap', kind: (s - cur) >= 36 ? 'void' : 'gap' });
+        const e = Math.max(s, b.bottom);
+        if (e > s) { segs.push({ top: s, bottom: e, h: e - s, label: b.label, kind: 'block' }); cur = e; }
+      }
+      if (cur < totalH) segs.push({ top: cur, bottom: totalH, h: totalH - cur, label: (totalH - cur) >= 36 ? 'air' : 'gap', kind: (totalH - cur) >= 36 ? 'void' : 'gap' });
+      return { segs, sum: segs.reduce((a, x) => a + x.h, 0), odd: segs.filter((x) => x.h % 2 !== 0) };
+    }
+
+    function renderRulerSvg(part, totalH, dispH) {
+      const sc = dispH / totalH;
+      const out = [];
+      // Dedicated lane X coords:
+      // 0..20 = exact pixel ticks + micro-gap numbers (never collides with blocks!)
+      // 22..28 = vertical bracket spine
+      // 34..216 = block px badge + label (strictly horizontal when space allows!)
+      let lastBlockY = -40;
+      for (const s of part.segs) {
+        const y1 = Math.round(s.top * sc) + 0.5;
+        const y2 = Math.round(s.bottom * sc) - 0.5;
+        const ym = (y1 + y2) / 2;
+        const isOdd = s.h % 2 !== 0;
+
+        if (s.kind === 'void') {
+          const by = Math.round(s.top * sc) + 2, bh = Math.max(16, Math.round(s.h * sc) - 4);
+          out.push(`
+            <rect x="26" y="${by}" width="${RULER_W - 28}" height="${bh}" rx="6" fill="rgba(255,255,255,0.025)" stroke="rgba(255,255,255,0.12)" stroke-dasharray="3 3"/>
+            <text x="36" y="${by + bh / 2 + 3.5}" fill="#9a968f" font-size="10" font-weight="600" font-family="ui-monospace, Menlo, monospace">${s.h}px air</text>
+          `);
+          lastBlockY = by + bh / 2 + 4;
+        } else if (s.kind === 'gap') {
+          out.push(`
+            <line x1="0" y1="${ym}" x2="5" y2="${ym}" stroke="#e5b84b" stroke-opacity="0.7"/>
+            <text x="13" y="${ym + 3}" text-anchor="middle" fill="${isOdd ? '#ff5c52' : '#e5b84b'}" font-size="8.5" font-weight="700" font-family="ui-monospace, Menlo, monospace">${s.h}</text>
+          `);
+        } else {
+          const accent = isOdd ? '#ff453a' : '#81b64c';
+          const pillBg = isOdd ? 'rgba(250,65,45,0.18)' : 'rgba(129,182,76,0.16)';
+          const pillTxt = isOdd ? '#ff8e80' : '#c5ee88';
+          const ty = Math.max(lastBlockY + 18, ym);
+          const pw = s.h >= 100 ? 34 : 26;
+          out.push(`
+            <line x1="0" y1="${y1}" x2="26" y2="${y1}" stroke="rgba(255,255,255,0.10)"/>
+            <line x1="0" y1="${y2}" x2="26" y2="${y2}" stroke="rgba(255,255,255,0.10)"/>
+            <path d="M 22 ${y1} L 26 ${y1} L 26 ${y2} L 22 ${y2}" fill="none" stroke="${accent}" stroke-width="1.5" stroke-opacity="0.9"/>
+            <line x1="26" y1="${ym}" x2="34" y2="${ty}" stroke="${accent}" stroke-opacity="0.55"/>
+            <rect x="35" y="${ty - 8.5}" width="${pw}" height="17" rx="4" fill="${pillBg}" stroke="${accent}" stroke-opacity="0.45"/>
+            <text x="${35 + pw / 2}" y="${ty + 3.5}" text-anchor="middle" fill="${pillTxt}" font-size="10" font-weight="700" font-family="ui-monospace, Menlo, monospace">${s.h}</text>
+            <text x="${41 + pw}" y="${ty + 3.5}" fill="#d6d3ce" font-size="10.5" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, sans-serif">${s.label}</text>
+          `);
+          lastBlockY = ty;
+        }
+      }
+      return out.join('');
+    }
+
+    const screensWrap = document.getElementById('dsScreens');
+    const cardRefs = new Map();
+
+    async function measureScreen(s) {
+      const ref = cardRefs.get(s.id);
+      if (!ref) return;
+      const doc = ref.iframe.contentDocument;
+      if (!doc) return;
+      const isDesk = vpW > 900;
+      const dispH = Math.round(vpH * getScale());
+      const part = buildPartition(s.measure(doc, rectOf, vpH, isDesk), vpH);
+      ref.svg.setAttribute('viewBox', `0 0 ${RULER_W} ${dispH}`);
+      ref.svg.setAttribute('height', String(dispH));
+      ref.svg.innerHTML = renderRulerSvg(part, vpH, dispH);
+      const ok = part.sum === vpH && part.odd.length === 0;
+      ref.pill.className = `ds-sum-pill${ok ? '' : ' warn'}`;
+      ref.pill.textContent = ok ? `Σ ${part.sum}px · pair ✓` : `Σ ${part.sum}px · ${part.odd.length} odd`;
+      ref.eq.innerHTML = `<b>Σ</b> = ${part.segs.map((x) => x.h).join(' + ')} = <b>${part.sum}px</b>`;
+    }
+
+    let buildToken = 0;
+    async function buildScreens() {
+      const token = ++buildToken;
+      const sc = getScale(), dispW = Math.round(vpW * sc), dispH = Math.round(vpH * sc);
+      screensWrap.classList.toggle('desktop-mode', vpW > 900);
+      screensWrap.innerHTML = '';
+      cardRefs.clear();
+      for (const s of SCREENS) {
+        const card = document.createElement('article');
+        card.className = 'ds-screen-card';
+        card.innerHTML = `
+          <div class="ds-screen-head">
+            <div><div class="ds-screen-title">${s.title}</div><a class="ds-screen-route" href="${s.url}" target="_blank" rel="noopener">${s.url} ↗ · ${vpW}×${vpH}</a></div>
+            <span class="ds-sum-pill">Loading…</span>
+          </div>
+          <div class="ds-stage">
+            <div class="ds-phone" style="width:${dispW}px;height:${dispH}px">
+              <iframe style="width:${vpW}px;height:${vpH}px;transform:scale(${sc})" loading="eager"></iframe>
+            </div>
+            <svg class="ds-ruler" width="${RULER_W}" height="${dispH}" viewBox="0 0 ${RULER_W} ${dispH}"></svg>
+          </div>
+          <div class="ds-eq">Measuring live DOM…</div>
+        `;
+        screensWrap.appendChild(card);
+        cardRefs.set(s.id, {
+          iframe: card.querySelector('iframe'),
+          svg: card.querySelector('svg'),
+          pill: card.querySelector('.ds-sum-pill'),
+          eq: card.querySelector('.ds-eq'),
+        });
+      }
+      // Load sequentially to keep CPU/WebGPU super smooth
+      for (const s of SCREENS) {
+        if (token !== buildToken) return;
+        const ref = cardRefs.get(s.id);
+        await new Promise((resolve) => {
+          ref.iframe.onload = resolve;
+          ref.iframe.src = s.url;
+        });
+        if (token !== buildToken) return;
+        const doc = ref.iframe.contentDocument;
+        if (s.setup) await s.setup(doc);
+        if (s.waitFor) {
+          const t0 = Date.now();
+          while (token === buildToken && !s.waitFor(doc) && Date.now() - t0 < 6000) await sleep(150);
+          await sleep(250);
+        } else {
+          await sleep(300);
+        }
+        if (token !== buildToken) return;
+        await measureScreen(s);
+      }
+    }
+
+    document.getElementById('dsVpSeg').addEventListener('click', (e) => {
+      const b = e.target.closest('.seg-btn');
+      if (!b) return;
+      document.querySelectorAll('#dsVpSeg .seg-btn').forEach((x) => x.classList.toggle('active', x === b));
+      [vpW, vpH] = b.dataset.vp.split(',').map(Number);
+      buildScreens();
+    });
+    document.getElementById('dsRemeasureBtn').addEventListener('click', () => SCREENS.forEach(measureScreen));
+
+    // Mini board
+    const dsGet = (id) => (id === 'boardGrid' ? document.getElementById('dsBoard') : id === 'boardOverlay' ? document.getElementById('dsOverlay') : null);
+    renderBoard(dsGet, { flipped: false, showCoords: true }, {
+      fen: 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4',
+      tintSquares: ['f8', 'c5'],
+      arrow: { from: 'c2', to: 'c3', color: '#81b64c' },
+    });
+
+    // Interactive demos
+    document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => { navigator.clipboard?.writeText(b.dataset.copy).catch(() => {}); toast(`Copied ${b.dataset.copy}`); }));
+    document.querySelectorAll('[data-demo-seg]').forEach((seg) => seg.addEventListener('click', (e) => { const btn = e.target.closest('.seg-btn'); if (btn) seg.querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('active', x === btn)); }));
+    document.querySelectorAll('[data-demo-toggle]').forEach((b) => b.addEventListener('click', () => b.classList.toggle('on')));
+    document.querySelectorAll('[data-demo-grid]').forEach((g) => g.addEventListener('click', (e) => { const t = e.target.closest('.preset-tile'); if (t) g.querySelectorAll('.preset-tile').forEach((x) => x.classList.toggle('selected', x === t)); }));
+    document.getElementById('dsStories')?.addEventListener('click', (e) => { const b = e.target.closest('.pz-story-btn'); if (b) document.querySelectorAll('#dsStories .pz-story-btn').forEach((x) => x.classList.toggle('cur', x === b)); });
+
+    // Sounds
+    const CC = { move: 'move-self', capture: 'capture', castle: 'castle', check: 'move-check', end: 'game-end' };
+    const EVTS = ['move', 'capture', 'castle', 'check', 'end'];
+    const soundsEl = document.getElementById('dsSounds');
+    [
+      { name: 'Lichess · Standard (Active · offline)', play: (ev) => playChessSound(ev, true) },
+      { name: 'Chess.com · Classic (Reference)', play: (ev) => new Audio(`https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/${CC[ev]}.mp3`).play().catch(() => {}) },
+    ].forEach((pack) => {
+      const row = document.createElement('div');
+      row.className = 'ds-sound-row';
+      row.innerHTML = `<b style="font-size:var(--t-md)">${pack.name}</b><div class="row">${EVTS.map((ev) => `<button class="btn subtle sm" data-ev="${ev}">${ev}</button>`).join('')}<button class="btn green sm" data-seq="1">Seq ▶</button></div>`;
+      row.addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.dataset.ev) pack.play(b.dataset.ev);
+        if (b.dataset.seq) {
+          row.classList.add('playing');
+          ['move', 'move', 'castle', 'capture', 'check', 'end'].forEach((ev, i) => setTimeout(() => {
+            pack.play(ev);
+            if (i === 5) setTimeout(() => row.classList.remove('playing'), 350);
+          }, i * 320));
+        }
+      });
+      soundsEl.appendChild(row);
+    });
+
+    buildScreens();
+  </script>
+</body>
+</html>

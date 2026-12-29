@@ -208,7 +208,7 @@ export function initPuzzles(ctx) {
         if (cEl._pzClkKey !== key) {
           cEl._pzClkKey = key;
           cEl.innerHTML = clkHtml;
-          cEl.className = clkCls;
+          cEl.className = pref === 'm' ? `${clkCls} mobile-only-clk` : clkCls;
           cEl.classList.remove('hidden');
         }
         const showPct = isActiveClk ? pct : 0;
@@ -270,12 +270,12 @@ export function initPuzzles(ctx) {
     applyPlayerBars($, state, {
       name: p.whiteName, elo: p.whiteElo ? `(${p.whiteElo})` : '',
       capHtml: renderCapturedHtml(cap.byWhite, cap.diff > 0 ? cap.diff : 0, 'b'),
-      result: '—', won: false, clkSec: null, clockActive: turn === 'w',
+      result: '', won: false, clkSec: null, clockActive: turn === 'w',
       avatar: null, initial: p.whiteName[0]?.toUpperCase() || 'W',
     }, {
       name: p.blackName, elo: p.blackElo ? `(${p.blackElo})` : '',
       capHtml: renderCapturedHtml(cap.byBlack, cap.diff < 0 ? -cap.diff : 0, 'w'),
-      result: '—', won: false, clkSec: null, clockActive: turn === 'b',
+      result: '', won: false, clkSec: null, clockActive: turn === 'b',
       avatar: null, initial: p.blackName[0]?.toUpperCase() || 'B',
     });
 

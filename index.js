@@ -230,6 +230,7 @@ function syncViews() {
 
   $('appRoot').classList.toggle('mobile-hide-board', !(hasLive || isStep || isFen || isPuzzle));
   $('boardStage').classList.toggle('idle-board', !(hasLive || isSum || isStep || isFen || isPuzzle));
+  $('boardStage').classList.toggle('no-eval-bar', !(isSum || isStep || isFen || isPuzzle));
 
   const showBack = (isSum || isStep || isFen || isPuzzle);
   $('appTopbar').classList.toggle('show-back', showBack);
