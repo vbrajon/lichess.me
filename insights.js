@@ -29,6 +29,12 @@ export function shortOpeningName(name) {
   return s || name;
 }
 
+const GENERIC_OPENING_SUBS = new Set([
+  'open', 'closed', 'main', 'main line', 'normal', 'classical', 'modern',
+  'morphy', 'morphy defense', 'lasker-pelikan', "king's english",
+  'orthodox', 'orthodox defense', 'accepted', 'declined',
+]);
+
 export function compactOpeningName(full) {
   if (!full) return '';
   const m = full.match(/^([A-E]\d{2}\s*·\s*)?(.+)$/);
@@ -36,8 +42,19 @@ export function compactOpeningName(full) {
   const [rawBase, ...rest] = (m ? m[2] : full).trim().split(':');
   const base = shortOpeningName(rawBase.trim());
   if (!rest.length) return `${eco}${base}`;
-  const sub = rest.join(':').split(',')[0].trim().replace(/\s+(Variation|Line)$/i, '').trim();
+  const cleanPart = (s) => s.trim().replace(/\s+(Variation|Line)$/i, '').trim();
+  const parts = rest.join(':').split(',').map(cleanPart).filter(Boolean);
+  let sub = parts[0] || '';
+  if (parts.length > 1 && GENERIC_OPENING_SUBS.has(sub.toLowerCase()) && !/^(with\b|delayed\b|main\b|normal\b)/i.test(parts[1])) {
+    sub = parts[1];
+  }
   return sub ? `${eco}${base}: ${sub}` : `${eco}${base}`;
+}
+
+export function lichessOpeningUrl(full) {
+  if (!full) return '';
+  const slug = full.replace(/^[A-E]\d{2}\s*·\s*/, '').replace(/[:,'’.]/g, '').trim().replace(/\s+/g, '_');
+  return slug ? `https://lichess.org/opening/${encodeURIComponent(slug)}` : '';
 }
 const sameOpeningName = (a, b) => shortOpeningName(a).toLowerCase() === shortOpeningName(b).toLowerCase();
 

@@ -8,7 +8,7 @@ import {
   renderCapturedHtml, applyPlayerBars, renderBoard,
 } from '/board.js';
 import { extractPuzzlesFromAnalysis } from '/puzzles.js';
-import { compactOpeningName } from '/insights.js';
+import { compactOpeningName, lichessOpeningUrl } from '/insights.js';
 import { refineAnalysisWithStockfish } from '/stockfish.js';
 
 const KEY_MOVE_CLASSES = new Set(['brilliant', 'great', 'tricky', 'inaccuracy', 'mistake', 'miss', 'blunder']);
@@ -412,7 +412,8 @@ export function initReview(ctx) {
     if (meta.opening) {
       $('sumOpeningDot').innerHTML = CLASSIFICATIONS.book.iconSvg;
       $('sumOpeningText').textContent = compactOpeningName(meta.opening);
-      $('sumOpeningBar').title = meta.opening;
+      $('sumOpeningBar').href = lichessOpeningUrl(meta.opening);
+      $('sumOpeningBar').title = `${meta.opening} — Open on Lichess`;
     }
 
     const ph = summary.phases || {};
