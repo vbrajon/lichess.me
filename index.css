@@ -628,19 +628,74 @@ textarea { width: 100%; min-height: 72px; font-family: ui-monospace, SFMono-Regu
 .turning-btn.green-cta:hover { background: rgba(129, 182, 76, 0.22); }
 .turning-btn.green-cta b { color: var(--green-hi); }
 
-.puzzle-banner { display: flex; flex-direction: column; gap: 4px; padding: 11px 12px; border-radius: var(--r-md); background: var(--bg-card); border: 1px solid var(--border); }
-.puzzle-banner.ok { background: rgba(129, 182, 76, 0.13); border-color: var(--green-border); }
-.puzzle-banner.err { background: rgba(250, 65, 45, 0.13); border-color: rgba(250, 65, 45, 0.4); }
-.puzzle-banner.warn { background: rgba(255, 164, 89, 0.12); border-color: rgba(255, 164, 89, 0.38); }
-.puzzle-prompt-title { font-size: 0.92rem; font-weight: 800; color: var(--text); }
-.puzzle-banner.ok .puzzle-prompt-title { color: var(--green-hi); }
-.puzzle-banner.err .puzzle-prompt-title { color: #ff8e80; }
-.puzzle-banner.warn .puzzle-prompt-title { color: #ffc387; }
-.puzzle-prompt-sub { font-size: 0.8rem; color: var(--text-2); line-height: 1.35; }
-.puzzle-prompt-sub .pz-drop { color: #ff8e80; font-weight: 700; }
-.puzzle-prompt-sub .pz-line { margin-top: 4px; font-size: 0.74rem; color: var(--green-hi); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-.puzzle-meta-line { font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; }
-.puzzle-actions { display: flex; gap: 7px; }
+/* Puzzles: V4 Stories Header + C Review-Twin Ticker + A vs-line (0px shift) */
+.m-top-puzzle { display: flex; flex-direction: column; justify-content: space-between; width: 100%; height: 100%; padding-top: 8px; }
+.pz-desktop-head { display: flex; flex-direction: column; gap: 9px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.pz-stories { display: flex; gap: 4px; height: 3.5px; width: 100%; flex-shrink: 0; }
+.pz-stories span { flex: 1; border-radius: var(--r-pill); background: rgba(255, 255, 255, 0.13); transition: background 0.18s; }
+.pz-stories span.ok { background: var(--green); }
+.pz-stories span.bad { background: var(--danger); }
+.pz-stories span.cur { background: #f5f4f0; }
+.pz-top-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 24px; font-size: 0.78rem; color: var(--text-muted); font-weight: 600; margin-top: auto; padding-bottom: 6px; }
+.pz-desktop-head .pz-top-meta { padding-bottom: 0; }
+.pz-top-meta b { color: var(--text); font-weight: 700; }
+.pz-sep { opacity: 0.35; margin: 0 4px; }
+.pz-top-right { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.pz-mat { font-size: 0.74rem; font-weight: 800; color: var(--green-hi); }
+.pz-mat.neg { color: #ff8e80; }
+.pz-mat.eq { color: var(--text-muted); font-weight: 600; }
+.pz-clk { display: inline-flex; align-items: center; gap: 3px; font-size: 0.75rem; font-weight: 700; color: var(--text-2); }
+.pz-clk.low { color: #ff8e80; }
+.pz-ev-edge { height: 3px; margin: 0 -12px; background: #3a3734; flex-shrink: 0; transition: opacity 0.2s; }
+.pz-ev-edge.off { opacity: 0; }
+.pz-ev-edge-fill { height: 100%; background: #f2f1ed; transition: width 0.25s; }
+
+.pz-active-wrap { display: flex; flex-direction: column; gap: 14px; flex: 1; }
+.pz-c-body { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
+.pz-kicker-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 18px; }
+.pz-kicker { display: inline-flex; align-items: center; gap: 6px; font-size: 0.69rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+.pz-kicker i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.pz-kicker.blunder i { background: var(--danger); }
+.pz-kicker.opp { color: #f7d97a; }
+.pz-kicker.opp i { background: var(--warn); }
+.pz-kicker.ok { color: var(--green-hi); }
+.pz-kicker.ok i { background: var(--green); }
+.pz-kicker.err { color: #ff8e80; }
+.pz-kicker.err i { background: var(--danger); }
+.pz-kicker.warn { color: #ffc387; }
+.pz-kicker.warn i { background: var(--orange); }
+.pz-step-bars { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.pz-step-bars span { width: 16px; height: 3.5px; border-radius: var(--r-pill); background: rgba(255, 255, 255, 0.14); transition: background 0.15s; }
+.pz-step-bars span.cur { background: var(--warn); }
+.pz-step-bars span.done { background: var(--green); }
+.pz-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 28px; }
+.pz-v1-title { font-size: 1.1rem; font-weight: 800; letter-spacing: -0.015em; color: var(--text); }
+.pz-ev-pill { font-size: 0.74rem; padding: 2px 7px; flex-shrink: 0; }
+
+.pz-ticker { display: flex; align-items: center; gap: 5px; height: 36px; padding: 0 8px; border-radius: var(--r-md); background: var(--bg-inset); border: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.pz-ticker::-webkit-scrollbar { display: none; }
+.pz-mv { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 5px; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); white-space: nowrap; flex-shrink: 0; border: 1px solid transparent; background: transparent; font-family: inherit; cursor: default; }
+.pz-mv.num { padding: 0 2px; opacity: 0.55; font-size: 0.73rem; }
+.pz-mv.cur { background: #36332f; color: #fff; }
+.pz-mv.ask { border: 1px dashed var(--warn); color: var(--warn); }
+.pz-mv.ok { background: var(--green-tint); color: var(--green-hi); }
+.pz-mv.click { cursor: pointer; color: var(--text-2); }
+.pz-mv.click:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.pz-mv.click.active { background: var(--green-tint); border-color: var(--green-border); color: var(--green-hi); }
+.pz-mv.cmp { margin-left: auto; cursor: pointer; color: #ff8e80; background: rgba(250, 65, 45, 0.1); border-color: rgba(250, 65, 45, 0.3); font-size: 0.74rem; }
+.pz-mv.cmp.active { background: rgba(250, 65, 45, 0.26); border-color: rgba(250, 65, 45, 0.65); color: #fff; }
+.pz-mv.bad { color: #ff8e80; text-decoration: line-through; }
+
+.pz-vs-line { height: 20px; line-height: 20px; font-size: 0.76rem; color: var(--text-muted); }
+.pz-vs-line b { color: var(--text-2); font-weight: 700; }
+.pz-vs-line .pz-good { color: var(--green-hi); font-weight: 700; }
+.pz-vs-line .pz-bad { color: #ff8e80; font-weight: 700; }
+
+.puzzle-actions { display: flex; gap: 8px; height: 42px; flex-shrink: 0; }
+.puzzle-actions .btn { height: 42px; padding: 0 14px; }
+.pz-icon-btn { width: 42px; padding: 0 !important; flex-shrink: 0; }
+.pz-ghost-btn { background: transparent; border-color: transparent; color: var(--text-muted); }
+.pz-ghost-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
 .breakdown { display: flex; flex-direction: column; gap: 1px; }
 .bd-row { display: grid; grid-template-columns: 1fr 50px 30px 50px; align-items: center; padding: 4px 8px; border-radius: 7px; cursor: pointer; }
 .bd-row:hover { background: var(--bg-hover); }
@@ -715,6 +770,7 @@ textarea { width: 100%; min-height: 72px; font-family: ui-monospace, SFMono-Regu
   .board-arena { display: block; width: 100%; gap: 0; }
 
   .mobile-top-slot { display: flex; flex-direction: column; justify-content: center; height: 96px; padding: 8px 12px; gap: 6px; background: var(--bg-panel); flex-shrink: 0; }
+  .mobile-top-slot:has(#mTopPuzzle:not(.hidden)) { padding: 12px 12px 0; gap: 0; }
   .mobile-top-slot.has-chart-above { height: 34px; padding: 0 12px 6px; }
   .mobile-top-slot.has-chart-above #mEvalBar { display: none; }
   .m-top-player { display: flex; align-items: center; justify-content: space-between; width: 100%; }
@@ -730,6 +786,8 @@ textarea { width: 100%; min-height: 72px; font-family: ui-monospace, SFMono-Regu
   .panel { flex: 1; border-left: 0; }
   .panel-body { padding: 12px; }
   #stepView { padding: 10px 12px calc(10px + var(--safe-bottom)); justify-content: space-between; gap: 8px; overflow: hidden; }
+  #puzzleView { padding: 14px 14px calc(14px + var(--safe-bottom)); }
+  #puzzleView .pz-active-wrap { justify-content: space-between; gap: 12px; }
   #fenView { padding: 8px 12px calc(10px + var(--safe-bottom)); gap: 8px; }
   #fenView .card { padding: 9px 10px; gap: 6px; }
   #fenView .cand-list { gap: 4px; }

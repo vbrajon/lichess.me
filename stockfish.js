@@ -345,12 +345,57 @@ export async function refineAnalysisWithStockfish(analysis, {
   return analysis;
 }
 
+function buildPuzzleSteps(startFen, pvUci = [], isMate = false) {
+  const steps = [];
+  if (!startFen || !pvUci?.length) return steps;
+  try {
+    const c = new Chess(startFen);
+    for (let plyIdx = 0; plyIdx < pvUci.length && steps.length < 3; plyIdx += 2) {
+      const myUci = pvUci[plyIdx];
+      if (!myUci || myUci.length < 4) break;
+      const fenBefore = c.fen();
+      const myMv = c.move({ from: myUci.slice(0, 2), to: myUci.slice(2, 4), promotion: myUci[4] || undefined });
+      if (!myMv) break;
+
+      // For step 2 or 3 (plyIdx >= 2), only continue if the follow-up is genuinely tactical/forcing
+      if (plyIdx >= 2) {
+        const prevOpp = steps[steps.length - 1]?.oppReply;
+        const forcing = Boolean(
+          isMate || myMv.captured || myMv.promotion || myMv.san.includes('+') || myMv.san.includes('#') ||
+          prevOpp?.captured || prevOpp?.san?.includes('+')
+        );
+        if (!forcing) break;
+      }
+
+      const step = {
+        fen: fenBefore,
+        bestUci: myUci,
+        bestSan: myMv.san,
+        oppReply: null,
+      };
+
+      if (!c.isGameOver() && pvUci[plyIdx + 1]) {
+        const oppUci = pvUci[plyIdx + 1];
+        const oppMv = c.move({ from: oppUci.slice(0, 2), to: oppUci.slice(2, 4), promotion: oppUci[4] || undefined });
+        if (oppMv) {
+          step.oppReply = { uci: oppUci, from: oppMv.from, to: oppMv.to, san: oppMv.san, captured: Boolean(oppMv.captured), fenAfter: c.fen() };
+        }
+      }
+      steps.push(step);
+      if (!step.oppReply || c.isGameOver()) break;
+    }
+  } catch (_) {}
+  return steps;
+}
+
 /**
  * Verify a single puzzle candidate with Stockfish 19 (~20 ms).
- * Filters out Maia-3 hallucinations and enriches with exact best move + PV line.
+ * Filters out Maia-3 hallucinations, builds multi-move tactical steps (1–3 player moves),
+ * and enriches with exact best move + PV line.
  */
 export async function verifyPuzzleWithStockfish(puzzle, { nodes = 22000 } = {}) {
-  if (!puzzle?.fen || puzzle.sfVerified) return puzzle;
+  if (!puzzle?.fen) return null;
+  if (puzzle.sfVerified && puzzle.steps?.length) return puzzle;
   const sign = puzzle.side === 'w' ? 1 : -1;
   const sfBefore = await evalFenWithStockfish(puzzle.fen, { nodes });
   const c = new Chess(puzzle.fen);
@@ -367,8 +412,9 @@ export async function verifyPuzzleWithStockfish(puzzle, { nodes = 22000 } = {}) 
   const beforeForMover = sign > 0 ? sfBefore.winW : 100 - sfBefore.winW;
   const afterForMover = sfAfter ? (sign > 0 ? sfAfter.winW : 100 - sfAfter.winW) : beforeForMover;
   const sfDrop = Math.max(0, beforeForMover - afterForMover);
+  const minDrop = puzzle.kind === 'opportunity' && puzzle.phase === 'opening' ? 8.5 : 10;
 
-  if (sfDrop < 10 || !sfBefore.bestMoveUci || sfBefore.bestMoveUci === puzzle.playedUci) {
+  if (sfDrop < minDrop || !sfBefore.bestMoveUci || sfBefore.bestMoveUci === puzzle.playedUci) {
     return null; // Maia-3 hallucination — drop from puzzle queue!
   }
 
@@ -386,6 +432,9 @@ export async function verifyPuzzleWithStockfish(puzzle, { nodes = 22000 } = {}) 
     } catch (_) {}
   }
 
+  const steps = buildPuzzleSteps(puzzle.fen, sfBefore.pvUci, sfBefore.mate !== null);
+  const finalSteps = steps.length ? steps : [{ fen: puzzle.fen, bestUci: sfBefore.bestMoveUci, bestSan: sfBefore.bestMoveSan || sfBefore.bestMoveUci, oppReply: null }];
+
   return {
     ...puzzle,
     sfVerified: true,
@@ -395,7 +444,34 @@ export async function verifyPuzzleWithStockfish(puzzle, { nodes = 22000 } = {}) 
     pvSan: sfBefore.pvSan || [],
     pvUci: sfBefore.pvUci || [],
     whiteWinBefore: sfBefore.winW,
+    whiteWinAfter: sfAfter?.winW ?? puzzle.whiteWinAfter,
     evalBefore: sfBefore.evalText,
+    evalAfter: sfAfter?.evalText || puzzle.evalAfter,
     acceptedUcis: accepted,
+    steps: finalSteps,
   };
+}
+
+/**
+ * Quick (~12ms) check for an alternative move on step 2/3 of a multi-move puzzle.
+ */
+export async function isAcceptableFollowUp(fen, moveUci, side, expectedBestUci) {
+  if (!fen || !moveUci) return false;
+  if (moveUci === expectedBestUci) return true;
+  try {
+    const sign = side === 'w' ? 1 : -1;
+    const cBest = new Chess(fen);
+    const mb = cBest.move({ from: expectedBestUci.slice(0, 2), to: expectedBestUci.slice(2, 4), promotion: expectedBestUci[4] || undefined });
+    const cTry = new Chess(fen);
+    const mt = cTry.move({ from: moveUci.slice(0, 2), to: moveUci.slice(2, 4), promotion: moveUci[4] || undefined });
+    if (!mb || !mt) return false;
+    if (cTry.isCheckmate()) return true;
+    const evBest = cBest.isCheckmate() ? (cBest.turn() === 'w' ? 0 : 100) : (await evalFenWithStockfish(cBest.fen(), { nodes: 10000 })).winW;
+    const evTry = (await evalFenWithStockfish(cTry.fen(), { nodes: 10000 })).winW;
+    const winBest = sign > 0 ? evBest : 100 - evBest;
+    const winTry = sign > 0 ? evTry : 100 - evTry;
+    return (winBest - winTry) <= 4.5;
+  } catch {
+    return false;
+  }
 }

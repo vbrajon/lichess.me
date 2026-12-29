@@ -28,6 +28,7 @@ export function shortOpeningName(name) {
   if (/^[A-Za-zÀ-ÿ-]+'s$/.test(s)) s = s.slice(0, -2);
   return s || name;
 }
+const sameOpeningName = (a, b) => shortOpeningName(a).toLowerCase() === shortOpeningName(b).toLowerCase();
 
 const isLocalDevHost = () => {
   const h = window.location.hostname;
@@ -191,7 +192,7 @@ export function initInsights(ctx) {
       if (!f.opening && !f.phase && !sigDef) return true;
       const ins = g._ins;
       if ((f.opening || f.phase || sigDef?.needsIns) && !ins) return false;
-      if (f.opening && (mySide !== f.opening.side || ins.openingFamily !== f.opening.family)) return false;
+      if (f.opening && (mySide !== f.opening.side || !sameOpeningName(ins.openingFamily, f.opening.family))) return false;
       if (f.phase && ins.decidedIn !== f.phase) return false;
       if (sigDef && !sigDef.match({ g, ins, acc: accFor(g, src), mySide, outcome, src })) return false;
       return true;
@@ -359,7 +360,7 @@ export function initInsights(ctx) {
     const opWinCol = (p) => (p >= 55 ? 'var(--green)' : p <= 46 ? '#e86254' : 'var(--text)');
     const openingsHtml = shownOps.map((r) => {
       const pct = Math.round((r.pts / r.n) * 100), accTxt = r.accN ? Math.round(r.accSum / r.accN) : '—';
-      const isAct = f.opening && f.opening.side === r.side && f.opening.family === r.family;
+      const isAct = f.opening && f.opening.side === r.side && sameOpeningName(f.opening.family, r.family);
       const shareTxt = fmtShare(r.n);
       return `<button type="button" class="ins-op-row ${isAct ? 'active' : ''}" data-ins-op-side="${r.side}" data-ins-op-fam="${escapeHtml(r.family)}" title="${escapeHtml(r.family)} (${r.side === 'w' ? 'White' : 'Black'}) · ${shareTxt} (${r.n} games) · ${pct}% win">
         <span class="ins-op-title"><span class="ins-side-pawn">${r.side === 'w' ? PAWN_W_SVG : PAWN_B_SVG}</span><span class="ins-op-title-txt trunc">${escapeHtml(shortOpeningName(r.family))}</span></span>
@@ -500,7 +501,7 @@ export function initInsights(ctx) {
     drawer.querySelector('[data-ins-more-sigs]')?.addEventListener('click', () => { f.moreSigs = !f.moreSigs; renderInsightsDrawer(source); });
     drawer.querySelectorAll('[data-ins-op-fam]').forEach((b) => b.addEventListener('click', () => {
       const s = b.dataset.insOpSide, fam = b.dataset.insOpFam;
-      f.opening = f.opening && f.opening.side === s && f.opening.family === fam ? null : { side: s, family: fam };
+      f.opening = f.opening && f.opening.side === s && sameOpeningName(f.opening.family, fam) ? null : { side: s, family: shortOpeningName(fam) };
       applyFiltersAndRender(source);
     }));
     drawer.querySelectorAll('[data-ins-tag]').forEach((b) => b.addEventListener('click', () => {

@@ -5,7 +5,7 @@ import { getSavedLichessAuth, handleLichessOAuthCallback, fetchLichessAccount } 
 import { bindBoardEvents, renderBoard } from '/board.js';
 import { initPlay } from '/play.js';
 import { initReview } from '/review.js';
-import { initInsights } from '/insights.js';
+import { initInsights, shortOpeningName } from '/insights.js';
 import { initPuzzles } from '/puzzles.js';
 
 const $ = (id) => document.getElementById(id);
@@ -111,7 +111,10 @@ function appendFilterParams(p) {
   if (f.tcs.size) p.set('tc', [...f.tcs].sort().join(','));
   if (f.side && f.side !== 'all') p.set('side', f.side);
   if (f.open) p.set('ins', '1');
-  if (f.opening) p.set('op', `${f.opening.side}:${f.opening.family}`);
+  if (f.opening) {
+    const shortOp = shortOpeningName(f.opening.family);
+    p.set('op', f.side === f.opening.side ? shortOp : `${f.opening.side}:${shortOp}`);
+  }
   if (f.tag) p.set('tag', f.tag);
   if (f.phase) p.set('ph', f.phase);
 }
@@ -133,8 +136,11 @@ function applyFilterParamsFromUrl(p) {
   const side = (p.get('side') || '').toLowerCase();
   if (side === 'w' || side === 'b') { f.side = side; touched = true; }
   if (p.get('ins') === '1') { f.open = true; touched = true; }
-  const op = p.get('op');
-  if (op && /^[wb]:.+/.test(op)) { f.opening = { side: op[0], family: op.slice(2) }; touched = true; }
+  const op = (p.get('op') || '').trim();
+  if (op) {
+    if (/^[wb]:.+/.test(op)) { f.opening = { side: op[0], family: shortOpeningName(op.slice(2)) }; touched = true; }
+    else if (f.side === 'w' || f.side === 'b') { f.opening = { side: f.side, family: shortOpeningName(op) }; touched = true; }
+  }
   if (p.get('tag')) { f.tag = p.get('tag'); touched = true; }
   const ph = p.get('ph');
   if (['early', 'mid', 'endgame'].includes(ph)) { f.phase = ph; touched = true; }
@@ -155,6 +161,20 @@ function syncUrl() {
     } else if (state.sourceTab === 'chesscom') {
       const u = $('chesscomUserInput').value.trim();
       pathname = u ? `/c/${encodeURIComponent(u)}` : '/c';
+      if (u) appendFilterParams(p);
+    } else pathname = '/local';
+  } else if (state.analyseSub === 'puzzle' && state.puzzleSession) {
+    if (state.puzzleSession.returnTo === 'summary' && state.activeGameRef) {
+      const base = state.activeGameRef.type === 'lichess' ? `/${state.activeGameRef.id}`
+        : state.activeGameRef.type === 'chesscom' ? `/c/${state.activeGameRef.ref}` : '/pgn';
+      pathname = `${base}/puzzles`;
+    } else if (state.sourceTab === 'lichess') {
+      const u = $('lichessUserInput').value.trim();
+      pathname = u ? `/@${encodeURIComponent(u)}/puzzles` : '/analyze';
+      if (u) appendFilterParams(p);
+    } else if (state.sourceTab === 'chesscom') {
+      const u = $('chesscomUserInput').value.trim();
+      pathname = u ? `/c/${encodeURIComponent(u)}/puzzles` : '/c';
       if (u) appendFilterParams(p);
     } else pathname = '/local';
   } else if (state.analyseSub === 'fen' && state.fenEval) {
@@ -218,8 +238,8 @@ function syncViews() {
   $('mobileTopSlot').classList.toggle('has-chart-above', isStep);
   $('mTopPlayer').classList.toggle('hidden', !hasLive);
   $('mBottomPlayer').classList.toggle('hidden', !hasLive);
-  $('mTopReview').classList.toggle('hidden', !(isStep || isFen || isPuzzle));
-  if (!isPuzzle) $('mEvalBar').style.visibility = '';
+  $('mTopReview').classList.toggle('hidden', !(isStep || isFen));
+  $('mTopPuzzle').classList.toggle('hidden', !isPuzzle);
 
   $('playView').classList.toggle('hidden', !isPlay);
   $('loadingView').classList.toggle('hidden', !isLoad);
@@ -369,28 +389,35 @@ if (params.get('code') || params.get('error')) {
 }
 if (state.lichessAuth?.token) { playApi.connectLichessLiveStream(); playApi.syncLichessFollowing(); }
 
-async function bootProfileRoute(src, username) {
+async function bootProfileRoute(src, username, { startPuzzles = false } = {}) {
   const f = state.filter, hasFilters = applyFilterParamsFromUrl(params);
   const saved = { count: f.count, tcs: new Set(f.tcs), side: f.side, open: f.open, opening: f.opening, tag: f.tag, phase: f.phase };
   if (username) (src === 'lichess' ? $('lichessUserInput') : $('chesscomUserInput')).value = username;
-  state.mode = 'analyse'; state.analyseSub = 'picker';
+  state.mode = 'analyse'; state.analyseSub = startPuzzles ? 'loading' : 'picker';
   setSourceTab(src, { autoLoad: false }); syncViews();
   if (username) {
     await insightsApi.loadProfileGames(src, username, false);
     if (hasFilters) { Object.assign(f, saved); await insightsApi.ensureGamesCountLoaded(src, f.count); }
+    if (startPuzzles) {
+      const games = src === 'lichess' ? state.displayedLichessGames : state.displayedGames;
+      await puzzlesApi.startFromProfile(src, games, username);
+      return;
+    }
   }
   syncUrl();
 }
 
-const mLiProf = rawPath.match(/^\/@([^/]+)$/);
-const mCcGame = rawPath.match(/^\/c\/((?:(?:live|daily)\/)?\d+)$/i);
-const mCcProf = !mCcGame && rawPath.match(/^\/c\/([^/]+)$/);
-const mLiGame = !mLiProf && !mCcGame && !mCcProf && !['/analyze', '/local', '/c', '/fen', '/pgn'].includes(rawPath) && rawPath.match(/^\/([a-zA-Z0-9]{8,12})$/);
+const isPuzzlesRoute = /\/puzzles$/i.test(rawPath);
+const basePath = isPuzzlesRoute ? (rawPath.replace(/\/puzzles$/i, '') || '/') : rawPath;
+const mLiProf = basePath.match(/^\/@([^/]+)$/);
+const mCcGame = basePath.match(/^\/c\/((?:(?:live|daily)\/)?\d+)$/i);
+const mCcProf = !mCcGame && basePath.match(/^\/c\/([^/]+)$/);
+const mLiGame = !mLiProf && !mCcGame && !mCcProf && !['/analyze', '/local', '/c', '/fen', '/pgn'].includes(basePath) && basePath.match(/^\/([a-zA-Z0-9]{8,12})$/);
 
-if (mLiGame) await insightsApi.loadLichessUrl(mLiGame[1], plyParam, exploreParam);
-else if (mCcGame) await insightsApi.loadChessComGameUrl(mCcGame[1], plyParam, exploreParam);
-else if (mLiProf) await bootProfileRoute('lichess', decodeURIComponent(mLiProf[1]));
-else if (mCcProf) await bootProfileRoute('chesscom', decodeURIComponent(mCcProf[1]));
+if (mLiGame) { await insightsApi.loadLichessUrl(mLiGame[1], plyParam, exploreParam); if (isPuzzlesRoute && state.analysis) puzzlesApi.startFromCurrentAnalysis(); }
+else if (mCcGame) { await insightsApi.loadChessComGameUrl(mCcGame[1], plyParam, exploreParam); if (isPuzzlesRoute && state.analysis) puzzlesApi.startFromCurrentAnalysis(); }
+else if (mLiProf) await bootProfileRoute('lichess', decodeURIComponent(mLiProf[1]), { startPuzzles: isPuzzlesRoute });
+else if (mCcProf) await bootProfileRoute('chesscom', decodeURIComponent(mCcProf[1]), { startPuzzles: isPuzzlesRoute });
 else if (rawPath === '/c') await bootProfileRoute('chesscom', '');
 else if (rawPath === '/local') { state.mode = 'analyse'; state.analyseSub = 'picker'; setSourceTab('pgn'); syncViews(); }
 else if (rawPath === '/analyze') { state.mode = 'analyse'; state.analyseSub = 'picker'; setSourceTab('lichess'); syncViews(); }
