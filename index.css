@@ -812,7 +812,7 @@ textarea { width: 100%; min-height: 72px; font-family: var(--font-mono); font-si
 .pz-story-btn.ok.cur .pz-story-bar,
 .pz-story-btn.skip.cur .pz-story-bar,
 .pz-story-btn.bad.cur .pz-story-bar { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85); }
-.pz-top-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; font-size: var(--t-sm); color: var(--text-muted); font-weight: var(--fw-semi); margin-top: auto; }
+.pz-top-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: var(--sep-h); font-size: var(--t-sm); color: var(--text-muted); font-weight: var(--fw-semi); margin-top: auto; }
 .pz-top-meta b { color: var(--text); font-weight: var(--fw-bold); }
 .pz-sep { opacity: 0.35; margin: 0 4px; }
 .pz-top-right { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }

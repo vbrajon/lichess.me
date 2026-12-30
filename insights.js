@@ -349,7 +349,7 @@ export function initInsights(ctx) {
       const m = getGameSideAndOutcome(g, focusLow, source);
       const pts = m.outcome === 'win' ? 1 : m.outcome === 'draw' ? 0.5 : 0;
       if (m.mySide === 'w') { allWN++; allWPts += pts; } else { allBN++; allBPts += pts; }
-      if (f.side === 'all' || m.mySide === f.side) scoped.push({ g, ...m, pts });
+      if (!f.side || f.side === 'all' || m.mySide === f.side) scoped.push({ g, ...m, pts });
     }
     if (!scoped.length) { drawer.innerHTML = `<div class="ins-score-sub">No ${f.side === 'w' ? 'White' : 'Black'} games in this window.</div>`; return; }
 

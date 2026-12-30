@@ -74,6 +74,7 @@ export function extractPuzzlesFromAnalysis(analysis, {
     const rawDiff = posBefore?.material?.diff ?? 0;
     const myMatDiff = m.side === 'w' ? rawDiff : -rawDiff;
     const myClkSec = posBefore?.clocks ? posBefore.clocks[m.side] : null;
+    const oppClkSec = posBefore?.clocks ? posBefore.clocks[m.side === 'w' ? 'b' : 'w'] : null;
     const priority = Math.round(drop) + (kind === 'opportunity' ? 12 : 0) + (phase === 'opening' ? 15 : 0);
 
     out.push({
@@ -108,6 +109,7 @@ export function extractPuzzlesFromAnalysis(analysis, {
       evalAfter: m.evalText,
       myMatDiff,
       myClkSec,
+      oppClkSec,
       incSec,
       timeClass: tc,
       opening: openingName,
@@ -201,21 +203,37 @@ export function initPuzzles(ctx) {
     }
     const pct = Math.min(100, Math.round((elapsedSec / targetSec) * 100));
     const clkHtml = `${CLOCK_ICON_SVG}<span>${clkTxt}</span>`;
-    for (const pref of ['m', 'd']) {
-      const cEl = $(`${pref}PzClk`);
-      if (cEl) {
-        const key = `${clkCls}|${clkTxt}`;
-        if (cEl._pzClkKey !== key) {
-          cEl._pzClkKey = key;
-          cEl.innerHTML = clkHtml;
-          cEl.className = pref === 'm' ? `${clkCls} mobile-only-clk` : clkCls;
-          cEl.classList.remove('hidden');
-        }
-        const showPct = isActiveClk ? pct : 0;
-        if (cEl._pzClkPct !== showPct) {
-          cEl._pzClkPct = showPct;
-          cEl.style.setProperty('--pace-pct', showPct ? `${showPct}%` : '0%');
-        }
+    const myOnTop = (state.flipped && p.side === 'w') || (!state.flipped && p.side === 'b');
+    const myDeskEl = $(myOnTop ? 'topResult' : 'bottomResult');
+    const oppDeskEl = $(myOnTop ? 'bottomResult' : 'topResult');
+    const showPct = isActiveClk ? pct : 0;
+
+    for (const [cEl, isMob] of [[$('mPzClk'), true], [myDeskEl, false]]) {
+      if (!cEl) continue;
+      const cls = isMob ? `${clkCls} mobile-only-clk` : clkCls;
+      const key = `${cls}|${clkTxt}`;
+      if (cEl._pzClkKey !== key) {
+        cEl._pzClkKey = key;
+        cEl._clkKey = '';
+        cEl.innerHTML = clkHtml;
+        cEl.className = cls;
+        cEl.classList.remove('hidden');
+      }
+      if (cEl._pzClkPct !== showPct) {
+        cEl._pzClkPct = showPct;
+        cEl.style.setProperty('--pace-pct', showPct ? `${showPct}%` : '0%');
+      }
+    }
+    if (oppDeskEl) {
+      const oppHasClk = Number.isFinite(p.oppClkSec) && p.oppClkSec >= 0;
+      const oppTxt = oppHasClk ? formatClockSec(p.oppClkSec) : '--:--';
+      const oppKey = `opp|${oppTxt}`;
+      if (oppDeskEl._pzClkKey !== oppKey) {
+        oppDeskEl._pzClkKey = oppKey;
+        oppDeskEl._clkKey = '';
+        oppDeskEl.className = 'result-pill clock';
+        oppDeskEl.innerHTML = `${CLOCK_ICON_SVG}<span>${oppTxt}</span>`;
+        oppDeskEl.style.setProperty('--pace-pct', '0%');
       }
     }
 
@@ -270,14 +288,15 @@ export function initPuzzles(ctx) {
     applyPlayerBars($, state, {
       name: p.whiteName, elo: p.whiteElo ? `(${p.whiteElo})` : '',
       capHtml: renderCapturedHtml(cap.byWhite, cap.diff > 0 ? cap.diff : 0, 'b'),
-      result: '', won: false, clkSec: null, clockActive: turn === 'w',
+      skipResult: true, won: false,
       avatar: null, initial: p.whiteName[0]?.toUpperCase() || 'W',
     }, {
       name: p.blackName, elo: p.blackElo ? `(${p.blackElo})` : '',
       capHtml: renderCapturedHtml(cap.byBlack, cap.diff < 0 ? -cap.diff : 0, 'w'),
-      result: '', won: false, clkSec: null, clockActive: turn === 'b',
+      skipResult: true, won: false,
       avatar: null, initial: p.blackName[0]?.toUpperCase() || 'B',
     });
+    updatePuzzleTimerUI();
 
     const showWin = isExplore ? (ps.exploreEval?.winW ?? p.whiteWinBefore ?? 50)
       : (comparingBlunder ? (p.whiteWinAfter ?? 50) : (p.whiteWinBefore ?? 50));
@@ -366,14 +385,21 @@ export function initPuzzles(ctx) {
     $('puzzleDoneWrap').classList.toggle('hidden', !isDone);
     $('puzzleFooter').classList.toggle('hidden', isDone);
 
-    const showNum = ps.items.length <= 10;
-    const storiesHtml = ps.items.map((_, i) => {
+    const total = ps.items.length;
+    const maxBtns = 5;
+    const activeIdx = Math.min(ps.idx, Math.max(0, total - 1));
+    const winStart = total <= maxBtns ? 0 : Math.max(0, Math.min(activeIdx - 2, total - maxBtns));
+    const winEnd = Math.min(total, winStart + maxBtns);
+    const storiesArr = [];
+    for (let i = winStart; i < winEnd; i++) {
       const r = ps.results?.[i];
       const cls = [r === 'ok' ? 'ok' : r === 'skip' ? 'skip' : r === 'bad' ? 'bad' : '', (!isDone && i === ps.idx) ? 'cur' : ''].filter(Boolean).join(' ');
-      return `<button type="button" class="pz-story-btn${cls ? ` ${cls}` : ''}" data-pz-idx="${i}" title="Puzzle ${i + 1}"><span class="pz-story-bar">${showNum ? i + 1 : ''}</span></button>`;
-    }).join('');
+      storiesArr.push(`<button type="button" class="pz-story-btn${cls ? ` ${cls}` : ''}" data-pz-idx="${i}" title="Puzzle ${i + 1} / ${total}"><span class="pz-story-bar">${i + 1}</span></button>`);
+    }
+    const storiesHtml = storiesArr.join('');
     $('mPzStories').innerHTML = storiesHtml;
     $('dPzStories').innerHTML = storiesHtml;
+    if ($('dPzCount')) $('dPzCount').textContent = `${Math.min(ps.idx + 1, total)} / ${total}`;
     for (const id of ['mPzPrev', 'dPzPrev']) if ($(id)) $(id).disabled = ps.idx <= 0;
     for (const id of ['mPzNext', 'dPzNext']) if ($(id)) $(id).disabled = ps.idx >= ps.items.length - 1;
     $('puzzleScorePill').textContent = stats.skip ? `✓ ${stats.ok} · ⏭ ${stats.skip} · ✗ ${stats.bad}` : `✓ ${stats.ok} · ✗ ${stats.bad}`;
@@ -907,14 +933,21 @@ export function initPuzzles(ctx) {
     if (!ps) return;
     const isDone = ps.idx >= ps.items.length;
     const stats = countStats(ps);
-    const showNum = ps.items.length <= 10;
-    const storiesHtml = ps.items.map((_, i) => {
+    const total = ps.items.length;
+    const maxBtns = 5;
+    const activeIdx = Math.min(ps.idx, Math.max(0, total - 1));
+    const winStart = total <= maxBtns ? 0 : Math.max(0, Math.min(activeIdx - 2, total - maxBtns));
+    const winEnd = Math.min(total, winStart + maxBtns);
+    const storiesArr = [];
+    for (let i = winStart; i < winEnd; i++) {
       const r = ps.results?.[i];
       const cls = [r === 'ok' ? 'ok' : r === 'skip' ? 'skip' : r === 'bad' ? 'bad' : '', (!isDone && i === ps.idx) ? 'cur' : ''].filter(Boolean).join(' ');
-      return `<button type="button" class="pz-story-btn${cls ? ` ${cls}` : ''}" data-pz-idx="${i}" title="Puzzle ${i + 1}"><span class="pz-story-bar">${showNum ? i + 1 : ''}</span></button>`;
-    }).join('');
+      storiesArr.push(`<button type="button" class="pz-story-btn${cls ? ` ${cls}` : ''}" data-pz-idx="${i}" title="Puzzle ${i + 1} / ${total}"><span class="pz-story-bar">${i + 1}</span></button>`);
+    }
+    const storiesHtml = storiesArr.join('');
     $('mPzStories').innerHTML = storiesHtml;
     $('dPzStories').innerHTML = storiesHtml;
+    if ($('dPzCount')) $('dPzCount').textContent = `${Math.min(ps.idx + 1, total)} / ${total}`;
     for (const id of ['mPzPrev', 'dPzPrev']) if ($(id)) $(id).disabled = ps.idx <= 0;
     for (const id of ['mPzNext', 'dPzNext']) if ($(id)) $(id).disabled = ps.idx >= ps.items.length - 1;
     $('puzzleScorePill').textContent = stats.skip ? `✓ ${stats.ok} · ⏭ ${stats.skip} · ✗ ${stats.bad}` : `✓ ${stats.ok} · ✗ ${stats.bad}`;

@@ -420,7 +420,7 @@ if (state.lichessAuth?.token) playApi.syncLichessFollowing();
 
 async function bootProfileRoute(src, username, { startPuzzles = false, params = new URLSearchParams(location.search) } = {}) {
   const f = state.filter;
-  Object.assign(f, { count: 100, side: null, open: false, opening: null, phase: null, tag: null });
+  Object.assign(f, { count: 100, side: 'all', open: false, opening: null, phase: null, tag: null });
   f.tcs.clear();
   const hasFilters = applyFilterParamsFromUrl(params);
   const saved = { count: f.count, tcs: new Set(f.tcs), side: f.side, open: f.open, opening: f.opening, tag: f.tag, phase: f.phase };

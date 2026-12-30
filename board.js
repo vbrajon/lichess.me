@@ -231,6 +231,8 @@ export function applyPlayerBars($, state, white, black, { syncMobile = false } =
     $(`${p}Avatar`).innerHTML = s.avatar ? `<img src="${s.avatar}" alt=""/>` : (s.initial || s.name[0]?.toUpperCase() || '?');
     if (s.skipResult) return;
     const resEl = $(`${p}Result`);
+    resEl._clkKey = '';
+    resEl._pzClkKey = '';
     if (s.clkSec !== undefined && s.clkSec !== null) {
       resEl.className = `result-pill clock${s.clockActive ? ' active' : ''}`;
       resEl.innerHTML = `${s.clockActive ? CLOCK_ICON_SVG : ''}<span>${formatClockSec(s.clkSec)}</span>`;
